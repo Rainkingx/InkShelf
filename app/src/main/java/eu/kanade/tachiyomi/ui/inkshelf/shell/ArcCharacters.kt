@@ -46,11 +46,91 @@ internal object ArcCharacters {
     const val REFERENCE = "Marvel · The History of Wolverine"
     data class Profile(val id: Int, val image: String?, val bio: String, val aliases: String, val creators: String)
     data class Appearance(val id: Int, val series: String, val year: Int, val number: String, val image: String?)
-    val essentials = listOf(
-        InkShelf2Spotlight.Series("wolverine-1982", "Wolverine", 1982, "The original solo limited series"),
-        InkShelf2Spotlight.Series("origin", "Origin", 2001, "Logan's early life", aliases = listOf("Wolverine: Origin", "Origin: The True Story of Wolverine", "Wolverine Origin")),
-        InkShelf2Spotlight.Series("wolverine-2020", "Wolverine", 2020, "A modern solo run"),
+    data class PopularPick(val id: String, val label: String, val series: String, val year: Int, val number: String, val aliases: List<String> = emptyList())
+    data class VerifiedPick(val pick: PopularPick, val resolved: InkShelf2GuideAutoReader.Resolved, val cover: String?)
+    private val popular = listOf(
+        PopularPick("solo82", "Wolverine", "Wolverine", 1982, "1"),
+        PopularPick("solo88", "Wolverine", "Wolverine", 1988, "1"),
+        PopularPick("weaponx", "Weapon X", "Marvel Comics Presents", 1988, "72"),
+        PopularPick("xmen91", "X-Men", "X-Men", 1991, "1"),
+        PopularPick("origin", "Origin", "Origin", 2001, "1", listOf("Wolverine: Origin", "Origin: The True Story of Wolverine")),
+        PopularPick("oldman", "Old Man Logan", "Old Man Logan", 2016, "1"),
+        PopularPick("solo20", "Wolverine", "Wolverine", 2020, "1"),
+        PopularPick("uncanny", "Days of Future Past", "Uncanny X-Men", 1963, "141", listOf("The Uncanny X-Men", "X-Men")),
     )
+
+    /** Check exact edition, issue and a nonempty page list before publishing a card.
+     * Cache only successful source links for six hours; never add favourites. */
+    suspend fun verifiedPopular(
+        context: Context,
+        engine: InkShelf2SourcesEngine,
+        sources: List<CatalogueSource>,
+        onVerified: (VerifiedPick) -> Unit,
+    ) {
+        val prefs = context.getSharedPreferences("arc_character_popular_v1", Context.MODE_PRIVATE)
+        val preferred = InkShelf2Spotlight.preferredSource(sources)
+        val ordered = (listOfNotNull(preferred) + sources.filterNot { it.id == preferred?.id }).distinctBy { it.id }.take(5)
+        var count = 0
+        for (pick in popular) {
+            if (count >= 4) break
+            val result = withTimeoutOrNull(40_000L) {
+                withContext(Dispatchers.IO) {
+                    val requested = InkShelf2GuideIssue(0, 1, pick.series, null, pick.number, "", yearBegan = pick.year)
+                    val names = (listOf(pick.series) + pick.aliases).map(InkShelf2GuideAutoMatch::key).toSet()
+                    fun exact(title: String): Boolean =
+                        InkShelf2GuideAutoMatch.key(title) in names && InkShelf2GuideAutoMatch.year(title) == pick.year
+                    suspend fun check(comic: Manga, checkPages: Boolean): InkShelf2GuideAutoReader.Resolved? {
+                        val source = ordered.firstOrNull { it.id == comic.source } ?: return null
+                        if (!exact(comic.title)) return null
+                        return try {
+                            val (manga, chapters) = engine.ensureIssues(comic)
+                            val chapter = InkShelf2GuideChapterFinder.find(requested, chapters)?.takeUnless { it.grouped }?.chapter
+                                ?: return null
+                            if (chapter.id == null) return null
+                            if (checkPages && withTimeoutOrNull(10_000L) { source.getPageList(chapter).isNotEmpty() } != true) return null
+                            InkShelf2GuideAutoReader.Resolved(manga, chapter)
+                        } catch (cancel: CancellationException) { throw cancel }
+                        catch (_: Exception) { null }
+                    }
+                    val cached = runCatching { JSONObject(prefs.getString(pick.id, null) ?: "") }.getOrNull()
+                    if (cached != null && System.currentTimeMillis() - cached.optLong("time") in 0L until 6 * 60 * 60 * 1000L) {
+                        val source = ordered.firstOrNull { it.id == cached.optLong("source") }
+                        if (source != null && cached.optString("url").isNotBlank()) {
+                            val manga = Manga.create(cached.optString("url"), cached.optString("title"), source.id)
+                            val saved = check(manga, false)
+                            if (saved != null) return@withContext VerifiedPick(pick, saved, cached.optString("cover").takeIf { it.isNotBlank() })
+                        }
+                    }
+                    val queries = (listOf(pick.series + " (" + pick.year + ")", pick.series) + pick.aliases).distinct()
+                    val seen = mutableSetOf<Pair<Long, String>>()
+                    for (query in queries) {
+                        val matches = engine.searchAcross(ordered, query).results
+                            .filter { exact(it.manga.title) }
+                            .sortedBy { candidate -> ordered.indexOfFirst { it.id == candidate.manga.source } }
+                        for (candidate in matches) {
+                            if (!seen.add(candidate.manga.source to candidate.manga.url)) continue
+                            val resolved = check(candidate.manga, true) ?: continue
+                            val cover = resolved.manga.thumbnail_url?.takeIf { it.isNotBlank() }
+                                ?: candidate.manga.thumbnail_url?.takeIf { it.isNotBlank() }
+                            prefs.edit().putString(pick.id, JSONObject().apply {
+                                put("source", resolved.manga.source)
+                                put("url", resolved.manga.url)
+                                put("title", candidate.manga.title)
+                                put("cover", cover ?: "")
+                                put("time", System.currentTimeMillis())
+                            }.toString()).apply()
+                            return@withContext VerifiedPick(pick, resolved, cover)
+                        }
+                    }
+                    null
+                }
+            }
+            if (result != null) {
+                onVerified(result)
+                count++
+            }
+        }
+    }
 
     private fun token(context: Context): String? =
         InkShelf2MetronTokenStore(context).read()?.takeIf { it.isNotBlank() }
@@ -191,15 +271,22 @@ internal fun ArcCharacterProfile(
     var lookupJob by remember { mutableStateOf<Job?>(null) }
     var choices by remember { mutableStateOf(emptyList<InkShelf2SourcesEngine.SourceResult>()) }
     var pendingIssue by remember { mutableStateOf<ArcCharacters.Appearance?>(null) }
-    val covers = remember { mutableStateMapOf<String, String>() }
+    val popularPicks = remember(sources.map { it.id }) { mutableStateListOf<ArcCharacters.VerifiedPick>() }
+    var popularLoading by remember(sources.map { it.id }) { mutableStateOf(true) }
     LaunchedEffect(Unit) {
         try {
             profile = ArcCharacters.profile(context)
             appearances = profile?.let { ArcCharacters.appearances(context, it.id) }.orEmpty()
         } finally { loading = false }
-        for (series in ArcCharacters.essentials) {
-            InkShelf2HeroArtwork.findCover(context, series.editionTitle)?.let { covers[series.id] = it }
-        }
+    }
+    LaunchedEffect(sources.map { it.id }) {
+        popularPicks.clear()
+        popularLoading = true
+        try {
+            ArcCharacters.verifiedPopular(context, engine, sources) { popularPicks.add(it) }
+        } catch (cancel: CancellationException) { throw cancel }
+        catch (_: Exception) { /* Preserve any verified picks already shown. */ }
+        finally { popularLoading = false }
     }
     suspend fun candidates(series: InkShelf2Spotlight.Series): List<InkShelf2SourcesEngine.SourceResult> {
         val preferred = InkShelf2Spotlight.preferredSource(sources)
@@ -247,28 +334,6 @@ internal fun ArcCharacterProfile(
                 } else message = "That source did not return issue #" + issue.number + ". Try another edition or source."
             } catch (cancel: CancellationException) { throw cancel }
             catch (_: Exception) { message = "Couldn't load the selected comic. Try again." }
-            finally { busy = false }
-        }
-    }
-    fun openSeries(series: InkShelf2Spotlight.Series) {
-        if (busy) return
-        pendingIssue = null
-        choices = emptyList()
-        lookupJob = scope.launch {
-            busy = true
-            message = "Finding " + series.editionTitle + "…"
-            try {
-                val found = withTimeoutOrNull(45_000L) { candidates(series) }.orEmpty()
-                val verified = found.filter { InkShelf2GuideEdition.year(it.manga.title) == series.year }
-                if (verified.isNotEmpty()) {
-                    message = ""
-                    onOpen(verified.first().manga)
-                } else if (found.isNotEmpty()) {
-                    choices = found
-                    message = "Confirm the correct edition for " + series.editionTitle + "."
-                } else message = "No matching series returned by your enabled comic sources."
-            } catch (cancel: CancellationException) { throw cancel }
-            catch (_: Exception) { message = "Couldn't match this comic. Try again." }
             finally { busy = false }
         }
     }
@@ -368,30 +433,38 @@ internal fun ArcCharacterProfile(
         }
         item {
             Column {
-                InkShelf2SectionHeading("Essential reading", showSeeAll = false, onClick = {})
-                Spacer(Modifier.height(8.dp))
-                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(ArcCharacters.essentials, key = { it.id }) { series ->
-                        ArcCharacterCard(covers[series.id], series.title, series.year.toString()) { openSeries(series) }
-                    }
-                }
-            }
-        }
-        item {
-            Column {
-                InkShelf2SectionHeading("Comic appearances", showSeeAll = false, onClick = {})
+                InkShelf2SectionHeading("First Appearances", showSeeAll = false, onClick = {})
                 Spacer(Modifier.height(8.dp))
                 if (loading || appearances.isEmpty()) {
                     Text(if (loading) "Loading Metron appearances…" else "No appearances loaded. Check your Metron connection.",
                         modifier = Modifier.padding(horizontal = 16.dp), color = InkShelf2Colors.Muted, fontSize = 13.sp)
                 } else {
                     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        items(appearances, key = { it.id }) { issue ->
+                        items(appearances.take(3), key = { it.id }) { issue ->
                             ArcCharacterCard(issue.image, issue.series + " #" + issue.number, issue.year.toString()) { openIssue(issue) }
                         }
                     }
-                    Text("First page of Metron appearances", modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                        color = InkShelf2Colors.Muted, fontSize = 11.sp)
+                }
+            }
+        }
+        item {
+            Column {
+                InkShelf2SectionHeading("Popular Picks", showSeeAll = false, onClick = {})
+                Spacer(Modifier.height(8.dp))
+                if (popularPicks.isNotEmpty()) {
+                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(popularPicks, key = { it.pick.id }) { verified ->
+                            ArcCharacterCard(verified.cover ?: verified.resolved.manga, verified.pick.label,
+                                verified.pick.year.toString() + " · #" + verified.pick.number) {
+                                onRead(verified.resolved.manga, verified.resolved.chapter)
+                            }
+                        }
+                    }
+                }
+                if (popularLoading || popularPicks.isEmpty()) {
+                    Text(if (popularLoading) "Checking comic sources for readable picks…" else "No verified picks available in your enabled sources.",
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                        color = InkShelf2Colors.Muted, fontSize = 12.sp)
                 }
             }
         }
