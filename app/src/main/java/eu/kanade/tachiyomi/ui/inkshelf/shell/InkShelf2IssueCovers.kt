@@ -54,7 +54,7 @@ internal data class InkShelf2IssueDownloadInfo(
     val progress: Int,
 )
 
-private fun downloadStatusText(
+internal fun downloadStatusText(
     chapter: Chapter,
     downloaded: Boolean,
     info: InkShelf2IssueDownloadInfo?,
@@ -73,7 +73,7 @@ private fun downloadStatusText(
 
 /** Artwork belongs to Metron; tapping always opens the original source chapter. */
 @Composable
-private fun IssueArtwork(
+internal fun IssueArtwork(
     manga: Manga,
     chapter: Chapter,
     anchorIssueNumber: Int?,
