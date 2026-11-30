@@ -117,14 +117,13 @@ internal fun InkShelf2RecommendedSourcesSetup(
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
-            "Start reading Western comics",
+            "Choose comic sources",
             color = InkShelf2Colors.Text,
             fontWeight = FontWeight.Bold,
             fontSize = 17.sp,
         )
         Text(
-            "The Keiyoushi extension repository is added automatically. These three sources " +
-                "are preselected; uncheck any you don't want.",
+            "Sources are separate add-ons that let ARC search comic websites. Choose the ones you trust and have permission to use.",
             color = InkShelf2Colors.Muted,
             fontSize = 12.sp,
             lineHeight = 17.sp,
@@ -157,13 +156,13 @@ internal fun InkShelf2RecommendedSourcesSetup(
         InkShelf2ActionButton(
             label = when {
                 running -> "Installing Selected Sources…"
-                !permissionGranted -> "Allow Extension Installation"
+                !permissionGranted -> "Allow Android to install sources"
                 else -> "Install " + selected.size + " Selected Sources"
             },
             enabled = !running && selected.isNotEmpty(),
             onClick = {
                 if (!hasInstallPermission()) {
-                    status = "Android needs permission to install extension APKs. Allow installs, return here and tap Install."
+                    status = "Android needs your approval to install sources. Allow installation, return here and tap Install."
                     try {
                         context.startActivity(
                             Intent(
@@ -252,8 +251,7 @@ internal fun InkShelf2RecommendedSourcesSetup(
             modifier = Modifier.fillMaxWidth(),
         )
         Text(
-            "Extensions are third-party code. Android may ask you to approve each installation " +
-                "and ARC may ask you to trust its signature. No extensions are installed silently.",
+            "Only install add-ons you trust. Android may ask for approval for each source. You can manage or remove sources later from the Menu.",
             color = InkShelf2Colors.Muted,
             fontSize = 11.sp,
             lineHeight = 16.sp,

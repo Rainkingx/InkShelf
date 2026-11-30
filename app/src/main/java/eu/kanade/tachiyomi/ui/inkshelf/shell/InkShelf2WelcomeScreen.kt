@@ -59,9 +59,14 @@ internal fun InkShelf2WelcomeScreen(
     var importChoice by rememberSaveable { mutableStateOf("Not right now") }
 
     val steps = listOf(
-        "Your Profile", "Comic Sources", "Metron Metadata",
-        "Backup & Restore", "Your Own Comics",
+        "Welcome", "Find Comics", "Comic Information (Optional)",
+        "Backups (Optional)", "Import Comics (Optional)",
     )
+
+    fun finishSetup() {
+        if (step == 0) onNameChange(name)
+        onFinish()
+    }
 
     fun advance() {
         if (step == 0) onNameChange(name)
@@ -86,7 +91,7 @@ internal fun InkShelf2WelcomeScreen(
                 }) {
                     Icon(
                         Icons.Outlined.ArrowBack,
-                        contentDescription = "Back",
+                        contentDescription = if (step == 0) "Exit setup" else "Back",
                         tint = InkShelf2Colors.Text,
                     )
                 }
@@ -116,9 +121,18 @@ internal fun InkShelf2WelcomeScreen(
                 when (step) {
                     0 -> {
                         GuideText(
-                            "Make it yours",
-                            "Choose what ARC calls you. Your display name is saved in ARC's local settings — no email, password or online account needed.",
+                            "Your comics. Your library.",
+                            "ARC helps you find, organise and read comics. No ARC account is needed.",
                         )
+                        GuidePanel {
+                            GuideText("Home", "Your daily picks and reading updates.")
+                            Spacer(Modifier.height(9.dp))
+                            GuideText("Discover", "Search for comics and explore recommendations.")
+                            Spacer(Modifier.height(9.dp))
+                            GuideText("Library", "Your saved comics, reading progress and offline downloads.")
+                            Spacer(Modifier.height(9.dp))
+                            GuideText("Events", "Follow crossover stories in reading order.")
+                        }
                         OutlinedTextField(
                             value = name,
                             onValueChange = { name = it.take(35) },
@@ -129,12 +143,13 @@ internal fun InkShelf2WelcomeScreen(
                             shape = RoundedCornerShape(12.dp),
                         )
                         Text(
-                            "You can change your name later through Menu → Your Profile.",
+                            "Your name is optional and stays on this device. Change it later in Menu → Your Profile.",
                             color = InkShelf2Colors.Muted,
                             fontSize = 11.sp,
                         )
                     }
                     1 -> {
+                        GuideText("Where do comics come from?", "ARC is a reader, not a comic provider. Add third-party sources you trust to find comics you can legally access, or import your own files.")
                         InkShelf2RecommendedSourcesSetup(
                             installedSourceCount = installedSourceCount,
                             onManageSources = onBrowseSources,
@@ -143,23 +158,23 @@ internal fun InkShelf2WelcomeScreen(
                     }
                     2 -> {
                         GuideText(
-                            "Optional Metron integration",
-                            "Metron can enrich comic details and covers, but it does not provide readable issues. Your installed extensions still handle reading.",
+                            "Make your library more informative",
+                            "Metron is a comic database. It adds cover art, creators and comic information. It does not supply comics to read.",
                         )
                         InkShelf2MetronSettings()
                         Text(
-                            "You may skip Metron entirely. Credentials are encrypted locally and are not copied into backups.",
+                            "You can skip this and connect Metron later from the Menu.",
                             color = InkShelf2Colors.Muted,
                             fontSize = 11.sp,
                         )
                     }
                     3 -> {
                         GuideText(
-                            "Keep your reading history safe",
-                            "Are you moving from a previous InkShelf, ARC or J2K installation, or starting a fresh library?",
+                            "Keep your library safe",
+                            "A backup saves your library and reading progress. Restore one if you are moving from another compatible reader.",
                         )
                         ChoiceRow(
-                            label = "Start fresh — keep my current library",
+                            label = "Keep my current library",
                             selected = backupChoice == "Start fresh",
                             onClick = { backupChoice = "Start fresh" },
                         )
@@ -171,9 +186,9 @@ internal fun InkShelf2WelcomeScreen(
                         GuidePanel {
                             Text(
                                 if (backupChoice == "Restore a backup")
-                                    "Restore files using ARC's established backup validator. Review its warnings and confirm before restoring."
+                                    "Choose your existing backup file and review it before restoring."
                                 else
-                                    "You can create a backup now or choose automatic backup frequency and location.",
+                                    "Set up automatic backups to protect your library and reading progress.",
                                 color = InkShelf2Colors.Text,
                                 fontSize = 12.sp,
                             )
@@ -187,7 +202,7 @@ internal fun InkShelf2WelcomeScreen(
                             )
                         }
                         Text(
-                            "Restoring is never automatic. The existing backup tool checks the file and asks for confirmation.",
+                            "Nothing is restored until you confirm.",
                             color = InkShelf2Colors.Muted,
                             fontSize = 11.sp,
                         )
@@ -195,7 +210,7 @@ internal fun InkShelf2WelcomeScreen(
                     else -> {
                         GuideText(
                             "Bring your own comics",
-                            "Have CBZ, CBR, ZIP, RAR or EPUB comics? ARC can import them into its existing Local Source library.",
+                            "Already have digital comics? Add CBZ, CBR, ZIP, RAR or EPUB files and read them offline.",
                         )
                         ChoiceRow(
                             label = "Yes — I want to import my comics",
@@ -210,7 +225,7 @@ internal fun InkShelf2WelcomeScreen(
                         if (importChoice == "Import") {
                             GuidePanel {
                                 Text(
-                                    "Choose one or more comic files using Android's document picker. The original importer handles ComicInfo metadata and Local Source registration.",
+                                    "Choose comic files from your device. ARC will organise them in your library.",
                                     color = InkShelf2Colors.Text,
                                     fontSize = 12.sp,
                                 )
@@ -238,7 +253,7 @@ internal fun InkShelf2WelcomeScreen(
                 verticalArrangement = Arrangement.spacedBy(9.dp),
             ) {
                 InkShelf2ActionButton(
-                    label = if (step == steps.lastIndex) "Finish Setup" else "Continue",
+                    label = if (step == steps.lastIndex) "Start Using ARC" else if (step == 1) "Continue to Optional Setup" else "Continue",
                     onClick = { advance() },
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -255,6 +270,11 @@ internal fun InkShelf2WelcomeScreen(
                         color = InkShelf2Colors.Muted,
                         fontSize = 12.sp,
                     )
+                }
+                if (step != steps.lastIndex) {
+                    TextButton(onClick = { finishSetup() }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Start using ARC now", color = InkShelf2Colors.AccentLight, fontSize = 14.sp)
+                    }
                 }
             }
         }
@@ -301,6 +321,6 @@ private fun ChoiceRow(label: String, selected: Boolean, onClick: () -> Unit) {
     ) {
         Text(if (selected) "●" else "○", color = InkShelf2Colors.AccentLight, fontSize = 17.sp)
         Spacer(Modifier.width(10.dp))
-        Text(label, color = Color.White, fontSize = 12.sp)
+        Text(label, color = InkShelf2Colors.Text, fontSize = 14.sp)
     }
 }
