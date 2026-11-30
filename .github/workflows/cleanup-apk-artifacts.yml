@@ -1,0 +1,42 @@
+name: Clean old APK artifacts
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/cleanup-apk-artifacts.yml'
+  workflow_run:
+    workflows: ["Build"]
+    types: [completed]
+  workflow_dispatch:
+  schedule:
+    - cron: '23 4 * * *'
+permissions:
+  actions: write
+  contents: read
+concurrency:
+  group: cleanup-apk-artifacts
+  cancel-in-progress: false
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Keep the three newest APK artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APK_PATTERN: '^(ARC|InkShelf)-Dev-build-[0-9]+$'
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Snapshot all pages before deleting; never delete releases, caches, or runs.
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" > "$RUNNER_TEMP/artifact-pages.json"
+          jq -s --arg pattern "$APK_PATTERN" '
+            [.[].artifacts[] | select(.expired == false and (.name | test($pattern)))]
+            | sort_by(.created_at, .id) | reverse | .[3:]
+          ' "$RUNNER_TEMP/artifact-pages.json" > "$RUNNER_TEMP/old-artifacts.json"
+          jq -r '.[] | [.id, .name, .size_in_bytes] | @tsv' "$RUNNER_TEMP/old-artifacts.json" |
+          while IFS=$'\t' read -r id name size; do
+            echo "Deleting old APK artifact $name ($size bytes)"
+            gh api --method DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" --silent
+          done
+          jq -r '"Removed \(length) APK artifacts (\(map(.size_in_bytes) | add // 0) bytes)."' "$RUNNER_TEMP/old-artifacts.json" >> "$GITHUB_STEP_SUMMARY"
