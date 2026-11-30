@@ -265,12 +265,12 @@ internal fun InkShelf2GuidesScreen(
 
     LazyColumn(
         state = eventListState,
-        modifier = Modifier.fillMaxSize().inkShelf2Atmosphere(),
+        modifier = Modifier.fillMaxSize().arcLayoutSurface(),
         contentPadding = PaddingValues(
             top = padding.calculateTopPadding() + 6.dp,
             bottom = padding.calculateBottomPadding() + 22.dp,
         ),
-        verticalArrangement = Arrangement.spacedBy(17.dp),
+        verticalArrangement = Arrangement.spacedBy(if (InkShelf2Themes.compactLayout) 11.dp else 17.dp),
     ) {
         item(key = "guides-page-heading") {
             Row(modifier = Modifier.padding(horizontal = 16.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -319,7 +319,9 @@ internal fun InkShelf2GuidesScreen(
                     items(filters) { option ->
                         val active = activeFilter == option
                         val shape = RoundedCornerShape(22.dp)
-                        Box(
+                        if (InkShelf2Themes.compactLayout) {
+                            ArcCompactFilter(option, active, Modifier, { guideFilter = option })
+                        } else Box(
                             modifier = Modifier
                                 .background(
                                     if (active) InkShelf2Colors.Accent else InkShelf2Colors.SurfaceRaised,
@@ -370,7 +372,9 @@ internal fun InkShelf2GuidesScreen(
         if (showShelves) {
             shelves.forEach { (name, guides) ->
                 item(key = "guide-shelf-" + name) {
-                    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    if (InkShelf2Themes.compactLayout) {
+                        ArcCompactSectionHeading(name) { shelf = name; shown = 8 }
+                    } else Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.weight(1f)) { InkShelf2PageHeading(name) }
                         TextButton(onClick = { shelf = name; shown = 8 }) {
@@ -470,6 +474,7 @@ private fun InkShelf2EventCoverCard(
         badgeText = if (isNew) "NEW" else if (all.isEmpty()) null else all.size.toString(),
         width = width,
         libraryShape = true,
+        compactCard = InkShelf2Themes.compactLayout,
     )
 }
 

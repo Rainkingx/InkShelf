@@ -196,7 +196,7 @@ internal fun InkShelf2HomeScreen(
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().inkShelf2Atmosphere(),
+        modifier = Modifier.fillMaxSize().arcLayoutSurface(),
         contentPadding = PaddingValues(
             top = padding.calculateTopPadding() + 8.dp,
             bottom = padding.calculateBottomPadding() + 22.dp,
@@ -1094,17 +1094,17 @@ internal fun InkShelf2DetailsScreen(
             detailActions()
             if (chapters.isNotEmpty()) {
                 HorizontalDivider(color = InkShelf2Colors.Border.copy(alpha = 0.35f),
-                    modifier = Modifier.padding(vertical = 12.dp))
+                    modifier = Modifier.padding(vertical = 8.dp))
                 val completed = chapters.count { it.read }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("Reading progress", color = InkShelf2Colors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     Text("$completed of ${chapters.size} issues", color = InkShelf2Colors.Muted, fontSize = 12.sp)
                 }
                 LinearProgressIndicator(progress = { completed.toFloat() / chapters.size },
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(4.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp).height(4.dp),
                     color = InkShelf2Colors.AccentLight, trackColor = InkShelf2Colors.SurfaceRaised)
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(4.dp))
         },
         creatorCredits = listOfNotNull(
             manga.author?.takeIf { it.isNotBlank() }?.let { "Written by $it" },
@@ -1449,12 +1449,13 @@ internal fun InkShelf2CoverCard(
     width: androidx.compose.ui.unit.Dp? = 106.dp,
     showTitle: Boolean = true,
     libraryShape: Boolean = false,
+    compactCard: Boolean = false,
 ) {
     Column(
         modifier = (if (width == null) Modifier.fillMaxWidth() else Modifier.width(width))
             .clickable(onClick = onClick),
     ) {
-        val shape = RoundedCornerShape(9.dp)
+        val shape = RoundedCornerShape(if (compactCard) 4.dp else 9.dp)
         Box(
             modifier = (if (libraryShape) {
                 Modifier.fillMaxWidth().aspectRatio(0.71f)
@@ -1464,7 +1465,7 @@ internal fun InkShelf2CoverCard(
                 .clip(shape)
                 .background(InkShelf2Colors.SurfaceRaised)
                 .then(
-                    if (libraryShape) {
+                    if (libraryShape && !compactCard) {
                         Modifier.border(1.dp, InkShelf2Colors.Border.copy(alpha = 0.7f), shape)
                     } else Modifier,
                 ),

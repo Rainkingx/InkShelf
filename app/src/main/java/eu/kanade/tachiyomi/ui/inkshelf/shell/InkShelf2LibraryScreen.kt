@@ -282,7 +282,7 @@ internal fun InkShelf2LibraryScreen(
         ShelfFilter.ON_HOLD -> library.filter { it.state == InkShelf2ReadingState.ON_HOLD }
     }
     Column(
-        modifier = Modifier.fillMaxSize().inkShelf2Atmosphere().padding(padding),
+        modifier = Modifier.fillMaxSize().arcLayoutSurface().padding(padding),
     ) {
         Row(
             modifier = Modifier
@@ -387,9 +387,9 @@ internal fun InkShelf2LibraryScreen(
             LazyVerticalGrid(
                 columns = GridCells.Fixed(3),
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 11.dp, bottom = 22.dp),
-                horizontalArrangement = Arrangement.spacedBy(9.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(start = if (InkShelf2Themes.compactLayout) 6.dp else 14.dp, end = if (InkShelf2Themes.compactLayout) 6.dp else 14.dp, top = 11.dp, bottom = 22.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (InkShelf2Themes.compactLayout) 5.dp else 9.dp),
+                verticalArrangement = Arrangement.spacedBy(if (InkShelf2Themes.compactLayout) 6.dp else 12.dp),
             ) {
                 if (readingHistory.isNotEmpty()) {
                     item(
@@ -556,6 +556,10 @@ private fun InkShelf2LibraryContinueReading(
 
 @Composable
 private fun ShelfFilterPill(text: String, active: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    if (InkShelf2Themes.compactLayout) {
+        ArcCompactFilter(text, active, modifier, onClick)
+        return
+    }
     val shape = RoundedCornerShape(50)
     Box(
         modifier = modifier
@@ -591,14 +595,14 @@ private fun ShelfFilterPill(text: String, active: Boolean, modifier: Modifier = 
 
 @Composable
 private fun ShelfCover(item: InkShelf2LibraryItem, offline: ArcOfflineStatus?, onClick: () -> Unit, onLongClick: () -> Unit) {
-    val shape = RoundedCornerShape(9.dp)
+    val shape = RoundedCornerShape(if (InkShelf2Themes.compactLayout) 4.dp else 9.dp)
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(0.71f)
             .clip(shape)
             .background(InkShelf2Colors.SurfaceRaised)
-            .border(1.dp, InkShelf2Colors.Border.copy(alpha = 0.7f), shape)
+            .then(if (InkShelf2Themes.compactLayout) Modifier else Modifier.border(1.dp, InkShelf2Colors.Border.copy(alpha = 0.7f), shape))
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
         InkShelf2LoadingArtwork(

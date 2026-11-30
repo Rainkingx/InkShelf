@@ -10,6 +10,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -24,6 +25,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import coil.size.Precision
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 
 /** Optional layout, independent of the selected palette. Uses the verified existing cover. */
 @Composable
@@ -36,9 +41,16 @@ internal fun ArcCompactComicHero(image: Any?, title: String, subtitle: String, a
         // the faded lower portion. Content, not the full cover height, sizes
         // the hero; long titles and large font settings can still expand it.
         val titleStart = (maxWidth * 0.36f).coerceIn(120.dp, 190.dp)
+        val context = LocalContext.current
+        val heroPixels = with(LocalDensity.current) { maxWidth.roundToPx() }.coerceIn(480, 1440)
+        // Decode a screen-sized image instead of reusing a tiny cover thumbnail.
+        val heroRequest = remember(context, image, heroPixels) {
+            ImageRequest.Builder(context).data(image).size(heroPixels, heroPixels * 2)
+                .precision(Precision.EXACT).build()
+        }
         Box(Modifier.fillMaxWidth().clipToBounds().background(background)) {
             AsyncImage(
-                model = image,
+                model = heroRequest,
                 contentDescription = null,
                 contentScale = ContentScale.FillWidth,
                 alignment = Alignment.TopCenter,

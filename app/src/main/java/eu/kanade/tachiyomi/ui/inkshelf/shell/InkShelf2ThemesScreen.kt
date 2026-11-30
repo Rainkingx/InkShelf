@@ -184,7 +184,7 @@ internal fun InkShelf2ThemesScreen(
                     Column(Modifier.weight(1f)) {
                         Text(if (InkShelf2Themes.compactLayout) "Compact (preview)" else "ARC Original",
                             color = InkShelf2Colors.Text, fontWeight = FontWeight.SemiBold)
-                        Text("Try the artwork-led comic details layout. Works with your current colours. Switch off to restore the original.",
+                        Text("Try the artwork-led layout for Home, Discover, Library, Events and comic details. Works with your current colours. Switch off to restore the original.",
                             color = InkShelf2Colors.Muted, fontSize = 12.sp, lineHeight = 17.sp)
                     }
                     androidx.compose.material3.Switch(

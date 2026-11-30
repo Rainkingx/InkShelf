@@ -438,14 +438,14 @@ internal fun InkShelf2DiscoverScreen(
     ) {
     LazyColumn(
         state = scroll,
-        modifier = Modifier.fillMaxSize().inkShelf2Atmosphere(),
+        modifier = Modifier.fillMaxSize().arcLayoutSurface(),
         contentPadding = PaddingValues(
             top = padding.calculateTopPadding(),
             bottom = padding.calculateBottomPadding() + 14.dp,
         ),
         // A little more vertical rhythm between editorial sections makes
         // Discover easier to scan without shrinking art or removing shelves.
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        verticalArrangement = Arrangement.spacedBy(if (InkShelf2Themes.compactLayout) 12.dp else 20.dp),
     ) {
         item(key = "discover-header") {
             Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)) {
@@ -876,6 +876,13 @@ internal fun InkShelf2DiscoverScreen(
                 Spacer(Modifier.height(8.dp))
                 if (curated.isEmpty()) {
                     InkShelf2EmptyShelf("Collections will appear when suitable comics are available.")
+                } else if (InkShelf2Themes.compactLayout) {
+                    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        curated.forEach { collection ->
+                            ArcCollectionStrip(collection.title, "${collection.comics.size} comics", collection.comics.take(5),
+                                onClick = { onSeeAll(collection.title) })
+                        }
+                    }
                 } else {
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = 16.dp),
@@ -1014,6 +1021,10 @@ internal fun InkShelf2DiscoverScreen(
 /** Visible See all action for Discover shelves, without changing Home's approved arrows. */
 @Composable
 private fun DiscoverSeeAllHeading(title: String, onClick: () -> Unit) {
+    if (InkShelf2Themes.compactLayout) {
+        ArcCompactSectionHeading(title, onClick)
+        return
+    }
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1059,8 +1070,9 @@ private fun DiscoverShelf(comics: List<Manga>, onOpen: (Manga) -> Unit) {
                 imageModel = comic,
                 title = comic.title,
                 onClick = { onOpen(comic) },
-                width = 105.dp,
+                width = if (InkShelf2Themes.compactLayout) 96.dp else 105.dp,
                 libraryShape = true,
+                compactCard = InkShelf2Themes.compactLayout,
             )
         }
     }
@@ -1097,7 +1109,7 @@ private fun DiscoverPersonalShelf(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         items(picks, key = { "${it.manga.source}:${it.manga.url}" }) { pick ->
-            Column(modifier = Modifier.width(118.dp)) {
+            Column(modifier = Modifier.width(if (InkShelf2Themes.compactLayout) 100.dp else 118.dp)) {
                 InkShelf2LoadingArtwork(
                     model = pick.manga,
                     contentDescription = "Open ${pick.manga.title}",
