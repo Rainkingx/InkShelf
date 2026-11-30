@@ -127,9 +127,12 @@ internal fun InkShelf2HomeScreen(
     onTrendingSeeAll: () -> Unit,
     characterSources: List<eu.kanade.tachiyomi.source.CatalogueSource> = emptyList(),
 ) {
-    var characterOpen by rememberSaveable { mutableStateOf(false) }
-    if (characterOpen && !pulseExpanded) {
-        ArcCharacterProfile(padding, characterSources, { characterOpen = false }, onOpen)
+    var characterId by rememberSaveable { mutableStateOf("") }
+    val activeCharacter = ArcCharacters.characters.firstOrNull { it.id == characterId }
+    if (activeCharacter != null && !pulseExpanded) {
+        androidx.compose.runtime.key(activeCharacter.id) {
+            ArcCharacterProfile(activeCharacter, padding, characterSources, { characterId = "" }, onOpen)
+        }
         return
     }
     val slides = home?.days.orEmpty()
@@ -429,7 +432,7 @@ internal fun InkShelf2HomeScreen(
             }
         }
         item(key = "character-spotlight") {
-            ArcCharacterShelf { characterOpen = true }
+            ArcCharacterShelf { characterId = it }
         }
         item(key = "inkshelf-pulse") {
             InkShelf2PulsePreview(
