@@ -125,7 +125,14 @@ internal fun InkShelf2HomeScreen(
     onLibrary: () -> Unit,
     onDayPicks: (InkShelf2Engine.Day) -> Unit,
     onTrendingSeeAll: () -> Unit,
+    characterSources: List<eu.kanade.tachiyomi.source.CatalogueSource> = emptyList(),
+    onCharacterRead: (Manga, Chapter) -> Unit = { _, _ -> },
 ) {
+    var characterOpen by rememberSaveable { mutableStateOf(false) }
+    if (characterOpen && !pulseExpanded) {
+        ArcCharacterProfile(padding, characterSources, { characterOpen = false }, onOpen, onCharacterRead)
+        return
+    }
     val slides = home?.days.orEmpty()
     val currentDay = Calendar.getInstance().get(Calendar.DAY_OF_WEEK)
     val initial = slides.indexOfFirst { it.calendarDay == currentDay }.coerceAtLeast(0)
@@ -421,6 +428,9 @@ internal fun InkShelf2HomeScreen(
                     modifier = Modifier.padding(24.dp),
                 )
             }
+        }
+        item(key = "character-spotlight") {
+            ArcCharacterShelf { characterOpen = true }
         }
         item(key = "inkshelf-pulse") {
             InkShelf2PulsePreview(
