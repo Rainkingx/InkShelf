@@ -64,9 +64,17 @@ internal fun ArcCollectionStrip(title: String, subtitle: String, covers: List<An
                 }
             }
         }
-        Text(title, color = InkShelf2Colors.Text, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-        Text(subtitle, color = InkShelf2Colors.Muted, fontSize = 12.sp)
+        if (title.isNotBlank()) Text(title, color = InkShelf2Colors.Text, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        if (subtitle.isNotBlank()) Text(subtitle, color = InkShelf2Colors.Muted, fontSize = 12.sp)
         HorizontalDivider(color = InkShelf2Colors.Border.copy(alpha = 0.25f),
             modifier = Modifier.padding(top = 6.dp))
+    }
+}
+
+/** Same cover montage for every Compact Discover shelf, with the full shelf one tap away. */
+@Composable
+internal fun ArcCompactShelfPreview(covers: List<Any?>, onOpen: () -> Unit) {
+    Column(Modifier.padding(horizontal = 16.dp)) {
+        ArcCollectionStrip("", "", covers.take(5), onOpen)
     }
 }

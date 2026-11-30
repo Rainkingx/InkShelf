@@ -818,8 +818,21 @@ internal fun InkShelf2DetailsScreen(
             android.content.Context.MODE_PRIVATE,
         )
     }
-    var showIssueGrid by rememberSaveable {
+    var originalIssueGrid by rememberSaveable {
         mutableStateOf(viewPrefs.getBoolean("grid", true))
+    }
+    var compactCarousel by rememberSaveable {
+        mutableStateOf(viewPrefs.getBoolean("compact_carousel", true))
+    }
+    val showIssueGrid = if (compactLayout) compactCarousel else originalIssueGrid
+    fun setIssueView(grid: Boolean) {
+        if (compactLayout) {
+            compactCarousel = grid
+            viewPrefs.edit().putBoolean("compact_carousel", grid).apply()
+        } else {
+            originalIssueGrid = grid
+            viewPrefs.edit().putBoolean("grid", grid).apply()
+        }
     }
     var newestIssuesFirst by rememberSaveable {
         mutableStateOf(viewPrefs.getBoolean("newest_first", true))
@@ -1214,21 +1227,19 @@ internal fun InkShelf2DetailsScreen(
                     }
                     IconButton(
                         onClick = {
-                            showIssueGrid = true
-                            viewPrefs.edit().putBoolean("grid", true).apply()
+                            setIssueView(true)
                         },
                     ) {
                         Icon(
                             Icons.Outlined.GridView,
-                            contentDescription = "Grid view of issue covers",
+                            contentDescription = if (compactLayout) "Swipeable issue carousel" else "Grid view of issue covers",
                             tint = if (showIssueGrid) InkShelf2Colors.AccentLight
                                 else InkShelf2Colors.Muted,
                         )
                     }
                     IconButton(
                         onClick = {
-                            showIssueGrid = false
-                            viewPrefs.edit().putBoolean("grid", false).apply()
+                            setIssueView(false)
                         },
                     ) {
                         Icon(
@@ -1244,7 +1255,8 @@ internal fun InkShelf2DetailsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        if (showIssueGrid) "Tap a cover to read that issue"
+                        if (compactLayout && showIssueGrid) "Swipe to browse · tap to read"
+                        else if (showIssueGrid) "Tap a cover to read that issue"
                         else "Tap an issue to read",
                         modifier = Modifier.weight(1f),
                         color = InkShelf2Colors.Muted,
@@ -1272,7 +1284,7 @@ internal fun InkShelf2DetailsScreen(
                         )
                     }
                 }
-                if (chapters.size > 3) {
+                if (chapters.size > 3 && !(compactLayout && showIssueGrid)) {
                     Spacer(Modifier.height(4.dp))
                     Text(
                         "Showing ${visibleChapters.size} of ${chapters.size} issues",
@@ -1311,6 +1323,29 @@ internal fun InkShelf2DetailsScreen(
                 }
             }
 
+        } else if (compactLayout && showIssueGrid) {
+            item(key = "compact-issue-carousel") {
+                ArcIssueCarousel(
+                    chapters = orderedChapters,
+                    newestFirst = newestIssuesFirst,
+                ) { chapter, modifier ->
+                    InkShelf2IssueGridCard(
+                        manga = manga,
+                        chapter = chapter,
+                        anchorIssueNumber = seriesAnchorIssue,
+                        modifier = modifier,
+                        onClick = { onChapter(chapter) },
+                        canDownload = canDownload && offlineChecked,
+                        downloaded = chapter.id in downloadedChapterIds,
+                        queued = chapter.id in queuedChapterIds,
+                        onDownload = { onDownload(listOf(chapter)) },
+                        downloadInfo = chapter.id?.let(downloadStates::get),
+                        waitingForWifi = waitingForWifi,
+                        downloadsPaused = downloadsPaused,
+                        onLongClick = { issueActions = chapter },
+                    )
+                }
+            }
         } else if (showIssueGrid) {
             items(visibleChapters.chunked(2)) { pair ->
                 Row(
@@ -1359,7 +1394,7 @@ internal fun InkShelf2DetailsScreen(
                 )
             }
         }
-        if (moreIssuesRemaining > 0) {
+        if (moreIssuesRemaining > 0 && !(compactLayout && showIssueGrid)) {
             item(key = "load-more-issues") {
                 InkShelf2ActionButton(
                     label = "See More Issues",

@@ -922,7 +922,9 @@ internal fun InkShelf2DiscoverScreen(
                 DiscoverSeeAllHeading("New This Week", onClick = { onSeeAll("New This Week") })
                 Spacer(Modifier.height(7.dp))
                 if (newestPreview.isEmpty() && refreshingDiscover) InkShelf2SkeletonShelf()
-                else DiscoverShelf(newestPreview, onOpen)
+                else if (InkShelf2Themes.compactLayout && newestPreview.isNotEmpty()) {
+                    ArcCompactShelfPreview(newestPreview, { onSeeAll("New This Week") })
+                } else DiscoverShelf(newestPreview, onOpen)
             }
             item(key = "recommended") {
                 DiscoverSeeAllHeading("Recommended for You", onClick = { onSeeAll("Recommended for You") })
@@ -970,7 +972,9 @@ internal fun InkShelf2DiscoverScreen(
                         )
                     }
                 } else {
-                    DiscoverPersonalShelf(personalPreview, onOpen)
+                    if (InkShelf2Themes.compactLayout) {
+                        ArcCompactShelfPreview(personalPreview.map { it.manga }, { onSeeAll("Recommended for You") })
+                    } else DiscoverPersonalShelf(personalPreview, onOpen)
                 }
             }
             if (acclaimed != null) {
@@ -982,7 +986,9 @@ internal fun InkShelf2DiscoverScreen(
                         color = InkShelf2Colors.Muted,
                         fontSize = 11.sp,
                     )
-                    DiscoverShelf(acclaimedPreview, onOpen)
+                    if (InkShelf2Themes.compactLayout && acclaimedPreview.isNotEmpty()) {
+                        ArcCompactShelfPreview(acclaimedPreview, { onSeeAll("Critically Acclaimed") })
+                    } else DiscoverShelf(acclaimedPreview, onOpen)
                 }
             }
             if (hiddenGems != null) {
@@ -994,14 +1000,18 @@ internal fun InkShelf2DiscoverScreen(
                         color = InkShelf2Colors.Muted,
                         fontSize = 11.sp,
                     )
-                    DiscoverShelf(hiddenPreview, onOpen)
+                    if (InkShelf2Themes.compactLayout && hiddenPreview.isNotEmpty()) {
+                        ArcCompactShelfPreview(hiddenPreview, { onSeeAll("Hidden Gems") })
+                    } else DiscoverShelf(hiddenPreview, onOpen)
                 }
             }
             item(key = "trending-shelf") {
                 DiscoverSeeAllHeading("Popular in Your Sources", onClick = { onSeeAll("Trending Right Now") })
                 Spacer(Modifier.height(7.dp))
                 if (trendingPreview.isEmpty() && refreshingDiscover) InkShelf2SkeletonShelf()
-                else DiscoverShelf(trendingPreview, onOpen)
+                else if (InkShelf2Themes.compactLayout && trendingPreview.isNotEmpty()) {
+                        ArcCompactShelfPreview(trendingPreview, { onSeeAll("Trending Right Now") })
+                    } else DiscoverShelf(trendingPreview, onOpen)
             }
         }
         item { Spacer(Modifier.height(6.dp)) }
