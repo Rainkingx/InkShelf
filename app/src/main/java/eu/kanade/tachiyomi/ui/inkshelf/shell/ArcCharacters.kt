@@ -10,6 +10,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -28,6 +30,8 @@ import eu.kanade.tachiyomi.ui.manga.InkShelfMetronCredentials
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -44,7 +48,7 @@ internal object ArcCharacters {
     data class Appearance(val id: Int, val series: String, val year: Int, val number: String, val image: String?)
     val essentials = listOf(
         InkShelf2Spotlight.Series("wolverine-1982", "Wolverine", 1982, "The original solo limited series"),
-        InkShelf2Spotlight.Series("origin", "Origin", 2001, "Logan's early life"),
+        InkShelf2Spotlight.Series("origin", "Origin", 2001, "Logan's early life", aliases = listOf("Wolverine: Origin", "Origin: The True Story of Wolverine", "Wolverine Origin")),
         InkShelf2Spotlight.Series("wolverine-2020", "Wolverine", 2020, "A modern solo run"),
     )
 
@@ -184,6 +188,9 @@ internal fun ArcCharacterProfile(
     var loading by remember { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
+    var lookupJob by remember { mutableStateOf<Job?>(null) }
+    var choices by remember { mutableStateOf(emptyList<InkShelf2SourcesEngine.SourceResult>()) }
+    var pendingIssue by remember { mutableStateOf<ArcCharacters.Appearance?>(null) }
     val covers = remember { mutableStateMapOf<String, String>() }
     LaunchedEffect(Unit) {
         try {
@@ -194,29 +201,72 @@ internal fun ArcCharacterProfile(
             InkShelf2HeroArtwork.findCover(context, series.editionTitle)?.let { covers[series.id] = it }
         }
     }
+    suspend fun candidates(series: InkShelf2Spotlight.Series): List<InkShelf2SourcesEngine.SourceResult> {
+        val preferred = InkShelf2Spotlight.preferredSource(sources)
+        val ordered = (listOfNotNull(preferred) + sources.filterNot { it.id == preferred?.id }).take(5)
+        val names = series.searchTerms.map(InkShelf2GuideAutoMatch::key).toSet()
+        val matches = mutableListOf<InkShelf2SourcesEngine.SourceResult>()
+        for (query in (series.searchTerms + series.editionTitle).distinct().take(5)) {
+            val found = engine.searchAcross(ordered, query).results.filter {
+                InkShelf2GuideAutoMatch.key(it.manga.title) in names &&
+                    InkShelf2GuideEdition.year(it.manga.title).let { year ->
+                        year == null || kotlin.math.abs(year - series.year) <= 1
+                    }
+            }
+            matches.addAll(found)
+            if (matches.any { InkShelf2GuideEdition.year(it.manga.title) == series.year }) break
+        }
+        return matches.distinctBy { it.manga.source to it.manga.url }.take(12)
+    }
+    fun choose(candidate: InkShelf2SourcesEngine.SourceResult) {
+        val issue = pendingIssue
+        choices = emptyList()
+        if (issue == null) {
+            message = ""
+            onOpen(candidate.manga)
+            return
+        }
+        lookupJob = scope.launch {
+            busy = true
+            message = "Checking " + candidate.manga.title + " #" + issue.number + "…"
+            try {
+                val requested = InkShelf2GuideIssue(issue.id, 1, issue.series, null, issue.number, "", yearBegan = issue.year)
+                val found = withTimeoutOrNull(45_000L) {
+                    val (manga, chapters) = engine.ensureIssues(candidate.manga)
+                    val chapter = InkShelf2GuideChapterFinder.find(requested, chapters)?.chapter
+                    if (chapter?.id != null) InkShelf2GuideAutoReader.Resolved(manga, chapter)
+                    else {
+                        val (fresh, refreshed) = engine.ensureIssues(manga, refreshCached = true)
+                        val retry = InkShelf2GuideChapterFinder.find(requested, refreshed)?.chapter
+                        if (retry?.id != null) InkShelf2GuideAutoReader.Resolved(fresh, retry) else null
+                    }
+                }
+                if (found != null) {
+                    message = ""
+                    onRead(found.manga, found.chapter)
+                } else message = "That source did not return issue #" + issue.number + ". Try another edition or source."
+            } catch (cancel: CancellationException) { throw cancel }
+            catch (_: Exception) { message = "Couldn't load the selected comic. Try again." }
+            finally { busy = false }
+        }
+    }
     fun openSeries(series: InkShelf2Spotlight.Series) {
         if (busy) return
-        scope.launch {
+        pendingIssue = null
+        choices = emptyList()
+        lookupJob = scope.launch {
             busy = true
             message = "Finding " + series.editionTitle + "…"
             try {
-                val preferred = InkShelf2Spotlight.preferredSource(sources)
-                val groups = listOf(listOfNotNull(preferred), sources.filterNot { it.id == preferred?.id })
-                var verified: InkShelf2Spotlight.Match? = null
-                for (group in groups) {
-                    for (query in listOf(series.editionTitle, series.title)) {
-                        val match = InkShelf2Spotlight.bestMatch(series, engine.searchAcross(group, query).results)
-                        if (match?.edition == InkShelf2Spotlight.Edition.VERIFIED) {
-                            verified = match
-                            break
-                        }
-                    }
-                    if (verified != null) break
-                }
-                if (verified != null) {
+                val found = withTimeoutOrNull(45_000L) { candidates(series) }.orEmpty()
+                val verified = found.filter { InkShelf2GuideEdition.year(it.manga.title) == series.year }
+                if (verified.isNotEmpty()) {
                     message = ""
-                    onOpen(verified.manga)
-                } else message = "No verified edition found in your enabled comic sources."
+                    onOpen(verified.first().manga)
+                } else if (found.isNotEmpty()) {
+                    choices = found
+                    message = "Confirm the correct edition for " + series.editionTitle + "."
+                } else message = "No matching series returned by your enabled comic sources."
             } catch (cancel: CancellationException) { throw cancel }
             catch (_: Exception) { message = "Couldn't match this comic. Try again." }
             finally { busy = false }
@@ -224,20 +274,66 @@ internal fun ArcCharacterProfile(
     }
     fun openIssue(issue: ArcCharacters.Appearance) {
         if (busy) return
-        scope.launch {
+        pendingIssue = issue
+        choices = emptyList()
+        lookupJob = scope.launch {
             busy = true
             message = "Finding " + issue.series + " #" + issue.number + "…"
             try {
                 val requested = InkShelf2GuideIssue(issue.id, 1, issue.series, null, issue.number, "", yearBegan = issue.year)
-                val found = InkShelf2GuideAutoReader.resolve(context, engine, sources, requested)
+                val found = withTimeoutOrNull(45_000L) {
+                    InkShelf2GuideAutoReader.resolve(context, engine, sources, requested)
+                }
                 if (found != null) {
                     message = ""
                     onRead(found.manga, found.chapter)
-                } else message = "No verified issue found in your enabled comic sources."
+                } else {
+                    val alternatives = withTimeoutOrNull(30_000L) {
+                        candidates(InkShelf2Spotlight.Series(issue.id.toString(), issue.series, issue.year, ""))
+                    }.orEmpty()
+                    if (alternatives.isNotEmpty()) {
+                        choices = alternatives
+                        message = "Choose the correct edition for " + issue.series + " (" + issue.year + ") #" + issue.number + "."
+                    } else message = "Couldn't find issue #" + issue.number + " in your enabled comic sources."
+                }
             } catch (cancel: CancellationException) { throw cancel }
             catch (_: Exception) { message = "Couldn't match this issue. Try again." }
             finally { busy = false }
         }
+    }
+    if (message.isNotBlank()) {
+        AlertDialog(
+            onDismissRequest = {
+                if (!busy) { message = ""; choices = emptyList() }
+            },
+            title = { Text(if (busy) "Finding comic" else if (choices.isNotEmpty()) "Choose edition" else "Comic unavailable") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(message)
+                    if (busy) CircularProgressIndicator()
+                    if (!busy && choices.isNotEmpty()) {
+                        LazyColumn(Modifier.heightIn(max = 300.dp)) {
+                            items(choices) { candidate ->
+                                TextButton(onClick = { choose(candidate) }) {
+                                    Column(Modifier.fillMaxWidth()) {
+                                        Text(candidate.manga.title)
+                                        Text(candidate.sourceName, fontSize = 11.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    lookupJob?.cancel()
+                    busy = false
+                    message = ""
+                    choices = emptyList()
+                }) { Text(if (busy) "Cancel" else "Close") }
+            },
+        )
     }
     LazyColumn(
         modifier = Modifier.fillMaxSize().inkShelf2Atmosphere(),
@@ -298,9 +394,6 @@ internal fun ArcCharacterProfile(
                         color = InkShelf2Colors.Muted, fontSize = 11.sp)
                 }
             }
-        }
-        if (message.isNotBlank()) item {
-            Text(message, modifier = Modifier.padding(horizontal = 16.dp), color = InkShelf2Colors.AccentLight, fontSize = 13.sp)
         }
     }
 }
