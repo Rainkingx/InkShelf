@@ -1090,7 +1090,22 @@ internal fun InkShelf2DetailsScreen(
         attribution = if (sourceName.isNullOrBlank()) "Source not installed" else "Source: $sourceName",
         compactComicHero = true,
         compactLayout = compactLayout,
-        compactHeroActions = detailActions,
+        compactHeroActions = {
+            detailActions()
+            if (chapters.isNotEmpty()) {
+                HorizontalDivider(color = InkShelf2Colors.Border.copy(alpha = 0.35f),
+                    modifier = Modifier.padding(vertical = 12.dp))
+                val completed = chapters.count { it.read }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Reading progress", color = InkShelf2Colors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text("$completed of ${chapters.size} issues", color = InkShelf2Colors.Muted, fontSize = 12.sp)
+                }
+                LinearProgressIndicator(progress = { completed.toFloat() / chapters.size },
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(4.dp),
+                    color = InkShelf2Colors.AccentLight, trackColor = InkShelf2Colors.SurfaceRaised)
+            }
+            Spacer(Modifier.height(8.dp))
+        },
         creatorCredits = listOfNotNull(
             manga.author?.takeIf { it.isNotBlank() }?.let { "Written by $it" },
             manga.artist?.takeIf { it.isNotBlank() }?.let { "Art by $it" },
@@ -1139,18 +1154,6 @@ internal fun InkShelf2DetailsScreen(
                     )
                 }
                 if (compactLayout) {
-                    if (chapters.isNotEmpty()) {
-                        HorizontalDivider(color = InkShelf2Colors.Border.copy(alpha = 0.35f),
-                            modifier = Modifier.padding(vertical = 12.dp))
-                        val completed = chapters.count { it.read }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Reading progress", color = InkShelf2Colors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                            Text("$completed of ${chapters.size} issues", color = InkShelf2Colors.Muted, fontSize = 12.sp)
-                        }
-                        LinearProgressIndicator(progress = { completed.toFloat() / chapters.size },
-                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(4.dp),
-                            color = InkShelf2Colors.AccentLight, trackColor = InkShelf2Colors.SurfaceRaised)
-                    }
                     HorizontalDivider(color = InkShelf2Colors.Border.copy(alpha = 0.35f),
                         modifier = Modifier.padding(vertical = 12.dp))
                     Text("Synopsis", color = InkShelf2Colors.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)

@@ -14,7 +14,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -37,7 +36,6 @@ internal fun ArcCompactComicHero(image: Any?, title: String, subtitle: String, a
         // the faded lower portion. Content, not the full cover height, sizes
         // the hero; long titles and large font settings can still expand it.
         val titleStart = (maxWidth * 0.36f).coerceIn(120.dp, 190.dp)
-        val fadeEnd = with(LocalDensity.current) { (titleStart + 190.dp).toPx() }
         Box(Modifier.fillMaxWidth().clipToBounds().background(background)) {
             AsyncImage(
                 model = image,
@@ -47,12 +45,15 @@ internal fun ArcCompactComicHero(image: Any?, title: String, subtitle: String, a
                 modifier = Modifier.matchParentSize(),
             )
             Box(Modifier.matchParentSize().background(Brush.verticalGradient(
+                // Follow the entire measured hero, including its progress row.
+                // Keep enough tint behind text without obscuring the artwork.
                 0f to Color.Transparent,
-                0.19f to Color.Transparent,
-                0.40f to background.copy(alpha = 0.78f),
-                0.62f to background.copy(alpha = 0.96f),
+                0.12f to Color.Transparent,
+                0.28f to background.copy(alpha = 0.58f),
+                0.43f to background.copy(alpha = 0.72f),
+                0.68f to background.copy(alpha = 0.79f),
+                0.86f to background.copy(alpha = 0.91f),
                 1f to background,
-                endY = fadeEnd,
             )))
             Column(Modifier.fillMaxWidth()) {
                 Spacer(Modifier.height(titleStart))
