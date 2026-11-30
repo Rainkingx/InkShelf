@@ -1761,6 +1761,22 @@ class InkShelf2Activity : AppCompatActivity() {
                             }
                             ArcOfflineStatus(count, queued, source is HttpSource, source is LocalSource)
                         },
+                        foreground = shellForeground,
+                        loadOfflineStatuses = { comics ->
+                            downloadManager.awaitDownloadCacheReady()
+                            val queued = downloadManager.queue.filter { it.status != Download.State.NOT_DOWNLOADED }
+                                .groupingBy { it.manga.source to it.manga.url }.eachCount()
+                            withContext(Dispatchers.IO) {
+                                comics.associate { manga ->
+                                    val key = manga.source to manga.url
+                                    val source = sourceManager.get(manga.source)
+                                    key to ArcOfflineStatus(
+                                        downloadManager.getDownloadCount(manga), queued[key] ?: 0,
+                                        source is HttpSource, source is LocalSource,
+                                    )
+                                }
+                            }
+                        },
                         onDownload = { manga, choice -> downloadFromLibrary(manga, choice) },
                         onComicAction = { manga, removeFromLibrary, deleteDownloads ->
                             manageComic(manga, removeFromLibrary, deleteDownloads)
