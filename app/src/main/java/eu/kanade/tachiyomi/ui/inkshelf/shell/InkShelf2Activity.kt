@@ -1749,6 +1749,19 @@ class InkShelf2Activity : AppCompatActivity() {
                         padding = padding,
                         onRead = { openReader(it) },
                         onOpen = openComicDetails,
+                        loadOfflineStatus = { manga ->
+                            downloadManager.awaitDownloadCacheReady()
+                            val source = sourceManager.get(manga.source)
+                            val queued = downloadManager.queue.count {
+                                it.manga.source == manga.source && it.manga.url == manga.url &&
+                                    it.status != Download.State.NOT_DOWNLOADED
+                            }
+                            val count = withContext(Dispatchers.IO) {
+                                downloadManager.getDownloadCount(manga)
+                            }
+                            ArcOfflineStatus(count, queued, source is HttpSource, source is LocalSource)
+                        },
+                        onDownload = { manga, choice -> downloadFromLibrary(manga, choice) },
                         onComicAction = { manga, removeFromLibrary, deleteDownloads ->
                             manageComic(manga, removeFromLibrary, deleteDownloads)
                         },
@@ -1972,6 +1985,40 @@ class InkShelf2Activity : AppCompatActivity() {
             }
         }
         return queued
+    }
+
+    /** Quick Library downloads share the existing issue resolver and download manager. */
+    private fun downloadFromLibrary(manga: Manga, choice: ArcDownloadChoice) {
+        lifecycleScope.launch {
+            try {
+                Toast.makeText(this@InkShelf2Activity, "Checking available issues…", Toast.LENGTH_SHORT).show()
+                val (resolved, chapters) = sourcesEngine.ensureIssues(manga)
+                downloadManager.awaitDownloadCacheReady()
+                val remaining = withContext(Dispatchers.IO) {
+                    chapters.filter {
+                        it.id != null && !downloadManager.isChapterDownloaded(it, resolved) &&
+                            (downloadManager.getChapterDownloadOrNull(it)?.let { job ->
+                                job.status == Download.State.ERROR
+                            } ?: true)
+                    }
+                }
+                val requested = when (choice) {
+                    ArcDownloadChoice.ALL -> remaining
+                    ArcDownloadChoice.UNREAD -> remaining.filterNot { it.read }
+                    ArcDownloadChoice.NEXT_UNREAD -> listOfNotNull(remaining.filterNot { it.read }
+                        .minByOrNull { if (it.chapter_number >= 0f) it.chapter_number else Float.MAX_VALUE })
+                }
+                if (requested.isEmpty()) {
+                    Toast.makeText(this@InkShelf2Activity, "No additional matching issues to download", Toast.LENGTH_SHORT).show()
+                } else {
+                    downloadIssues(resolved, requested)
+                }
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                Toast.makeText(this@InkShelf2Activity, "Could not load issues for download. Try comic details.", Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     /** Queue through InkShelf 1's existing source-backed offline download manager. */

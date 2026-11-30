@@ -1,6 +1,8 @@
 package eu.kanade.tachiyomi.ui.inkshelf.shell
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -44,6 +46,10 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -70,6 +76,15 @@ private enum class ComicAction(val title: String, val explanation: String) {
     REMOVE_AND_DELETE("Remove comic and downloads", "The comic leaves your Library and its downloaded issues are deleted. Reading history is kept."),
 }
 
+internal data class ArcOfflineStatus(
+    val downloaded: Int,
+    val queued: Int,
+    val canDownload: Boolean,
+    val local: Boolean,
+)
+
+internal enum class ArcDownloadChoice { NEXT_UNREAD, UNREAD, ALL }
+
 private enum class ShelfFilter(val title: String) {
     ALL("All"),
     READING("Reading"),
@@ -86,6 +101,8 @@ internal fun InkShelf2LibraryScreen(
     onRead: (Manga) -> Unit,
     onOpen: (Manga) -> Unit,
     onComicAction: (Manga, Boolean, Boolean) -> Unit,
+    loadOfflineStatus: suspend (Manga) -> ArcOfflineStatus,
+    onDownload: (Manga, ArcDownloadChoice) -> Unit,
     savedGuides: List<InkShelf2Guide> = emptyList(),
     onOpenGuide: (Int) -> Unit = {},
 ) {
@@ -96,6 +113,35 @@ internal fun InkShelf2LibraryScreen(
     val active = ShelfFilter.valueOf(selected)
     val selectedComic = menuComic
     if (selectedComic != null) {
+        var offline by remember(selectedComic.source, selectedComic.url) { mutableStateOf<ArcOfflineStatus?>(null) }
+        var statusFailed by remember(selectedComic.source, selectedComic.url) { mutableStateOf(false) }
+        var downloadOptions by remember(selectedComic.source, selectedComic.url) { mutableStateOf(false) }
+        val total = library.firstOrNull {
+            it.manga.source == selectedComic.source && it.manga.url == selectedComic.url
+        }?.totalChapters ?: 0
+        LaunchedEffect(selectedComic.source, selectedComic.url) {
+            while (true) {
+                try {
+                    offline = loadOfflineStatus(selectedComic)
+                    statusFailed = false
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (_: Exception) {
+                    offline = null
+                    statusFailed = true
+                }
+                delay(2500L)
+            }
+        }
+        val status = offline
+        val statusLabel = when {
+            status == null -> if (statusFailed) "Offline status unavailable" else "Checking offline status…"
+            status.local -> "Local comic · available offline"
+            status.downloaded == 0 -> "Not downloaded"
+            total > 0 && status.downloaded >= total -> "Downloaded · ${status.downloaded} of $total known issues"
+            total > 0 -> "${status.downloaded} of $total known issues downloaded"
+            else -> "${status.downloaded} issues downloaded"
+        }
         ModalBottomSheet(
             onDismissRequest = { menuComic = null },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -103,7 +149,8 @@ internal fun InkShelf2LibraryScreen(
             contentColor = InkShelf2Colors.Text,
         ) {
             Column(
-                Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                    .padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically,
@@ -121,6 +168,17 @@ internal fun InkShelf2LibraryScreen(
                             maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                    .background(InkShelf2Colors.Surface).padding(12.dp)) {
+                    Text("OFFLINE STATUS", color = InkShelf2Colors.Muted, fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold)
+                    Text(statusLabel, color = if (status != null && (status.local || status.downloaded > 0))
+                        InkShelf2Colors.AccentLight else InkShelf2Colors.Text,
+                        fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    if (status != null && status.queued > 0) {
+                        Text("${status.queued} issue(s) in download queue", color = InkShelf2Colors.Muted, fontSize = 12.sp)
+                    }
+                }
                 ArcComicSheetAction("Read comic", "Resume or start reading") {
                     menuComic = null
                     onRead(selectedComic)
@@ -129,8 +187,30 @@ internal fun InkShelf2LibraryScreen(
                     menuComic = null
                     onOpen(selectedComic)
                 }
+                if (status?.canDownload == true && !status.local &&
+                    (total == 0 || status.downloaded < total)) {
+                    ArcComicSheetAction(if (downloadOptions) "Hide download choices" else "Download",
+                        "Save issues for offline reading") {
+                        downloadOptions = !downloadOptions
+                    }
+                    if (downloadOptions) {
+                        listOf(
+                            ArcDownloadChoice.NEXT_UNREAD to "Next unread issue",
+                            ArcDownloadChoice.UNREAD to "All unread issues",
+                            ArcDownloadChoice.ALL to "All remaining issues",
+                        ).forEach { (choice, label) ->
+                            ArcComicSheetAction(label, null) {
+                                menuComic = null
+                                onDownload(selectedComic, choice)
+                            }
+                        }
+                    }
+                }
                 HorizontalDivider(color = InkShelf2Colors.Border)
-                ComicAction.entries.forEach { action ->
+                ComicAction.entries.filter { action ->
+                    action == ComicAction.REMOVE ||
+                        (status != null && !status.local && (status.downloaded > 0 || status.queued > 0))
+                }.forEach { action ->
                     ArcComicSheetAction(action.title, null, destructive = true) {
                         menuComic = null
                         confirmAction = selectedComic to action
