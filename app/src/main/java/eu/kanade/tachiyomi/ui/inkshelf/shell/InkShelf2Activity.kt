@@ -1585,7 +1585,6 @@ class InkShelf2Activity : AppCompatActivity() {
                         onDayPicks = { selectedDay = it },
                         onTrendingSeeAll = { selectedDiscoverShelf = "Trending Right Now" },
                         characterSources = enabledSources,
-                        onCharacterRead = { manga, chapter -> openChapter(manga, chapter) },
                     )
                     }
                     tab == InkShelf2Tab.ACCOUNT && sourceHubOpen -> pageState.SaveableStateProvider("sourceHub:$sourceHubMode") {

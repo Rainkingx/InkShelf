@@ -14,16 +14,17 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
-import eu.kanade.tachiyomi.data.database.models.Chapter
 import eu.kanade.tachiyomi.data.database.models.Manga
 import eu.kanade.tachiyomi.source.CatalogueSource
 import eu.kanade.tachiyomi.ui.manga.InkShelfMetronCredentials
@@ -37,7 +38,7 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** One-character pilot. Read-only metadata; source resolution only on user tap. */
+/** One-character pilot. Verify popular picks before display; never add favourites. */
 internal object ArcCharacters {
     const val NAME = "Wolverine"
     const val BIO = "James Howlett, better known as Logan, is a mutant with a powerful healing ability and heightened senses. The Weapon X programme bonded adamantium to his skeleton. He became a longtime member of the X-Men."
@@ -57,6 +58,18 @@ internal object ArcCharacters {
         PopularPick("oldman", "Old Man Logan", "Old Man Logan", 2016, "1"),
         PopularPick("solo20", "Wolverine", "Wolverine", 2020, "1"),
         PopularPick("uncanny", "Days of Future Past", "Uncanny X-Men", 1963, "141", listOf("The Uncanny X-Men", "X-Men")),
+        PopularPick("death", "Death of Wolverine", "Death of Wolverine", 2014, "1"),
+        PopularPick("astonishing", "Astonishing X-Men", "Astonishing X-Men", 2004, "1"),
+        PopularPick("uncannyforce", "Uncanny X-Force", "Uncanny X-Force", 2010, "1"),
+        PopularPick("school", "Wolverine and the X-Men", "Wolverine and the X-Men", 2011, "1", listOf("Wolverine & the X-Men")),
+        PopularPick("return", "Return of Wolverine", "Return of Wolverine", 2018, "1"),
+        PopularPick("solo03", "Wolverine", "Wolverine", 2003, "1"),
+        PopularPick("xforce", "X-Force", "X-Force", 2008, "1"),
+        PopularPick("solo24", "Wolverine", "Wolverine", 2024, "1"),
+        PopularPick("solo10", "Wolverine", "Wolverine", 2010, "1"),
+        PopularPick("blackwhite", "Wolverine: Black, White & Blood", "Wolverine: Black, White & Blood", 2020, "1"),
+        PopularPick("originii", "Origin II", "Origin II", 2013, "1", listOf("Wolverine: Origin II")),
+        PopularPick("solo14", "Wolverine", "Wolverine", 2014, "1"),
     )
 
     /** Check exact edition, issue and a nonempty page list before publishing a card.
@@ -70,9 +83,10 @@ internal object ArcCharacters {
         val prefs = context.getSharedPreferences("arc_character_popular_v1", Context.MODE_PRIVATE)
         val preferred = InkShelf2Spotlight.preferredSource(sources)
         val ordered = (listOfNotNull(preferred) + sources.filterNot { it.id == preferred?.id }).distinctBy { it.id }.take(5)
+        if (ordered.isEmpty()) return
         var count = 0
         for (pick in popular) {
-            if (count >= 4) break
+            if (count >= 10) break
             val result = withTimeoutOrNull(40_000L) {
                 withContext(Dispatchers.IO) {
                     val requested = InkShelf2GuideIssue(0, 1, pick.series, null, pick.number, "", yearBegan = pick.year)
@@ -257,12 +271,13 @@ internal fun ArcCharacterProfile(
     sources: List<CatalogueSource>,
     onBack: () -> Unit,
     onOpen: (Manga) -> Unit,
-    onRead: (Manga, Chapter) -> Unit,
 ) {
     BackHandler { onBack() }
     val context = LocalContext.current
     val engine = remember { InkShelf2SourcesEngine() }
     val scope = rememberCoroutineScope()
+    var biographyExpanded by rememberSaveable { mutableStateOf(false) }
+    var biographyOverflow by remember { mutableStateOf(false) }
     var profile by remember { mutableStateOf<ArcCharacters.Profile?>(null) }
     var appearances by remember { mutableStateOf(emptyList<ArcCharacters.Appearance>()) }
     var loading by remember { mutableStateOf(true) }
@@ -330,7 +345,7 @@ internal fun ArcCharacterProfile(
                 }
                 if (found != null) {
                     message = ""
-                    onRead(found.manga, found.chapter)
+                    onOpen(found.manga)
                 } else message = "That source did not return issue #" + issue.number + ". Try another edition or source."
             } catch (cancel: CancellationException) { throw cancel }
             catch (_: Exception) { message = "Couldn't load the selected comic. Try again." }
@@ -351,7 +366,7 @@ internal fun ArcCharacterProfile(
                 }
                 if (found != null) {
                     message = ""
-                    onRead(found.manga, found.chapter)
+                    onOpen(found.manga)
                 } else {
                     val alternatives = withTimeoutOrNull(30_000L) {
                         candidates(InkShelf2Spotlight.Series(issue.id.toString(), issue.series, issue.year, ""))
@@ -426,7 +441,25 @@ internal fun ArcCharacterProfile(
                 Text(profile?.creators?.takeIf { it.isNotBlank() } ?: ArcCharacters.CREDIT, color = InkShelf2Colors.Text, fontSize = 13.sp)
                 Spacer(Modifier.height(12.dp))
                 Text("Biography", color = InkShelf2Colors.Text, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                Text(profile?.bio ?: ArcCharacters.BIO, color = InkShelf2Colors.Text, fontSize = 14.sp, lineHeight = 21.sp)
+                Text(
+                    profile?.bio ?: ArcCharacters.BIO,
+                    color = InkShelf2Colors.Text,
+                    fontSize = 14.sp,
+                    lineHeight = 21.sp,
+                    maxLines = if (biographyExpanded) Int.MAX_VALUE else 4,
+                    overflow = TextOverflow.Ellipsis,
+                    onTextLayout = { result ->
+                        if (!biographyExpanded) biographyOverflow = result.hasVisualOverflow
+                    },
+                )
+                if (biographyExpanded || biographyOverflow) {
+                    TextButton(
+                        onClick = { biographyExpanded = !biographyExpanded },
+                        contentPadding = PaddingValues(horizontal = 0.dp, vertical = 2.dp),
+                    ) {
+                        Text(if (biographyExpanded) "See Less" else "See More", color = InkShelf2Colors.AccentLight)
+                    }
+                }
                 Text(if (profile != null) "Metron · " + ArcCharacters.REFERENCE else ArcCharacters.REFERENCE,
                     color = InkShelf2Colors.Muted, fontSize = 11.sp)
             }
@@ -456,13 +489,13 @@ internal fun ArcCharacterProfile(
                         items(popularPicks, key = { it.pick.id }) { verified ->
                             ArcCharacterCard(verified.cover ?: verified.resolved.manga, verified.pick.label,
                                 verified.pick.year.toString() + " · #" + verified.pick.number) {
-                                onRead(verified.resolved.manga, verified.resolved.chapter)
+                                onOpen(verified.resolved.manga)
                             }
                         }
                     }
                 }
                 if (popularLoading || popularPicks.isEmpty()) {
-                    Text(if (popularLoading) "Checking comic sources for readable picks…" else "No verified picks available in your enabled sources.",
+                    Text(if (popularLoading) "Checking comic sources… " + popularPicks.size + "/10 verified" else "No verified picks available in your enabled sources.",
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
                         color = InkShelf2Colors.Muted, fontSize = 12.sp)
                 }

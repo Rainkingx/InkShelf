@@ -126,11 +126,10 @@ internal fun InkShelf2HomeScreen(
     onDayPicks: (InkShelf2Engine.Day) -> Unit,
     onTrendingSeeAll: () -> Unit,
     characterSources: List<eu.kanade.tachiyomi.source.CatalogueSource> = emptyList(),
-    onCharacterRead: (Manga, Chapter) -> Unit = { _, _ -> },
 ) {
     var characterOpen by rememberSaveable { mutableStateOf(false) }
     if (characterOpen && !pulseExpanded) {
-        ArcCharacterProfile(padding, characterSources, { characterOpen = false }, onOpen, onCharacterRead)
+        ArcCharacterProfile(padding, characterSources, { characterOpen = false }, onOpen)
         return
     }
     val slides = home?.days.orEmpty()
