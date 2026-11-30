@@ -34,6 +34,10 @@ import androidx.compose.material.icons.outlined.CheckCircleOutline
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.ViewList
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -73,6 +77,7 @@ private enum class ShelfFilter(val title: String) {
     ON_HOLD("On Hold"),
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun InkShelf2LibraryScreen(
     library: List<InkShelf2LibraryItem>,
@@ -91,25 +96,48 @@ internal fun InkShelf2LibraryScreen(
     val active = ShelfFilter.valueOf(selected)
     val selectedComic = menuComic
     if (selectedComic != null) {
-        AlertDialog(
+        ModalBottomSheet(
             onDismissRequest = { menuComic = null },
-            title = { Text("Comic options") },
-            text = {
-                Column {
-                    Text(selectedComic.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Spacer(Modifier.height(9.dp))
-                    ComicAction.entries.forEach { action ->
-                        TextButton(onClick = {
-                            menuComic = null
-                            confirmAction = selectedComic to action
-                        }) { Text(action.title) }
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = InkShelf2Colors.SurfaceRaised,
+            contentColor = InkShelf2Colors.Text,
+        ) {
+            Column(
+                Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    InkShelf2LoadingArtwork(
+                        model = selectedComic,
+                        contentDescription = null,
+                        modifier = Modifier.size(58.dp, 82.dp).clip(RoundedCornerShape(8.dp)),
+                    )
+                    Column(Modifier.weight(1f)) {
+                        Text("COMIC OPTIONS", color = InkShelf2Colors.AccentLight,
+                            fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text(selectedComic.title, color = InkShelf2Colors.Text,
+                            fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { menuComic = null }) { Text("Close") }
-            },
-        )
+                ArcComicSheetAction("Read comic", "Resume or start reading") {
+                    menuComic = null
+                    onRead(selectedComic)
+                }
+                ArcComicSheetAction("Comic details", "Issues, downloads and information") {
+                    menuComic = null
+                    onOpen(selectedComic)
+                }
+                HorizontalDivider(color = InkShelf2Colors.Border)
+                ComicAction.entries.forEach { action ->
+                    ArcComicSheetAction(action.title, null, destructive = true) {
+                        menuComic = null
+                        confirmAction = selectedComic to action
+                    }
+                }
+            }
+        }
     }
     val pending = confirmAction
     if (pending != null) {
@@ -625,5 +653,24 @@ private fun InkShelf2SavedEventsShelf(guides: List<InkShelf2Guide>, onOpen: (Int
                 )
             }
         }
+    }
+}
+
+
+@Composable
+private fun ArcComicSheetAction(
+    title: String,
+    subtitle: String?,
+    destructive: Boolean = false,
+    onClick: () -> Unit,
+) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 14.dp),
+    ) {
+        Text(title, fontWeight = FontWeight.SemiBold,
+            color = if (destructive) MaterialTheme.colorScheme.error else InkShelf2Colors.Text,
+            fontSize = 15.sp)
+        if (subtitle != null) Text(subtitle, color = InkShelf2Colors.Muted, fontSize = 12.sp)
     }
 }
