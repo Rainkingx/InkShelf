@@ -177,24 +177,6 @@ internal fun InkShelf2ThemesScreen(
             )
         }
         item {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Layout style", color = InkShelf2Colors.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(if (InkShelf2Themes.compactLayout) "Compact (preview)" else "ARC Original",
-                            color = InkShelf2Colors.Text, fontWeight = FontWeight.SemiBold)
-                        Text("Try the artwork-led layout for Home, Discover, Library, Events and comic details. Works with your current colours. Switch off to restore the original.",
-                            color = InkShelf2Colors.Muted, fontSize = 12.sp, lineHeight = 17.sp)
-                    }
-                    androidx.compose.material3.Switch(
-                        checked = InkShelf2Themes.compactLayout,
-                        onCheckedChange = { InkShelf2Themes.setCompactLayout(context, it) },
-                    )
-                }
-            }
-        }
-        item {
             InkShelfThemePreview(preview)
         }
         item {

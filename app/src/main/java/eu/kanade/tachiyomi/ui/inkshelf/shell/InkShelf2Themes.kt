@@ -55,14 +55,6 @@ internal object InkShelf2Themes {
     )
     private const val PREFS = "inkshelf_2_theme_v1"
     private const val SELECTED = "selected"
-    private const val COMPACT_LAYOUT = "compact_layout"
-    var compactLayout by mutableStateOf(false)
-        private set
-
-    fun setCompactLayout(context: Context, enabled: Boolean) {
-        preferences(context).edit().putBoolean(COMPACT_LAYOUT, enabled).apply()
-        compactLayout = enabled
-    }
     private const val DOOM_ACTIVATED = "doom_december_2026_auto_activated"
     private const val DOOM_START = "2026-12-01"
     private const val DOOM_END = "2026-12-31"
@@ -217,7 +209,6 @@ internal object InkShelf2Themes {
         )
 
     fun restore(context: Context) {
-        compactLayout = preferences(context).getBoolean(COMPACT_LAYOUT, false)
         refreshScheduledEvent(context)
         val requested = preferences(context).getString(SELECTED, "original").orEmpty()
         val chosen = when (requested) {

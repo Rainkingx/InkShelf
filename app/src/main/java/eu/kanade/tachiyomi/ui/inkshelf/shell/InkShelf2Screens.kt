@@ -196,7 +196,7 @@ internal fun InkShelf2HomeScreen(
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().arcLayoutSurface(),
+        modifier = Modifier.fillMaxSize().inkShelf2Atmosphere(),
         contentPadding = PaddingValues(
             top = padding.calculateTopPadding() + 8.dp,
             bottom = padding.calculateBottomPadding() + 22.dp,
@@ -803,7 +803,7 @@ internal fun InkShelf2DetailsScreen(
     // whether the reader has actually been started. J2K records completed
     // issues via read and in-progress issues via last_page_read.
     val hasReadingProgress = chapters.any { it.read || it.last_page_read > 0 }
-    val compactLayout = InkShelf2Themes.compactLayout
+    val compactLayout = true
     var issuesExpanded by rememberSaveable(manga.source, manga.url) { mutableStateOf(false) }
     val showIssues = !compactLayout || issuesExpanded
     // Use the highest actual issue number shown by this source to identify
@@ -1484,13 +1484,12 @@ internal fun InkShelf2CoverCard(
     width: androidx.compose.ui.unit.Dp? = 106.dp,
     showTitle: Boolean = true,
     libraryShape: Boolean = false,
-    compactCard: Boolean = false,
 ) {
     Column(
         modifier = (if (width == null) Modifier.fillMaxWidth() else Modifier.width(width))
             .clickable(onClick = onClick),
     ) {
-        val shape = RoundedCornerShape(if (compactCard) 4.dp else 9.dp)
+        val shape = RoundedCornerShape(9.dp)
         Box(
             modifier = (if (libraryShape) {
                 Modifier.fillMaxWidth().aspectRatio(0.71f)
@@ -1500,7 +1499,7 @@ internal fun InkShelf2CoverCard(
                 .clip(shape)
                 .background(InkShelf2Colors.SurfaceRaised)
                 .then(
-                    if (libraryShape && !compactCard) {
+                    if (libraryShape) {
                         Modifier.border(1.dp, InkShelf2Colors.Border.copy(alpha = 0.7f), shape)
                     } else Modifier,
                 ),
