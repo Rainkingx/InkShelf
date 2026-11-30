@@ -1,6 +1,8 @@
 package eu.kanade.tachiyomi.ui.inkshelf.shell
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -30,16 +32,30 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.outlined.AutoStories
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material.icons.outlined.CheckCircleOutline
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.ViewList
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -66,6 +82,15 @@ private enum class ComicAction(val title: String, val explanation: String) {
     REMOVE_AND_DELETE("Remove comic and downloads", "The comic leaves your Library and its downloaded issues are deleted. Reading history is kept."),
 }
 
+internal data class ArcOfflineStatus(
+    val downloaded: Int,
+    val queued: Int,
+    val canDownload: Boolean,
+    val local: Boolean,
+)
+
+internal enum class ArcDownloadChoice { NEXT_UNREAD, UNREAD, ALL }
+
 private enum class ShelfFilter(val title: String) {
     ALL("All"),
     READING("Reading"),
@@ -73,6 +98,7 @@ private enum class ShelfFilter(val title: String) {
     ON_HOLD("On Hold"),
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun InkShelf2LibraryScreen(
     library: List<InkShelf2LibraryItem>,
@@ -80,7 +106,12 @@ internal fun InkShelf2LibraryScreen(
     padding: PaddingValues,
     onRead: (Manga) -> Unit,
     onOpen: (Manga) -> Unit,
+    onDiscover: () -> Unit,
     onComicAction: (Manga, Boolean, Boolean) -> Unit,
+    loadOfflineStatus: suspend (Manga) -> ArcOfflineStatus,
+    loadOfflineStatuses: suspend (List<Manga>) -> Map<Pair<Long, String>, ArcOfflineStatus>,
+    foreground: Boolean,
+    onDownload: (Manga, ArcDownloadChoice) -> Unit,
     savedGuides: List<InkShelf2Guide> = emptyList(),
     onOpenGuide: (Int) -> Unit = {},
 ) {
@@ -89,27 +120,134 @@ internal fun InkShelf2LibraryScreen(
     var menuComic by androidx.compose.runtime.remember { mutableStateOf<Manga?>(null) }
     var confirmAction by androidx.compose.runtime.remember { mutableStateOf<Pair<Manga, ComicAction>?>(null) }
     val active = ShelfFilter.valueOf(selected)
+    var offlineStatuses by remember { mutableStateOf<Map<Pair<Long, String>, ArcOfflineStatus>>(emptyMap()) }
+    LaunchedEffect(library, foreground) {
+        if (!foreground) return@LaunchedEffect
+        while (true) {
+            try {
+                offlineStatuses = loadOfflineStatuses(library.map { it.manga })
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                // Keep the last known badges; a failed scan is not a deletion.
+            }
+            delay(10_000L)
+        }
+    }
     val selectedComic = menuComic
     if (selectedComic != null) {
-        AlertDialog(
+        var offline by remember(selectedComic.source, selectedComic.url) {
+            mutableStateOf(offlineStatuses[selectedComic.source to selectedComic.url])
+        }
+        var statusFailed by remember(selectedComic.source, selectedComic.url) { mutableStateOf(false) }
+        var downloadOptions by remember(selectedComic.source, selectedComic.url) { mutableStateOf(false) }
+        val total = library.firstOrNull {
+            it.manga.source == selectedComic.source && it.manga.url == selectedComic.url
+        }?.totalChapters ?: 0
+        LaunchedEffect(selectedComic.source, selectedComic.url, foreground) {
+            if (!foreground) return@LaunchedEffect
+            while (true) {
+                try {
+                    val fresh = loadOfflineStatus(selectedComic)
+                    offline = fresh
+                    offlineStatuses = offlineStatuses + ((selectedComic.source to selectedComic.url) to fresh)
+                    statusFailed = false
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (_: Exception) {
+                    offline = null
+                    statusFailed = true
+                }
+                delay(2500L)
+            }
+        }
+        val status = offline
+        val statusLabel = when {
+            status == null -> if (statusFailed) "Offline status unavailable" else "Checking offline status…"
+            else -> arcOfflineLabel(status.downloaded, total, status.local)
+        }
+        ModalBottomSheet(
             onDismissRequest = { menuComic = null },
-            title = { Text("Comic options") },
-            text = {
-                Column {
-                    Text(selectedComic.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Spacer(Modifier.height(9.dp))
-                    ComicAction.entries.forEach { action ->
-                        TextButton(onClick = {
-                            menuComic = null
-                            confirmAction = selectedComic to action
-                        }) { Text(action.title) }
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = InkShelf2Colors.SurfaceRaised,
+            contentColor = InkShelf2Colors.Text,
+        ) {
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                    .padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    InkShelf2LoadingArtwork(
+                        model = selectedComic,
+                        contentDescription = null,
+                        modifier = Modifier.size(54.dp, 76.dp).clip(RoundedCornerShape(8.dp)),
+                    )
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(selectedComic.title, color = InkShelf2Colors.Text,
+                            fontSize = 17.sp, fontWeight = FontWeight.Bold,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        val available = status != null && (status.local || status.downloaded > 0)
+                        Row(verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Icon(if (available) Icons.Outlined.FileDownload else Icons.Outlined.CloudOff,
+                                contentDescription = null,
+                                tint = if (available) InkShelf2Colors.AccentLight else InkShelf2Colors.Muted,
+                                modifier = Modifier.size(16.dp))
+                            Text(statusLabel, color = if (available) InkShelf2Colors.AccentLight
+                                else InkShelf2Colors.Muted, fontSize = 12.sp)
+                        }
+                        if (status != null && status.queued > 0) {
+                            Text("${status.queued} in download queue", color = InkShelf2Colors.Muted, fontSize = 11.sp)
+                        }
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { menuComic = null }) { Text("Close") }
-            },
-        )
+                val canDownloadMore = status?.canDownload == true && !status.local &&
+                    (total == 0 || status.downloaded < total)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ArcComicActionTile("Read comic", Icons.Outlined.AutoStories, true, Modifier.weight(1f)) {
+                        menuComic = null
+                        onRead(selectedComic)
+                    }
+                    if (canDownloadMore) {
+                        ArcComicActionTile(if (downloadOptions) "Hide choices" else "Download",
+                            Icons.Outlined.FileDownload, false, Modifier.weight(1f)) {
+                            downloadOptions = !downloadOptions
+                        }
+                    }
+                }
+                if (canDownloadMore && downloadOptions) {
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                        .background(InkShelf2Colors.Surface)) {
+                        listOf(
+                            ArcDownloadChoice.NEXT_UNREAD to "Next unread issue",
+                            ArcDownloadChoice.UNREAD to "All unread issues",
+                            ArcDownloadChoice.ALL to "All remaining issues",
+                        ).forEach { (choice, label) ->
+                            ArcComicSheetAction(label, Icons.Outlined.FileDownload) {
+                                menuComic = null
+                                onDownload(selectedComic, choice)
+                            }
+                        }
+                    }
+                }
+                ArcComicSheetAction("Comic details", Icons.Outlined.Info, trailing = true) {
+                    menuComic = null
+                    onOpen(selectedComic)
+                }
+                HorizontalDivider(color = InkShelf2Colors.Border)
+                ComicAction.entries.filter { action ->
+                    action == ComicAction.REMOVE ||
+                        (status != null && !status.local && (status.downloaded > 0 || status.queued > 0))
+                }.forEach { action ->
+                    ArcComicSheetAction(action.title, Icons.Outlined.DeleteOutline, destructive = true) {
+                        menuComic = null
+                        confirmAction = selectedComic to action
+                    }
+                }
+            }
+        }
     }
     val pending = confirmAction
     if (pending != null) {
@@ -234,8 +372,15 @@ internal fun InkShelf2LibraryScreen(
                         InkShelf2SavedEventsShelf(savedGuides, onOpenGuide)
                     }
                 }
-                if (active != ShelfFilter.ALL || savedGuides.isEmpty()) {
-                    item { InkShelf2EmptyShelf(message) }
+                item(key = "library-empty-action") {
+                    if (library.isEmpty()) {
+                        ArcEmptyAction("Your next comic awaits",
+                            "Find a comic in Discover and tap Add to Library to start your collection.",
+                            "Discover Comics", onDiscover)
+                    } else {
+                        ArcEmptyAction("No comics in this view", message, "Show All Comics",
+                            { selected = ShelfFilter.ALL.name })
+                    }
                 }
             }
         } else if (grid) {
@@ -270,6 +415,7 @@ internal fun InkShelf2LibraryScreen(
                 ) { item ->
                     ShelfCover(
                         item,
+                        offline = offlineStatuses[item.manga.source to item.manga.url],
                         onClick = { onOpen(item.manga) },
                         onLongClick = { menuComic = item.manga },
                     )
@@ -298,6 +444,7 @@ internal fun InkShelf2LibraryScreen(
                 items(visible, key = { it.manga.id ?: it.manga.url }) { item ->
                     ShelfListRow(
                         item,
+                        offline = offlineStatuses[item.manga.source to item.manga.url],
                         onClick = { onOpen(item.manga) },
                         onLongClick = { menuComic = item.manga },
                     )
@@ -443,7 +590,7 @@ private fun ShelfFilterPill(text: String, active: Boolean, modifier: Modifier = 
 }
 
 @Composable
-private fun ShelfCover(item: InkShelf2LibraryItem, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun ShelfCover(item: InkShelf2LibraryItem, offline: ArcOfflineStatus?, onClick: () -> Unit, onLongClick: () -> Unit) {
     val shape = RoundedCornerShape(9.dp)
     Box(
         modifier = Modifier
@@ -460,6 +607,9 @@ private fun ShelfCover(item: InkShelf2LibraryItem, onClick: () -> Unit, onLongCl
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop,
         )
+        if (offline != null && (offline.downloaded > 0 || offline.local)) {
+            ArcOfflineCoverBadge(offline, Modifier.align(Alignment.TopEnd).padding(5.dp))
+        }
         if (item.state != InkShelf2ReadingState.UNSTARTED) {
             Box(
                 modifier = Modifier
@@ -550,7 +700,7 @@ private fun ShelfStatus(item: InkShelf2LibraryItem, modifier: Modifier = Modifie
 }
 
 @Composable
-private fun ShelfListRow(item: InkShelf2LibraryItem, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun ShelfListRow(item: InkShelf2LibraryItem, offline: ArcOfflineStatus?, onClick: () -> Unit, onLongClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -565,6 +715,14 @@ private fun ShelfListRow(item: InkShelf2LibraryItem, onClick: () -> Unit, onLong
             contentScale = ContentScale.Crop,
         )
         Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
+            if (offline != null && (offline.downloaded > 0 || offline.local)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Icon(Icons.Outlined.FileDownload, contentDescription = null,
+                        tint = InkShelf2Colors.AccentLight, modifier = Modifier.size(14.dp))
+                    Text(if (offline.local) "Local comic" else "${offline.downloaded} issues saved offline",
+                        color = InkShelf2Colors.AccentLight, fontSize = 10.sp)
+                }
+            }
             Text(
                 item.manga.title,
                 color = InkShelf2Colors.Text,
@@ -625,5 +783,62 @@ private fun InkShelf2SavedEventsShelf(guides: List<InkShelf2Guide>, onOpen: (Int
                 )
             }
         }
+    }
+}
+
+
+@Composable
+private fun ArcComicActionTile(title: String, icon: ImageVector, primary: Boolean,
+    modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(13.dp)
+    val tint = if (primary) InkShelf2Colors.OnAccent else InkShelf2Colors.Text
+    Column(
+        modifier.clip(shape)
+            .background(if (primary) InkShelf2Colors.Accent else InkShelf2Colors.Surface)
+            .clickable(onClick = onClick).padding(vertical = 11.dp, horizontal = 5.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(23.dp), tint = tint)
+        Text(title, color = tint, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun ArcComicSheetAction(
+    title: String,
+    icon: ImageVector,
+    destructive: Boolean = false,
+    trailing: Boolean = false,
+    onClick: () -> Unit,
+) {
+    val tint = if (destructive) MaterialTheme.colorScheme.error else InkShelf2Colors.Text
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+        Text(title, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium,
+            color = tint, fontSize = 14.sp)
+        if (trailing) Icon(Icons.Outlined.ChevronRight, contentDescription = null,
+            tint = InkShelf2Colors.Muted, modifier = Modifier.size(18.dp))
+    }
+}
+
+@Composable
+private fun ArcOfflineCoverBadge(status: ArcOfflineStatus, modifier: Modifier = Modifier) {
+    Row(
+        modifier.clip(RoundedCornerShape(6.dp)).background(Color(0xDC100D18))
+            .padding(horizontal = 5.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        Icon(Icons.Outlined.FileDownload,
+            contentDescription = if (status.local) "Local comic, available offline" else "${status.downloaded} issues downloaded",
+            tint = Color.White, modifier = Modifier.size(14.dp))
+        if (!status.local) Text(status.downloaded.toString(), color = Color.White,
+            fontSize = 10.sp, fontWeight = FontWeight.Bold)
     }
 }

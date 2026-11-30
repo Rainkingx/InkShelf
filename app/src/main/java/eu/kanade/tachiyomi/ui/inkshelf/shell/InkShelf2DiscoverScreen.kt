@@ -40,6 +40,9 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -56,6 +59,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
@@ -93,6 +97,7 @@ internal fun InkShelf2DiscoverScreen(
     sources: List<CatalogueSource>,
     onOpenSearchResult: (Manga) -> Unit,
     onManageSources: () -> Unit,
+    onSetUpSources: () -> Unit,
     onSeeAll: (String) -> Unit,
     onRecommendationsUpdated: suspend () -> Unit,
     searchFocusToken: Int = 0,
@@ -125,6 +130,26 @@ internal fun InkShelf2DiscoverScreen(
     var attemptedAutoGuideMatch by remember(guideIssueTarget?.id) { mutableStateOf<String?>(null) }
     var foundQuery by remember { mutableStateOf("") }
     val context = LocalContext.current
+    val searchHistory = remember(context) { ArcSearchHistory(context) }
+    var recentSearches by remember { mutableStateOf(searchHistory.read()) }
+    var searchFocused by remember { mutableStateOf(false) }
+    var sourceFilter by rememberSaveable { mutableStateOf<Long?>(null) }
+    var yearFilter by rememberSaveable { mutableStateOf<Int?>(null) }
+    fun rememberSearch(value: String) {
+        if (guideIssueTarget == null) recentSearches = searchHistory.add(value)
+    }
+    fun submitSearch(value: String) {
+        val cleaned = value.trim()
+        query = cleaned
+        activeQuery = cleaned.takeIf { it.length >= 2 }.orEmpty()
+        rememberSearch(cleaned)
+        focusManager.clearFocus()
+        keyboard?.hide()
+    }
+    LaunchedEffect(query, guideIssueTarget?.id) {
+        sourceFilter = null
+        yearFilter = null
+    }
     var refreshingSpotlight by remember { mutableStateOf(false) }
     var refreshingDiscover by remember { mutableStateOf(false) }
     suspend fun refreshSpotlight(manual: Boolean) {
@@ -454,14 +479,29 @@ internal fun InkShelf2DiscoverScreen(
                         onValueChange = { query = it },
                         placeholderText = "Search all comic sources",
                         onSearch = {
-                            activeQuery = query.trim().takeIf { it.length >= 2 }.orEmpty()
-                            keyboard?.hide()
+                            submitSearch(query)
                         },
-                        modifier = Modifier.weight(1f).focusRequester(focusRequester),
+                        modifier = Modifier.weight(1f).focusRequester(focusRequester)
+                            .onFocusChanged { searchFocused = it.hasFocus },
                     )
                     if (query.isNotBlank()) {
                         IconButton(onClick = { query = ""; activeQuery = ""; found = null }) {
                             Icon(Icons.Outlined.Close, "Clear search", tint = InkShelf2Colors.Text)
+                        }
+                    }
+                }
+                if (searchFocused && query.isBlank() && guideIssueTarget == null && recentSearches.isNotEmpty()) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Recent searches", color = InkShelf2Colors.Text,
+                            fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { searchHistory.clear(); recentSearches = emptyList() }) {
+                            Text("Clear", color = InkShelf2Colors.AccentLight)
+                        }
+                    }
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(recentSearches, key = { it }) { recent ->
+                            FilterChip(selected = false, onClick = { submitSearch(recent) },
+                                label = { Text(recent, maxLines = 1, overflow = TextOverflow.Ellipsis) })
                         }
                     }
                 }
@@ -501,9 +541,10 @@ internal fun InkShelf2DiscoverScreen(
                         fontSize = 19.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(5.dp))
                     when {
-                        sources.isEmpty() -> Text(
-                            "No enabled sources. Go to Menu → Manage Extensions to enable or install sources.",
-                            color = InkShelf2Colors.Muted, fontSize = 13.sp,
+                        sources.isEmpty() -> ArcEmptyAction(
+                            "No comic sources enabled",
+                            "Set up a source to search for readable comics, or enable an existing one.",
+                            "Set Up Sources", onSetUpSources, modifier = Modifier,
                         )
                         query.trim().length < 2 -> Text(
                             "Enter at least 2 characters to search your extensions.",
@@ -547,6 +588,29 @@ internal fun InkShelf2DiscoverScreen(
                 }
             }
             val comics = found?.results.orEmpty()
+            val matchingComics = comics.filter { result ->
+                (sourceFilter == null || result.manga.source == sourceFilter) &&
+                    (yearFilter == null || InkShelf2GuideEdition.year(result.manga.title) == yearFilter)
+            }
+            if (guideIssueTarget == null && comics.isNotEmpty()) {
+                item(key = "search-filters") {
+                    ArcSearchFilters(
+                        results = comics,
+                        source = sourceFilter,
+                        year = yearFilter,
+                        count = matchingComics.size,
+                        onSource = { sourceFilter = it },
+                        onYear = { yearFilter = it },
+                        onClear = { sourceFilter = null; yearFilter = null },
+                    )
+                }
+                if (matchingComics.isEmpty()) {
+                    item(key = "filtered-empty") {
+                        ArcEmptyAction("No matching results", "Your search returned comics, but none match these filters.",
+                            "Clear Filters", { sourceFilter = null; yearFilter = null })
+                    }
+                }
+            }
             if (searching && comics.isEmpty()) {
                 item(key = "search-skeleton") { InkShelf2SkeletonShelf() }
             }
@@ -567,7 +631,7 @@ internal fun InkShelf2DiscoverScreen(
                         InkShelf2GuideEdition.Match.OTHER_TITLE,
                     )
                 }
-            val visibleComics = if (guideIssueTarget == null) comics else
+            val visibleComics = if (guideIssueTarget == null) matchingComics else
                 matchedEditions + unverifiedEditions +
                     (if (showOtherGuideEditions) otherEditions else emptyList())
             if (guideIssueTarget != null && comics.isNotEmpty()) {
@@ -583,9 +647,19 @@ internal fun InkShelf2DiscoverScreen(
                 }
             }
             if (!searching && error == null && comics.isEmpty() && query.length >= 2 &&
+                foundQuery.equals(query.trim(), ignoreCase = true) &&
                 found?.let { it.failedSources < it.searchedSources } == true) {
                 item(key = "search-empty") {
-                    InkShelf2EmptyShelf("No matches from your installed sources. Try a different title.")
+                    ArcEmptyAction("No comics found", "Try a shorter title, a different spelling or another series.",
+                        "Edit Search", {
+                            scope.launch {
+                                scroll.scrollToItem(0)
+                                // Let the header re-enter composition before requesting focus.
+                                delay(100L)
+                                runCatching { focusRequester.requestFocus() }
+                                keyboard?.show()
+                            }
+                        })
                 }
             }
             if (guideIssueTarget != null &&
@@ -613,7 +687,7 @@ internal fun InkShelf2DiscoverScreen(
                     row.forEach { result ->
                         Column(
                             modifier = Modifier.weight(1f)
-                                .clickable { onOpenSearchResult(result.manga) },
+                                .clickable { rememberSearch(query); onOpenSearchResult(result.manga) },
                         ) {
                             InkShelf2LoadingArtwork(
                                 model = result.manga,
@@ -689,6 +763,12 @@ internal fun InkShelf2DiscoverScreen(
                         )
                     }
                 }
+            }
+        } else if (sources.isEmpty()) {
+            item(key = "no-sources") {
+                ArcEmptyAction("Get ready to discover comics",
+                    "ARC needs an enabled comic source to find readable comics and build recommendations.",
+                    "Set Up Sources", onSetUpSources)
             }
         } else {
             // Fixed item indices keep mock-up category shortcuts functional.
@@ -1056,5 +1136,59 @@ private fun DiscoverPersonalShelf(
                 )
             }
         }
+    }
+}
+
+
+/** Filter only locally returned results. No metadata guesses or extra source requests. */
+@Composable
+private fun ArcSearchFilters(
+    results: List<InkShelf2SourcesEngine.SourceResult>,
+    source: Long?,
+    year: Int?,
+    count: Int,
+    onSource: (Long?) -> Unit,
+    onYear: (Int?) -> Unit,
+    onClear: () -> Unit,
+) {
+    val sourceOptions = remember(results) { results.distinctBy { it.manga.source }.sortedBy { it.sourceName } }
+    val years = remember(results) { results.mapNotNull { InkShelf2GuideEdition.year(it.manga.title) }.distinct().sortedDescending() }
+    var sourceOpen by remember { mutableStateOf(false) }
+    var yearOpen by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.weight(1f)) {
+                FilterChip(
+                    selected = source != null, onClick = { sourceOpen = true },
+                    label = { Text(sourceOptions.firstOrNull { it.manga.source == source }?.sourceName
+                        ?: "All sources", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                )
+                DropdownMenu(expanded = sourceOpen, onDismissRequest = { sourceOpen = false }) {
+                    DropdownMenuItem(text = { Text("All sources") }, onClick = { onSource(null); sourceOpen = false })
+                    sourceOptions.forEach { result ->
+                        DropdownMenuItem(text = { Text(result.sourceName) },
+                            onClick = { onSource(result.manga.source); sourceOpen = false })
+                    }
+                }
+            }
+            if (years.isNotEmpty()) {
+                Box {
+                    FilterChip(selected = year != null, onClick = { yearOpen = true },
+                        label = { Text(year?.toString() ?: "All years") })
+                    DropdownMenu(expanded = yearOpen, onDismissRequest = { yearOpen = false }) {
+                        DropdownMenuItem(text = { Text("All years") }, onClick = { onYear(null); yearOpen = false })
+                        years.forEach { value ->
+                            DropdownMenuItem(text = { Text(value.toString()) },
+                                onClick = { onYear(value); yearOpen = false })
+                        }
+                    }
+                }
+            }
+            if (source != null || year != null) {
+                TextButton(onClick = onClear) { Text("Reset") }
+            }
+        }
+        Text("Showing $count of ${results.size} results", color = InkShelf2Colors.Muted, fontSize = 12.sp)
     }
 }

@@ -687,10 +687,12 @@ class InkShelf2Activity : AppCompatActivity() {
             var offlineSeries by remember { mutableStateOf<List<InkShelf2SavedSeries>>(emptyList()) }
             var downloadsWifiRequired by remember { mutableStateOf(false) }
             var downloadsPaused by remember { mutableStateOf(false) }
+            var downloadsChecked by remember { mutableStateOf(false) }
             var readingHistory by remember { mutableStateOf<List<InkShelf2HistoryEntry>>(emptyList()) }
             var recentIssueUpdates by remember { mutableStateOf<List<InkShelf2RecentUpdate>>(emptyList()) }
 
             LaunchedEffect(downloadsOpen, library, shellForeground) {
+                if (!downloadsOpen) downloadsChecked = false
                 if (downloadsOpen && shellForeground) {
                     downloadManager.awaitDownloadCacheReady()
                     var lastScan = 0L
@@ -715,6 +717,7 @@ class InkShelf2Activity : AppCompatActivity() {
                             }
                             lastQueueState = queueState
                             lastScan = now
+                            downloadsChecked = true
                         }
                         downloadsWifiRequired = preferences.downloadOnlyOverWifi() &&
                             !applicationContext.isConnectedToWifi()
@@ -1287,12 +1290,14 @@ class InkShelf2Activity : AppCompatActivity() {
                         var downloadStates by remember(comic.source, comic.url) {
                             mutableStateOf<Map<Long, InkShelf2IssueDownloadInfo>>(emptyMap())
                         }
+                        var offlineChecked by remember(comic.source, comic.url) { mutableStateOf(false) }
                         var waitingForWifi by remember { mutableStateOf(false) }
                         var downloadsPaused by remember { mutableStateOf(false) }
                         // Read the existing J2K download cache and queue. The
                         // worker can leave items queued when Wi-Fi-only is on.
                         LaunchedEffect(comic.source, comic.url, chapters, shellForeground) {
                             if (!shellForeground) return@LaunchedEffect
+                            offlineChecked = false
                             if (chapters.isNotEmpty()) {
                                 downloadManager.awaitDownloadCacheReady()
                                 var lastScan = 0L
@@ -1305,7 +1310,7 @@ class InkShelf2Activity : AppCompatActivity() {
                                     }
                                     val queueState = queued.map { it.chapter.id to it.status }
                                     val now = SystemClock.elapsedRealtime()
-                                    if (queueState != lastQueueState || now - lastScan >= 30_000L) {
+                                    if (queueState != lastQueueState || now - lastScan >= 5_000L) {
                                         downloadedIds = withContext(Dispatchers.IO) {
                                             chapters.filter {
                                                 it.id != null && downloadManager.isChapterDownloaded(it, comic)
@@ -1329,6 +1334,7 @@ class InkShelf2Activity : AppCompatActivity() {
                                     waitingForWifi = preferences.downloadOnlyOverWifi() &&
                                         !applicationContext.isConnectedToWifi()
                                     downloadsPaused = downloadManager.isPaused()
+                                    offlineChecked = true
                                     // Small delay keeps queue progress responsive
                                     // without scanning every issue every second.
                                     delay(if (queued.isEmpty()) 5_000L else 2_500L)
@@ -1384,6 +1390,8 @@ class InkShelf2Activity : AppCompatActivity() {
                         onChapter = { openChapter(comic, it) },
                         onDownload = { requested -> downloadIssues(comic, requested) },
                         canDownload = sourceManager.get(comic.source) is HttpSource && sourceLinkError == null,
+                        offlineChecked = offlineChecked,
+                        isLocalComic = sourceManager.get(comic.source) is LocalSource,
                         downloadedChapterIds = downloadedIds,
                         queuedChapterIds = queuedIds,
                         downloadStates = downloadStates,
@@ -1671,6 +1679,11 @@ class InkShelf2Activity : AppCompatActivity() {
                             sourceHubOpen = true
                             activeSourceId = null
                         },
+                        onSetUpSources = {
+                            openTab(InkShelf2Tab.ACCOUNT)
+                            welcomeStep = 1
+                            welcomeOpen = true
+                        },
                         onSeeAll = { selectedDiscoverShelf = it },
                         onRecommendationsUpdated = {
                             discover = engine.loadDiscover(enabledSourceIds)
@@ -1738,6 +1751,7 @@ class InkShelf2Activity : AppCompatActivity() {
                     tab == InkShelf2Tab.LIBRARY -> pageState.SaveableStateProvider("library") {
                         InkShelf2LibraryScreen(
                         library = library,
+                        onDiscover = { openTab(InkShelf2Tab.DISCOVER) },
                         savedGuides = InkShelf2PersonalEvents.catalogue(applicationContext).filter { it.id in savedGuideIds }
                             .map { it.copy(imageUrl = InkShelf2GuidesData.cachedEventCover(applicationContext, it) ?: eventCoverUpdates[it.id]) },
                         onOpenGuide = { guideId ->
@@ -1749,6 +1763,35 @@ class InkShelf2Activity : AppCompatActivity() {
                         padding = padding,
                         onRead = { openReader(it) },
                         onOpen = openComicDetails,
+                        loadOfflineStatus = { manga ->
+                            downloadManager.awaitDownloadCacheReady()
+                            val source = sourceManager.get(manga.source)
+                            val queued = downloadManager.queue.count {
+                                it.manga.source == manga.source && it.manga.url == manga.url &&
+                                    it.status != Download.State.NOT_DOWNLOADED
+                            }
+                            val count = withContext(Dispatchers.IO) {
+                                downloadManager.getDownloadCount(manga)
+                            }
+                            ArcOfflineStatus(count, queued, source is HttpSource, source is LocalSource)
+                        },
+                        foreground = shellForeground,
+                        loadOfflineStatuses = { comics ->
+                            downloadManager.awaitDownloadCacheReady()
+                            val queued = downloadManager.queue.filter { it.status != Download.State.NOT_DOWNLOADED }
+                                .groupingBy { it.manga.source to it.manga.url }.eachCount()
+                            withContext(Dispatchers.IO) {
+                                comics.associate { manga ->
+                                    val key = manga.source to manga.url
+                                    val source = sourceManager.get(manga.source)
+                                    key to ArcOfflineStatus(
+                                        downloadManager.getDownloadCount(manga), queued[key] ?: 0,
+                                        source is HttpSource, source is LocalSource,
+                                    )
+                                }
+                            }
+                        },
+                        onDownload = { manga, choice -> downloadFromLibrary(manga, choice) },
                         onComicAction = { manga, removeFromLibrary, deleteDownloads ->
                             manageComic(manga, removeFromLibrary, deleteDownloads)
                         },
@@ -1777,6 +1820,8 @@ class InkShelf2Activity : AppCompatActivity() {
                         saved = offlineSeries,
                         wifiRequired = downloadsWifiRequired,
                         paused = downloadsPaused,
+                        loading = !downloadsChecked,
+                        onBrowseLibrary = { openTab(InkShelf2Tab.LIBRARY) },
                         onBack = { downloadsOpen = false },
                         onPause = { downloadManager.pauseDownloads() },
                         onResume = { resumeDownloads() },
@@ -1972,6 +2017,40 @@ class InkShelf2Activity : AppCompatActivity() {
             }
         }
         return queued
+    }
+
+    /** Quick Library downloads share the existing issue resolver and download manager. */
+    private fun downloadFromLibrary(manga: Manga, choice: ArcDownloadChoice) {
+        lifecycleScope.launch {
+            try {
+                Toast.makeText(this@InkShelf2Activity, "Checking available issues…", Toast.LENGTH_SHORT).show()
+                val (resolved, chapters) = sourcesEngine.ensureIssues(manga)
+                downloadManager.awaitDownloadCacheReady()
+                val remaining = withContext(Dispatchers.IO) {
+                    chapters.filter {
+                        it.id != null && !downloadManager.isChapterDownloaded(it, resolved) &&
+                            (downloadManager.getChapterDownloadOrNull(it)?.let { job ->
+                                job.status == Download.State.ERROR
+                            } ?: true)
+                    }
+                }
+                val requested = when (choice) {
+                    ArcDownloadChoice.ALL -> remaining
+                    ArcDownloadChoice.UNREAD -> remaining.filterNot { it.read }
+                    ArcDownloadChoice.NEXT_UNREAD -> listOfNotNull(remaining.filterNot { it.read }
+                        .minByOrNull { if (it.chapter_number >= 0f) it.chapter_number else Float.MAX_VALUE })
+                }
+                if (requested.isEmpty()) {
+                    Toast.makeText(this@InkShelf2Activity, "No additional matching issues to download", Toast.LENGTH_SHORT).show()
+                } else {
+                    downloadIssues(resolved, requested)
+                }
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                Toast.makeText(this@InkShelf2Activity, "Could not load issues for download. Try comic details.", Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     /** Queue through InkShelf 1's existing source-backed offline download manager. */

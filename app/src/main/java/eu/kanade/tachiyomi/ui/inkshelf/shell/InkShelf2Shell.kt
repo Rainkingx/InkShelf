@@ -259,6 +259,7 @@ fun InkShelf2Shell(
                     InkShelf2BottomNavigation(
                         currentTab = currentTab,
                         onTabSelected = onTabSelected,
+                        onSearch = onSearch,
                     )
                 }
             },
@@ -463,6 +464,7 @@ private fun InkShelf2Header(
 private fun InkShelf2BottomNavigation(
     currentTab: InkShelf2Tab,
     onTabSelected: (InkShelf2Tab) -> Unit,
+    onSearch: () -> Unit,
 ) {
     val skin = InkShelf2Themes.eventSkin
     val barShape = if (skin != null) RoundedCornerShape(topStart = 9.dp, topEnd = 9.dp)
@@ -516,7 +518,9 @@ private fun InkShelf2BottomNavigation(
                             // (for example The Pulse), while other tabs keep
                             // their existing selected-tab behavior.
                             onClick = {
-                                if (!selected || tab == InkShelf2Tab.HOME) {
+                                if (selected && tab == InkShelf2Tab.DISCOVER) {
+                                    onSearch()
+                                } else if (!selected || tab == InkShelf2Tab.HOME) {
                                     onTabSelected(tab)
                                 }
                             },

@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -36,6 +37,7 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun InkShelf2MetronSettings() {
     val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
     val store = remember(context) { InkShelf2MetronTokenStore(context) }
     val scope = rememberCoroutineScope()
     var tokenInput by remember { mutableStateOf("") }
@@ -72,12 +74,28 @@ internal fun InkShelf2MetronSettings() {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(11.dp),
     ) {
-        Text("Metron Comic Metadata", color = Color.White, fontSize = 18.sp,
+        Text("Connect Metron (optional)", color = InkShelf2Colors.Text, fontSize = 18.sp,
             fontWeight = FontWeight.Bold)
         Text(
-            "Connect your Metron account to improve comic metadata and recommendations.",
+            "Metron adds comic covers, creator details and information. You can use ARC without it.",
             color = InkShelf2Colors.Muted,
             fontSize = 12.sp,
+        )
+        InkShelf2ActionButton(
+            label = "Open metron.cloud",
+            outlined = true,
+            modifier = Modifier.fillMaxWidth(),
+            onClick = {
+                try {
+                    uriHandler.openUri("https://metron.cloud/")
+                } catch (_: Exception) {
+                    status = "Could not open the website. Visit https://metron.cloud/ in your browser."
+                }
+            },
+        )
+        Text(
+            "1. Create an account or sign in.\n2. Open your account page and find API Tokens.\n3. Create a token, copy it and return here.\n4. Paste the token, save it and test the connection.",
+            color = InkShelf2Colors.Text, fontSize = 13.sp, lineHeight = 19.sp,
         )
         Text(
             if (hasToken) "API token saved on this device" else "No Metron token saved",
@@ -152,8 +170,7 @@ internal fun InkShelf2MetronSettings() {
             Text(it, color = InkShelf2Colors.AccentLight, fontSize = 12.sp)
         }
         Text(
-            "Your token is encrypted by Android Keystore and sent only to metron.cloud over HTTPS. " +
-                "It is not included in ARC builds, GitHub, or shared settings.",
+            "Keep your token private. ARC stores it securely on this device.",
             color = InkShelf2Colors.Muted,
             fontSize = 11.sp,
             lineHeight = 16.sp,

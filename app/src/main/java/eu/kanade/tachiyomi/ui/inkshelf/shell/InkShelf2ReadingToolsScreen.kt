@@ -80,6 +80,8 @@ internal fun InkShelf2DownloadsScreen(
     saved: List<InkShelf2SavedSeries>,
     wifiRequired: Boolean,
     paused: Boolean,
+    loading: Boolean,
+    onBrowseLibrary: () -> Unit,
     onBack: () -> Unit,
     onPause: () -> Unit,
     onResume: () -> Unit,
@@ -113,6 +115,18 @@ internal fun InkShelf2DownloadsScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "heading") { ReadingToolHeading("Downloads", onBack) }
+        if (loading) {
+            item(key = "loading-downloads") { InkShelf2SkeletonShelf("Checking saved downloads…") }
+            return@LazyColumn
+        }
+        if (queued.isEmpty() && saved.isEmpty()) {
+            item(key = "empty-downloads") {
+                ArcEmptyAction("No offline comics yet",
+                    "Open a comic and choose Download Issues to read without an internet connection.",
+                    "Browse Library", onBrowseLibrary)
+            }
+            return@LazyColumn
+        }
         item(key = "summary") {
             Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                 Text(

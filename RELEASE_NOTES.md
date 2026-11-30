@@ -1,20 +1,18 @@
-# ARC v2.1.0 — Archive. Read. Collect.
-
-InkShelf has a new identity: **ARC**. The same reader, library and features, with a new name and visual branding.
+# ARC v2.1.1
 
 ## What's new
 
-- New ARC app name and simplified purple launcher emblem.
-- Custom ARC header wordmark with a fine illuminated underline, adapting to the active theme.
-- One cinematic ARC splash with native animation, tap to skip and optional custom artwork.
-- Updated onboarding, settings, notifications, update dialog and other app-facing branding.
-- Existing themes, Events, The Pulse, Release Radar, downloads, library and reader remain available.
-- Existing storage locations are retained so the rebrand does not redirect downloads, backups or imported local comics.
+- Redesigned comic details: cinematic full-width artwork, creator credits, compact reading and download actions, reading progress and an optional swipeable issue carousel or list.
+- Recent search history and filters.
+- Improved library long-press options and download/offline status.
+- Simpler menu with expandable sections, clearer onboarding and actionable empty screens.
+- Original Home, Discover, Library and Events designs retained.
+- Doom December theme and Doctor Doom spotlight remain scheduled for December 1.
 
-## Updating from InkShelf
+## Updating
 
-Install this release as an update over the existing stable InkShelf installation. The Android package ID and signing identity are unchanged; the release workflow verifies the certificate and version code against v2.0.3 before publication. Export a backup before updating as a precaution.
+Install over the existing public ARC release. The package ID, signing identity and storage locations are unchanged. The release build verifies the APK signature and version against v2.1.0 before publishing. Back up your library as a precaution.
 
-The download is still named `InkShelf.apk` and the GitHub repository URL is unchanged to keep updates compatible with older versions. The installed app appears as **ARC**. ARC Dev remains a separate installation.
+The APK remains named InkShelf.apk for compatibility with the in-app updater. ARC Dev remains a separate installation.
 
-ARC is an independent reader based on TachiyomiJ2K. Third-party sources and services remain separate. Use lawful sources and respect rights holders.
+ARC is an independent reader based on TachiyomiJ2K. Use lawful sources and respect rights holders.

@@ -21,6 +21,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.History
@@ -36,6 +38,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -72,101 +78,77 @@ internal fun InkShelf2MenuScreen(
     appVersion: String = "",
     onCheckAppUpdate: () -> Unit = {},
 ) {
+    var expanded by rememberSaveable { mutableStateOf("") }
     LazyColumn(
         modifier = Modifier.fillMaxSize().inkShelf2Atmosphere(),
         contentPadding = PaddingValues(
-            top = padding.calculateTopPadding() + 12.dp,
+            top = padding.calculateTopPadding() + 8.dp,
             bottom = padding.calculateBottomPadding() + 20.dp,
         ),
-        verticalArrangement = Arrangement.spacedBy(19.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item {
+        item(key = "heading") {
             Column(Modifier.padding(horizontal = 18.dp)) {
                 InkShelf2PageHeading("Menu")
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    "Your reading tools, comic sources and app settings.",
-                    color = InkShelf2Colors.Muted,
-                    fontSize = 13.sp,
-                )
             }
         }
-        item {
-            MenuSection("YOUR ARC") {
-                MenuEntry("Notifications", if (extensionUpdateCount > 0) "$extensionUpdateCount extension update(s) available" else "Phone alerts · App and source updates",
-                    Icons.Outlined.NotificationsNone, onNotifications)
-                MenuEntry(
-                    "Your Profile & Guided Setup",
-                    if (profileName.isBlank()) "Choose a name and personalise your library"
-                    else "Local profile: $profileName · Edit name and setup",
-                    Icons.Outlined.PersonOutline,
-                    onProfile,
-                )
-                MenuEntry(
-                    "Appearance & Themes",
-                    "Comic colour themes and custom palettes",
-                    Icons.Outlined.Palette,
-                    onThemes,
-                )
-                MenuEntry(
-                    "Import Local Comics",
-                    "Add your own CBZ, CBR, ZIP, RAR or EPUB files",
-                    Icons.Outlined.FileUpload,
-                    onImportComics,
-                )
-                MenuEntry(
-                    "Backup & Restore",
-                    "Protect your library or restore an existing backup",
-                    Icons.Outlined.Backup,
-                    onBackupTools,
-                )
-            }
-        }
-        item {
+        item(key = "reading") {
             MenuSection("READING") {
-                MenuEntry("Downloads", "Manage queued and downloaded issues", Icons.Outlined.Download, onDownloads)
-                MenuEntry("Reading History", "Recently opened comics", Icons.Outlined.History, onHistory)
+                MenuEntry("Downloads", "Saved comics and download queue", Icons.Outlined.Download, onDownloads)
+                MenuEntry("Reading History", "Recently read comics", Icons.Outlined.History, onHistory)
+                MenuEntry("Notifications", if (extensionUpdateCount > 0) "$extensionUpdateCount source update(s) available" else "App and source alerts",
+                    Icons.Outlined.NotificationsNone, onNotifications)
             }
         }
-        item {
-            MenuSection("SOURCES & EXTENSIONS") {
-                MenuEntry("Browse Sources", "Explore your installed comic catalogues", Icons.Outlined.AutoStories, onBrowseSources)
-                MenuEntry(
-                    "Manage Extensions",
-                    if (extensionUpdateCount > 0) {
-                        extensionUpdateCount.toString() + " update" +
-                            (if (extensionUpdateCount == 1) "" else "s") + " available"
-                    } else {
-                        "Install, update and trust extensions"
-                    },
-                    Icons.Outlined.Extension,
-                    onExtensions,
-                )
-                MenuEntry("Extension Repositories", "Manage extension catalogue repositories", Icons.Outlined.Storage, onRepositories)
-                MenuEntry("Metron", "Comic metadata connection and API token", Icons.Outlined.Key, onMetron)
+        item(key = "personalisation") {
+            ArcMenuGroup("Personalisation", "Themes and your profile", Icons.Outlined.Palette,
+                expanded == "personal", { expanded = if (expanded == "personal") "" else "personal" }) {
+                MenuEntry("Themes", "Change ARC's appearance", Icons.Outlined.Palette, onThemes)
+                MenuEntry("Profile & Setup", if (profileName.isBlank()) "Your name and guided setup" else "Edit your profile: $profileName",
+                    Icons.Outlined.PersonOutline, onProfile)
             }
         }
-        item {
-            MenuSection("SETTINGS") {
-                MenuEntry("Advanced Settings", "Reader, library and download preferences", Icons.Outlined.Settings, onSettings)
+        item(key = "sources") {
+            ArcMenuGroup("Comic Sources", if (extensionUpdateCount > 0) "$extensionUpdateCount update(s) available" else "Find and manage comic sources",
+                Icons.Outlined.AutoStories, expanded == "sources",
+                { expanded = if (expanded == "sources") "" else "sources" }) {
+                MenuEntry("Browse Sources", "Explore installed comic sources", Icons.Outlined.AutoStories, onBrowseSources)
+                MenuEntry("Manage Sources", "Install or update source add-ons", Icons.Outlined.Extension, onExtensions)
+                MenuEntry("Import Comics", "Read comic files from your device", Icons.Outlined.FileUpload, onImportComics)
+                MenuEntry("Metron", "Optional comic information service", Icons.Outlined.Key, onMetron)
+                MenuEntry("Source Repositories", "Advanced: manage source lists", Icons.Outlined.Storage, onRepositories)
+            }
+        }
+        item(key = "settings") {
+            ArcMenuGroup("Settings", "Reading preferences, backups and updates", Icons.Outlined.Settings,
+                expanded == "settings", { expanded = if (expanded == "settings") "" else "settings" }) {
+                MenuEntry("Reading & App Settings", "Reader, library and downloads", Icons.Outlined.Settings, onSettings)
+                MenuEntry("Backup & Restore", "Protect your library and progress", Icons.Outlined.Backup, onBackupTools)
                 if (appUpdateEnabled) {
-                    MenuEntry(
-                        if (checkingAppUpdate) "Checking for updates…" else "Check for updates",
-                        "ARC $appVersion · GitHub releases",
-                        Icons.Outlined.Download,
-                        { if (!checkingAppUpdate) onCheckAppUpdate() },
-                    )
+                    MenuEntry(if (checkingAppUpdate) "Checking for updates…" else "Check for Updates",
+                        "ARC $appVersion", Icons.Outlined.Download,
+                        { if (!checkingAppUpdate) onCheckAppUpdate() })
                 }
             }
         }
-        item {
-            Text(
-                "ARC $appVersion · " + if (appUpdateEnabled) "Public update channel" else "Development build",
+        item(key = "version") {
+            Text("ARC $appVersion" + if (appUpdateEnabled) "" else " · Development build",
                 modifier = Modifier.padding(horizontal = 18.dp),
-                color = InkShelf2Colors.Muted,
-                fontSize = 11.sp,
-                lineHeight = 16.sp,
-            )
+                color = InkShelf2Colors.Muted, fontSize = 11.sp)
+        }
+    }
+}
+
+@Composable
+private fun ArcMenuGroup(title: String, subtitle: String, icon: ImageVector,
+    expanded: Boolean, toggle: () -> Unit, content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        MenuEntry(title, subtitle, icon, toggle, expanded = expanded)
+        if (expanded) {
+            Column(Modifier.padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                content()
+            }
         }
     }
 }
@@ -230,6 +212,7 @@ private fun MenuEntry(
     subtitle: String,
     icon: ImageVector,
     onClick: () -> Unit,
+    expanded: Boolean? = null,
 ) {
     val shape = RoundedCornerShape(14.dp)
     Row(
@@ -238,7 +221,7 @@ private fun MenuEntry(
             .background(InkShelf2Colors.SurfaceRaised.copy(alpha = 0.76f))
             .border(1.dp, InkShelf2Colors.Border.copy(alpha = 0.52f), shape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 14.dp),
+            .padding(horizontal = 14.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
@@ -255,8 +238,8 @@ private fun MenuEntry(
         }
         Spacer(Modifier.width(8.dp))
         Icon(
-            Icons.Outlined.ChevronRight,
-            contentDescription = null,
+            when (expanded) { true -> Icons.Outlined.ExpandLess; false -> Icons.Outlined.ExpandMore; null -> Icons.Outlined.ChevronRight },
+            contentDescription = if (expanded == null) null else if (expanded) "Collapse" else "Expand",
             modifier = Modifier.size(20.dp),
             tint = InkShelf2Colors.Muted,
         )

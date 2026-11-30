@@ -580,7 +580,12 @@ internal fun InkShelf2DetailQuickAction(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     highlight: Boolean = false,
+    compactLayout: Boolean = false,
 ) {
+    if (compactLayout) {
+        ArcCompactDetailAction(label, icon, onClick, modifier, enabled, highlight)
+        return
+    }
     val tint = when {
         !enabled -> InkShelf2Colors.Muted.copy(alpha = 0.72f)
         highlight -> InkShelf2Colors.AccentLight
@@ -643,6 +648,9 @@ internal fun InkShelf2DetailPage(
     onBack: () -> Unit,
     topActions: @Composable () -> Unit = {},
     compactComicHero: Boolean = false,
+    compactLayout: Boolean = false,
+    creatorCredits: String = "",
+    compactHeroActions: @Composable () -> Unit = {},
     refreshing: Boolean = false,
     onRefresh: (() -> Unit)? = null,
     content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit,
@@ -655,11 +663,15 @@ internal fun InkShelf2DetailPage(
         modifier = Modifier.fillMaxSize().pullRefresh(refreshState, enabled = onRefresh != null),
     ) {
     LazyColumn(
-        modifier = Modifier.fillMaxSize().inkShelf2Atmosphere(),
+        modifier = if (compactLayout) Modifier.fillMaxSize().background(InkShelf2Colors.Background)
+            else Modifier.fillMaxSize().inkShelf2Atmosphere(),
         contentPadding = padding,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(if (compactLayout) 6.dp else 10.dp),
     ) {
         item {
+            if (compactLayout) {
+                ArcCompactComicHero(imageModel, title, subtitle, attribution, creatorCredits, onBack, topActions, compactHeroActions)
+            } else {
             val backdrop = InkShelf2Colors.Background
             Box(modifier = Modifier.fillMaxWidth()) {
                 AsyncImage(
@@ -738,6 +750,7 @@ internal fun InkShelf2DetailPage(
                     }
                 }
             }
+            }
         }
         content()
     }
@@ -771,6 +784,8 @@ internal fun InkShelf2DetailsScreen(
     onChapter: (Chapter) -> Unit,
     onDownload: (List<Chapter>) -> Unit,
     canDownload: Boolean,
+    offlineChecked: Boolean,
+    isLocalComic: Boolean,
     downloadedChapterIds: Set<Long>,
     queuedChapterIds: Set<Long>,
     downloadStates: Map<Long, InkShelf2IssueDownloadInfo>,
@@ -788,6 +803,9 @@ internal fun InkShelf2DetailsScreen(
     // whether the reader has actually been started. J2K records completed
     // issues via read and in-progress issues via last_page_read.
     val hasReadingProgress = chapters.any { it.read || it.last_page_read > 0 }
+    val compactLayout = true
+    var issuesExpanded by rememberSaveable(manga.source, manga.url) { mutableStateOf(false) }
+    val showIssues = !compactLayout || issuesExpanded
     // Use the highest actual issue number shown by this source to identify
     // the correct Metron volume when multiple series share the same title.
     val seriesAnchorIssue = remember(manga.source, manga.url, chapters) {
@@ -800,8 +818,21 @@ internal fun InkShelf2DetailsScreen(
             android.content.Context.MODE_PRIVATE,
         )
     }
-    var showIssueGrid by rememberSaveable {
+    var originalIssueGrid by rememberSaveable {
         mutableStateOf(viewPrefs.getBoolean("grid", true))
+    }
+    var compactCarousel by rememberSaveable {
+        mutableStateOf(viewPrefs.getBoolean("compact_carousel", true))
+    }
+    val showIssueGrid = if (compactLayout) compactCarousel else originalIssueGrid
+    fun setIssueView(grid: Boolean) {
+        if (compactLayout) {
+            compactCarousel = grid
+            viewPrefs.edit().putBoolean("compact_carousel", grid).apply()
+        } else {
+            originalIssueGrid = grid
+            viewPrefs.edit().putBoolean("grid", grid).apply()
+        }
     }
     var newestIssuesFirst by rememberSaveable {
         mutableStateOf(viewPrefs.getBoolean("newest_first", true))
@@ -847,6 +878,11 @@ internal fun InkShelf2DetailsScreen(
             id !in downloadedChapterIds && id !in queuedChapterIds
         }
     }
+    val knownIssueIds = chapters.mapNotNull { it.id }.toSet()
+    val savedIssueCount = knownIssueIds.count { it in downloadedChapterIds }
+    val activeQueueCount = knownIssueIds.count { it in queuedChapterIds && it !in downloadedChapterIds }
+    val allSaved = knownIssueIds.isNotEmpty() && savedIssueCount == knownIssueIds.size
+    val failedDownloadCount = downloadStates.count { (id, info) -> id in knownIssueIds && id !in downloadedChapterIds && info.status == eu.kanade.tachiyomi.data.download.model.Download.State.ERROR }
     val unreadDownloads = remember(pendingDownloads) { pendingDownloads.filter { !it.read } }
     var downloadChoicesOpen by rememberSaveable(manga.source, manga.url) { mutableStateOf(false) }
     var issueActions by remember(manga.source, manga.url) { mutableStateOf<Chapter?>(null) }
@@ -897,7 +933,7 @@ internal fun InkShelf2DetailsScreen(
                         }) {
                             Text(if (hasOffline) "Delete downloaded issue" else "Cancel queued download")
                         }
-                    } else if (canDownload) {
+                    } else if (canDownload && offlineChecked) {
                         TextButton(onClick = {
                             issueActions = null
                             onDownload(listOf(chosenIssue))
@@ -983,12 +1019,110 @@ internal fun InkShelf2DetailsScreen(
             textContentColor = InkShelf2Colors.Muted,
         )
     }
+    // Both layouts share the same actions and callbacks; only their placement differs.
+    val detailActions: @Composable () -> Unit = {
+        // Three compact icon actions replace the former stacked pill
+        // buttons, while retaining the original read/download/save
+        // enablement and callbacks.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            InkShelf2DetailQuickAction(
+                label = when {
+                    isLoadingIssues && chapters.isEmpty() -> "Loading Issues"
+                    hasReadingProgress -> "Continue Reading"
+                    else -> "Read Now"
+                },
+                icon = Icons.Filled.PlayArrow,
+                compactLayout = compactLayout,
+                onClick = onRead,
+                modifier = Modifier.weight(1f),
+                highlight = true,
+                enabled = !isOpeningReader && !isLoadingIssues &&
+                    chapters.isNotEmpty() && sourceLinkError == null,
+            )
+            InkShelf2DetailQuickAction(
+                label = when {
+                    isLocalComic -> "Available Offline"
+                    !canDownload -> "Unavailable"
+                    !offlineChecked || isLoadingIssues -> "Checking Downloads"
+                    knownIssueIds.isEmpty() -> "No Issues Yet"
+                    allSaved -> "Downloaded"
+                    pendingDownloads.isEmpty() && activeQueueCount > 0 -> "In Download Queue"
+                    failedDownloadCount > 0 -> "Download / Retry"
+                    else -> "Download Issues"
+                },
+                icon = Icons.Outlined.FileDownload,
+                compactLayout = compactLayout,
+                onClick = { downloadChoicesOpen = true },
+                modifier = Modifier.weight(1f),
+                enabled = canDownload && offlineChecked && !isLoadingIssues &&
+                    pendingDownloads.isNotEmpty(),
+            )
+            InkShelf2DetailQuickAction(
+                label = if (manga.favorite) "In Library" else "Add to Library",
+                icon = if (manga.favorite) Icons.Outlined.CheckCircleOutline else Icons.Outlined.Add,
+                compactLayout = compactLayout,
+                onClick = onSave,
+                modifier = Modifier.weight(1f),
+                enabled = !manga.favorite,
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        if (isLocalComic || (offlineChecked && knownIssueIds.isNotEmpty())) {
+            Text(arcOfflineLabel(savedIssueCount, knownIssueIds.size, isLocalComic),
+                color = InkShelf2Colors.Muted, fontSize = 12.sp)
+            if (activeQueueCount > 0) Text("$activeQueueCount in download queue", color = InkShelf2Colors.AccentLight, fontSize = 12.sp)
+            if (failedDownloadCount > 0) Text("$failedDownloadCount failed · Tap Download / Retry", color = InkShelf2Colors.Muted, fontSize = 12.sp)
+        }
+        if (queuedChapterIds.isNotEmpty()) {
+            if (waitingForWifi) {
+                Text(
+                    "Downloads waiting for Wi-Fi. To use mobile data, turn off Wi-Fi-only in Menu → Settings → Downloads.",
+                    modifier = Modifier.padding(top = 8.dp),
+                    color = InkShelf2Colors.AccentLight,
+                    fontSize = 12.sp,
+                )
+            } else if (downloadsPaused) {
+                Spacer(Modifier.height(8.dp))
+                InkShelf2ActionButton(
+                    label = "Resume Downloads",
+                    onClick = onResumeDownloads,
+                    outlined = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+    }
     InkShelf2DetailPage(
         imageModel = manga,
         title = manga.title,
         subtitle = manga.getGenres()?.take(3)?.joinToString(" • ").orEmpty(),
         attribution = if (sourceName.isNullOrBlank()) "Source not installed" else "Source: $sourceName",
         compactComicHero = true,
+        compactLayout = compactLayout,
+        compactHeroActions = {
+            detailActions()
+            if (chapters.isNotEmpty()) {
+                HorizontalDivider(color = InkShelf2Colors.Border.copy(alpha = 0.35f),
+                    modifier = Modifier.padding(vertical = 8.dp))
+                val completed = chapters.count { it.read }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Reading progress", color = InkShelf2Colors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text("$completed of ${chapters.size} issues", color = InkShelf2Colors.Muted, fontSize = 12.sp)
+                }
+                LinearProgressIndicator(progress = { completed.toFloat() / chapters.size },
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp).height(4.dp),
+                    color = InkShelf2Colors.AccentLight, trackColor = InkShelf2Colors.SurfaceRaised)
+            }
+            Spacer(Modifier.height(4.dp))
+        },
+        creatorCredits = listOfNotNull(
+            manga.author?.takeIf { it.isNotBlank() }?.let { "Written by $it" },
+            manga.artist?.takeIf { it.isNotBlank() }?.let { "Art by $it" },
+        ).joinToString("\n"),
         padding = padding,
         onBack = onBack,
         refreshing = isRefreshingDetails,
@@ -1013,66 +1147,7 @@ internal fun InkShelf2DetailsScreen(
     ) {
         item {
             Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-                // Three compact icon actions replace the former stacked pill
-                // buttons, while retaining the original read/download/save
-                // enablement and callbacks.
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.Top,
-                ) {
-                    InkShelf2DetailQuickAction(
-                        label = when {
-                            isLoadingIssues && chapters.isEmpty() -> "Loading Issues"
-                            hasReadingProgress -> "Continue Reading"
-                            else -> "Read Now"
-                        },
-                        icon = Icons.Filled.PlayArrow,
-                        onClick = onRead,
-                        modifier = Modifier.weight(1f),
-                        highlight = true,
-                        enabled = !isOpeningReader && !isLoadingIssues &&
-                            chapters.isNotEmpty() && sourceLinkError == null,
-                    )
-                    InkShelf2DetailQuickAction(
-                        label = when {
-                            !canDownload -> "Unavailable"
-                            pendingDownloads.isEmpty() -> "Downloaded"
-                            else -> "Download Issues"
-                        },
-                        icon = Icons.Outlined.FileDownload,
-                        onClick = { downloadChoicesOpen = true },
-                        modifier = Modifier.weight(1f),
-                        enabled = canDownload && !isLoadingIssues &&
-                            pendingDownloads.isNotEmpty(),
-                    )
-                    InkShelf2DetailQuickAction(
-                        label = if (manga.favorite) "In Library" else "Add to Library",
-                        icon = if (manga.favorite) Icons.Outlined.CheckCircleOutline else Icons.Outlined.Add,
-                        onClick = onSave,
-                        modifier = Modifier.weight(1f),
-                        enabled = !manga.favorite,
-                    )
-                }
-                Spacer(Modifier.height(4.dp))
-                if (queuedChapterIds.isNotEmpty()) {
-                    if (waitingForWifi) {
-                        Text(
-                            "Downloads waiting for Wi-Fi. To use mobile data, turn off Wi-Fi-only in Menu → Settings → Downloads.",
-                            modifier = Modifier.padding(top = 8.dp),
-                            color = InkShelf2Colors.AccentLight,
-                            fontSize = 12.sp,
-                        )
-                    } else if (downloadsPaused) {
-                        Spacer(Modifier.height(8.dp))
-                        InkShelf2ActionButton(
-                            label = "Resume Downloads",
-                            onClick = onResumeDownloads,
-                            outlined = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                }
+                if (!compactLayout) detailActions()
                 if (sourceLinkError != null) {
                     Spacer(Modifier.height(9.dp))
                     InkShelf2RetryCard(
@@ -1091,8 +1166,14 @@ internal fun InkShelf2DetailsScreen(
                         fontSize = 12.sp,
                     )
                 }
-                Spacer(Modifier.height(8.dp))
-                InkShelf2PageHeading("Synopsis")
+                if (compactLayout) {
+                    HorizontalDivider(color = InkShelf2Colors.Border.copy(alpha = 0.35f),
+                        modifier = Modifier.padding(vertical = 12.dp))
+                    Text("Synopsis", color = InkShelf2Colors.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                } else {
+                    Spacer(Modifier.height(8.dp))
+                    InkShelf2PageHeading("Synopsis")
+                }
                 Spacer(Modifier.height(8.dp))
                 Text(
                     synopsisText,
@@ -1120,10 +1201,23 @@ internal fun InkShelf2DetailsScreen(
                         )
                     }
                 }
-                // Cached news and videos load independently of the reader and
-                // only appear for strict, real full-series headline matches.
-                InkShelf2RelatedPulse(comicTitle = manga.title)
-                Spacer(Modifier.height(16.dp))
+                if (compactLayout) {
+                    TextButton(
+                        onClick = { issuesExpanded = !issuesExpanded },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("•••", color = InkShelf2Colors.AccentLight, fontSize = 19.sp, letterSpacing = 4.sp)
+                            Text(if (issuesExpanded) "Hide issues" else "View ${chapters.size} issues",
+                                color = InkShelf2Colors.Text, fontSize = 12.sp)
+                        }
+                    }
+                    HorizontalDivider(color = InkShelf2Colors.Border.copy(alpha = 0.35f))
+                } else {
+                    InkShelf2RelatedPulse(comicTitle = manga.title)
+                    Spacer(Modifier.height(16.dp))
+                }
+                if (showIssues) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1133,21 +1227,19 @@ internal fun InkShelf2DetailsScreen(
                     }
                     IconButton(
                         onClick = {
-                            showIssueGrid = true
-                            viewPrefs.edit().putBoolean("grid", true).apply()
+                            setIssueView(true)
                         },
                     ) {
                         Icon(
                             Icons.Outlined.GridView,
-                            contentDescription = "Grid view of issue covers",
+                            contentDescription = if (compactLayout) "Swipeable issue carousel" else "Grid view of issue covers",
                             tint = if (showIssueGrid) InkShelf2Colors.AccentLight
                                 else InkShelf2Colors.Muted,
                         )
                     }
                     IconButton(
                         onClick = {
-                            showIssueGrid = false
-                            viewPrefs.edit().putBoolean("grid", false).apply()
+                            setIssueView(false)
                         },
                     ) {
                         Icon(
@@ -1163,7 +1255,8 @@ internal fun InkShelf2DetailsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        if (showIssueGrid) "Tap a cover to read that issue"
+                        if (compactLayout && showIssueGrid) "Swipe to browse · tap to read"
+                        else if (showIssueGrid) "Tap a cover to read that issue"
                         else "Tap an issue to read",
                         modifier = Modifier.weight(1f),
                         color = InkShelf2Colors.Muted,
@@ -1191,13 +1284,14 @@ internal fun InkShelf2DetailsScreen(
                         )
                     }
                 }
-                if (chapters.size > 3) {
+                if (chapters.size > 3 && !(compactLayout && showIssueGrid)) {
                     Spacer(Modifier.height(4.dp))
                     Text(
                         "Showing ${visibleChapters.size} of ${chapters.size} issues",
                         color = InkShelf2Colors.Muted,
                         fontSize = 11.sp,
                     )
+                }
                 }
             }
         }
@@ -1211,6 +1305,7 @@ internal fun InkShelf2DetailsScreen(
                 )
             }
         }
+        if (showIssues || chapters.isEmpty()) {
         if (chapters.isEmpty()) {
             item {
                 if (isLoadingIssues) {
@@ -1228,6 +1323,29 @@ internal fun InkShelf2DetailsScreen(
                 }
             }
 
+        } else if (compactLayout && showIssueGrid) {
+            item(key = "compact-issue-carousel") {
+                ArcIssueCarousel(
+                    chapters = orderedChapters,
+                    newestFirst = newestIssuesFirst,
+                ) { chapter, modifier ->
+                    InkShelf2IssueGridCard(
+                        manga = manga,
+                        chapter = chapter,
+                        anchorIssueNumber = seriesAnchorIssue,
+                        modifier = modifier,
+                        onClick = { onChapter(chapter) },
+                        canDownload = canDownload && offlineChecked,
+                        downloaded = chapter.id in downloadedChapterIds,
+                        queued = chapter.id in queuedChapterIds,
+                        onDownload = { onDownload(listOf(chapter)) },
+                        downloadInfo = chapter.id?.let(downloadStates::get),
+                        waitingForWifi = waitingForWifi,
+                        downloadsPaused = downloadsPaused,
+                        onLongClick = { issueActions = chapter },
+                    )
+                }
+            }
         } else if (showIssueGrid) {
             items(visibleChapters.chunked(2)) { pair ->
                 Row(
@@ -1242,7 +1360,7 @@ internal fun InkShelf2DetailsScreen(
                             anchorIssueNumber = seriesAnchorIssue,
                             modifier = Modifier.weight(1f),
                             onClick = { onChapter(chapter) },
-                            canDownload = canDownload,
+                            canDownload = canDownload && offlineChecked,
                             downloaded = chapter.id in downloadedChapterIds,
                             queued = chapter.id in queuedChapterIds,
                             onDownload = { onDownload(listOf(chapter)) },
@@ -1262,7 +1380,7 @@ internal fun InkShelf2DetailsScreen(
                     chapter = chapter,
                     anchorIssueNumber = seriesAnchorIssue,
                     onClick = { onChapter(chapter) },
-                    canDownload = canDownload,
+                    canDownload = canDownload && offlineChecked,
                     downloaded = chapter.id in downloadedChapterIds,
                     queued = chapter.id in queuedChapterIds,
                     onDownload = { onDownload(listOf(chapter)) },
@@ -1276,7 +1394,7 @@ internal fun InkShelf2DetailsScreen(
                 )
             }
         }
-        if (moreIssuesRemaining > 0) {
+        if (moreIssuesRemaining > 0 && !(compactLayout && showIssueGrid)) {
             item(key = "load-more-issues") {
                 InkShelf2ActionButton(
                     label = "See More Issues",
@@ -1290,12 +1408,20 @@ internal fun InkShelf2DetailsScreen(
                 )
             }
         }
+        }
         if (similarComics.isNotEmpty()) {
             item(key = "more-like-this") {
                 InkShelf2MoreLikeThisShelf(
                     picks = similarComics,
                     onOpen = onSimilarComic,
                 )
+            }
+        }
+        if (compactLayout) {
+            item(key = "compact-related-pulse") {
+                Column(Modifier.padding(horizontal = 16.dp)) {
+                    InkShelf2RelatedPulse(comicTitle = manga.title)
+                }
             }
         }
     }
