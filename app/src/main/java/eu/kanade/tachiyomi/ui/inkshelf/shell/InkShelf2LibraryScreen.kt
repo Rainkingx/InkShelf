@@ -106,6 +106,7 @@ internal fun InkShelf2LibraryScreen(
     padding: PaddingValues,
     onRead: (Manga) -> Unit,
     onOpen: (Manga) -> Unit,
+    onDiscover: () -> Unit,
     onComicAction: (Manga, Boolean, Boolean) -> Unit,
     loadOfflineStatus: suspend (Manga) -> ArcOfflineStatus,
     loadOfflineStatuses: suspend (List<Manga>) -> Map<Pair<Long, String>, ArcOfflineStatus>,
@@ -375,8 +376,15 @@ internal fun InkShelf2LibraryScreen(
                         InkShelf2SavedEventsShelf(savedGuides, onOpenGuide)
                     }
                 }
-                if (active != ShelfFilter.ALL || savedGuides.isEmpty()) {
-                    item { InkShelf2EmptyShelf(message) }
+                item(key = "library-empty-action") {
+                    if (library.isEmpty()) {
+                        ArcEmptyAction("Your next comic awaits",
+                            "Find a comic in Discover and tap Add to Library to start your collection.",
+                            "Discover Comics", onDiscover)
+                    } else {
+                        ArcEmptyAction("No comics in this view", message, "Show All Comics",
+                            { selected = ShelfFilter.ALL.name })
+                    }
                 }
             }
         } else if (grid) {

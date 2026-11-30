@@ -97,6 +97,7 @@ internal fun InkShelf2DiscoverScreen(
     sources: List<CatalogueSource>,
     onOpenSearchResult: (Manga) -> Unit,
     onManageSources: () -> Unit,
+    onSetUpSources: () -> Unit,
     onSeeAll: (String) -> Unit,
     onRecommendationsUpdated: suspend () -> Unit,
     searchFocusToken: Int = 0,
@@ -540,9 +541,10 @@ internal fun InkShelf2DiscoverScreen(
                         fontSize = 19.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(5.dp))
                     when {
-                        sources.isEmpty() -> Text(
-                            "No enabled sources. Go to Menu → Manage Extensions to enable or install sources.",
-                            color = InkShelf2Colors.Muted, fontSize = 13.sp,
+                        sources.isEmpty() -> ArcEmptyAction(
+                            "No comic sources enabled",
+                            "Set up a source to search for readable comics, or enable an existing one.",
+                            "Set Up Sources", onSetUpSources, modifier = Modifier,
                         )
                         query.trim().length < 2 -> Text(
                             "Enter at least 2 characters to search your extensions.",
@@ -604,7 +606,8 @@ internal fun InkShelf2DiscoverScreen(
                 }
                 if (matchingComics.isEmpty()) {
                     item(key = "filtered-empty") {
-                        InkShelf2EmptyShelf("No results match these filters. Clear filters to see all results.")
+                        ArcEmptyAction("No matching results", "Your search returned comics, but none match these filters.",
+                            "Clear Filters", { sourceFilter = null; yearFilter = null })
                     }
                 }
             }
@@ -644,9 +647,19 @@ internal fun InkShelf2DiscoverScreen(
                 }
             }
             if (!searching && error == null && comics.isEmpty() && query.length >= 2 &&
+                foundQuery.equals(query.trim(), ignoreCase = true) &&
                 found?.let { it.failedSources < it.searchedSources } == true) {
                 item(key = "search-empty") {
-                    InkShelf2EmptyShelf("No matches from your installed sources. Try a different title.")
+                    ArcEmptyAction("No comics found", "Try a shorter title, a different spelling or another series.",
+                        "Edit Search", {
+                            scope.launch {
+                                scroll.scrollToItem(0)
+                                // Let the header re-enter composition before requesting focus.
+                                delay(100L)
+                                runCatching { focusRequester.requestFocus() }
+                                keyboard?.show()
+                            }
+                        })
                 }
             }
             if (guideIssueTarget != null &&
@@ -750,6 +763,12 @@ internal fun InkShelf2DiscoverScreen(
                         )
                     }
                 }
+            }
+        } else if (sources.isEmpty()) {
+            item(key = "no-sources") {
+                ArcEmptyAction("Get ready to discover comics",
+                    "ARC needs an enabled comic source to find readable comics and build recommendations.",
+                    "Set Up Sources", onSetUpSources)
             }
         } else {
             // Fixed item indices keep mock-up category shortcuts functional.

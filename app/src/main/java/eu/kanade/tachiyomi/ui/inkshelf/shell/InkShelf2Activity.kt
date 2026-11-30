@@ -687,10 +687,12 @@ class InkShelf2Activity : AppCompatActivity() {
             var offlineSeries by remember { mutableStateOf<List<InkShelf2SavedSeries>>(emptyList()) }
             var downloadsWifiRequired by remember { mutableStateOf(false) }
             var downloadsPaused by remember { mutableStateOf(false) }
+            var downloadsChecked by remember { mutableStateOf(false) }
             var readingHistory by remember { mutableStateOf<List<InkShelf2HistoryEntry>>(emptyList()) }
             var recentIssueUpdates by remember { mutableStateOf<List<InkShelf2RecentUpdate>>(emptyList()) }
 
             LaunchedEffect(downloadsOpen, library, shellForeground) {
+                if (!downloadsOpen) downloadsChecked = false
                 if (downloadsOpen && shellForeground) {
                     downloadManager.awaitDownloadCacheReady()
                     var lastScan = 0L
@@ -715,6 +717,7 @@ class InkShelf2Activity : AppCompatActivity() {
                             }
                             lastQueueState = queueState
                             lastScan = now
+                            downloadsChecked = true
                         }
                         downloadsWifiRequired = preferences.downloadOnlyOverWifi() &&
                             !applicationContext.isConnectedToWifi()
@@ -1671,6 +1674,11 @@ class InkShelf2Activity : AppCompatActivity() {
                             sourceHubOpen = true
                             activeSourceId = null
                         },
+                        onSetUpSources = {
+                            openTab(InkShelf2Tab.ACCOUNT)
+                            welcomeStep = 1
+                            welcomeOpen = true
+                        },
                         onSeeAll = { selectedDiscoverShelf = it },
                         onRecommendationsUpdated = {
                             discover = engine.loadDiscover(enabledSourceIds)
@@ -1738,6 +1746,7 @@ class InkShelf2Activity : AppCompatActivity() {
                     tab == InkShelf2Tab.LIBRARY -> pageState.SaveableStateProvider("library") {
                         InkShelf2LibraryScreen(
                         library = library,
+                        onDiscover = { openTab(InkShelf2Tab.DISCOVER) },
                         savedGuides = InkShelf2PersonalEvents.catalogue(applicationContext).filter { it.id in savedGuideIds }
                             .map { it.copy(imageUrl = InkShelf2GuidesData.cachedEventCover(applicationContext, it) ?: eventCoverUpdates[it.id]) },
                         onOpenGuide = { guideId ->
@@ -1806,6 +1815,8 @@ class InkShelf2Activity : AppCompatActivity() {
                         saved = offlineSeries,
                         wifiRequired = downloadsWifiRequired,
                         paused = downloadsPaused,
+                        loading = !downloadsChecked,
+                        onBrowseLibrary = { openTab(InkShelf2Tab.LIBRARY) },
                         onBack = { downloadsOpen = false },
                         onPause = { downloadManager.pauseDownloads() },
                         onResume = { resumeDownloads() },
