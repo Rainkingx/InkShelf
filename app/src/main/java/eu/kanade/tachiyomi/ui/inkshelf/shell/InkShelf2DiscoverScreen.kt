@@ -877,16 +877,10 @@ internal fun InkShelf2DiscoverScreen(
                 if (curated.isEmpty()) {
                     InkShelf2EmptyShelf("Collections will appear when suitable comics are available.")
                 } else if (InkShelf2Themes.compactLayout) {
-                    // One horizontal shelf, just as in the original Discover layout.
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        items(curated, key = { it.title }) { collection ->
-                            Column(Modifier.width(252.dp)) {
-                                ArcCollectionStrip(collection.title, "${collection.comics.size} comics", collection.comics.take(5),
-                                    onClick = { onSeeAll(collection.title) })
-                            }
+                    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        curated.forEach { collection ->
+                            ArcCollectionStrip(collection.title, "${collection.comics.size} comics", collection.comics.take(5),
+                                onClick = { onSeeAll(collection.title) })
                         }
                     }
                 } else {

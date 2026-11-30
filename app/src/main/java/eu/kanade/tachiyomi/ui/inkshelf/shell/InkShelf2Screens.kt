@@ -1326,20 +1326,25 @@ internal fun InkShelf2DetailsScreen(
         } else if (compactLayout && showIssueGrid) {
             item(key = "compact-issue-carousel") {
                 ArcIssueCarousel(
-                    manga = manga,
                     chapters = orderedChapters,
                     newestFirst = newestIssuesFirst,
-                    anchorIssueNumber = seriesAnchorIssue,
-                    canDownload = canDownload && offlineChecked,
-                    downloadedIds = downloadedChapterIds,
-                    queuedIds = queuedChapterIds,
-                    downloadStates = downloadStates,
-                    waitingForWifi = waitingForWifi,
-                    downloadsPaused = downloadsPaused,
-                    onRead = onChapter,
-                    onDownload = { onDownload(listOf(it)) },
-                    onOptions = { issueActions = it },
-                )
+                ) { chapter, modifier ->
+                    InkShelf2IssueGridCard(
+                        manga = manga,
+                        chapter = chapter,
+                        anchorIssueNumber = seriesAnchorIssue,
+                        modifier = modifier,
+                        onClick = { onChapter(chapter) },
+                        canDownload = canDownload && offlineChecked,
+                        downloaded = chapter.id in downloadedChapterIds,
+                        queued = chapter.id in queuedChapterIds,
+                        onDownload = { onDownload(listOf(chapter)) },
+                        downloadInfo = chapter.id?.let(downloadStates::get),
+                        waitingForWifi = waitingForWifi,
+                        downloadsPaused = downloadsPaused,
+                        onLongClick = { issueActions = chapter },
+                    )
+                }
             }
         } else if (showIssueGrid) {
             items(visibleChapters.chunked(2)) { pair ->
