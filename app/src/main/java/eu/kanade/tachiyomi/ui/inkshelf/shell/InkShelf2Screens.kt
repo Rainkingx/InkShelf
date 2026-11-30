@@ -650,6 +650,7 @@ internal fun InkShelf2DetailPage(
     compactComicHero: Boolean = false,
     compactLayout: Boolean = false,
     creatorCredits: String = "",
+    compactHeroActions: @Composable () -> Unit = {},
     refreshing: Boolean = false,
     onRefresh: (() -> Unit)? = null,
     content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit,
@@ -669,7 +670,7 @@ internal fun InkShelf2DetailPage(
     ) {
         item {
             if (compactLayout) {
-                ArcCompactComicHero(imageModel, title, subtitle, attribution, creatorCredits, onBack, topActions)
+                ArcCompactComicHero(imageModel, title, subtitle, attribution, creatorCredits, onBack, topActions, compactHeroActions)
             } else {
             val backdrop = InkShelf2Colors.Background
             Box(modifier = Modifier.fillMaxWidth()) {
@@ -1005,6 +1006,83 @@ internal fun InkShelf2DetailsScreen(
             textContentColor = InkShelf2Colors.Muted,
         )
     }
+    // Both layouts share the same actions and callbacks; only their placement differs.
+    val detailActions: @Composable () -> Unit = {
+        // Three compact icon actions replace the former stacked pill
+        // buttons, while retaining the original read/download/save
+        // enablement and callbacks.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            InkShelf2DetailQuickAction(
+                label = when {
+                    isLoadingIssues && chapters.isEmpty() -> "Loading Issues"
+                    hasReadingProgress -> "Continue Reading"
+                    else -> "Read Now"
+                },
+                icon = Icons.Filled.PlayArrow,
+                compactLayout = compactLayout,
+                onClick = onRead,
+                modifier = Modifier.weight(1f),
+                highlight = true,
+                enabled = !isOpeningReader && !isLoadingIssues &&
+                    chapters.isNotEmpty() && sourceLinkError == null,
+            )
+            InkShelf2DetailQuickAction(
+                label = when {
+                    isLocalComic -> "Available Offline"
+                    !canDownload -> "Unavailable"
+                    !offlineChecked || isLoadingIssues -> "Checking Downloads"
+                    knownIssueIds.isEmpty() -> "No Issues Yet"
+                    allSaved -> "Downloaded"
+                    pendingDownloads.isEmpty() && activeQueueCount > 0 -> "In Download Queue"
+                    failedDownloadCount > 0 -> "Download / Retry"
+                    else -> "Download Issues"
+                },
+                icon = Icons.Outlined.FileDownload,
+                compactLayout = compactLayout,
+                onClick = { downloadChoicesOpen = true },
+                modifier = Modifier.weight(1f),
+                enabled = canDownload && offlineChecked && !isLoadingIssues &&
+                    pendingDownloads.isNotEmpty(),
+            )
+            InkShelf2DetailQuickAction(
+                label = if (manga.favorite) "In Library" else "Add to Library",
+                icon = if (manga.favorite) Icons.Outlined.CheckCircleOutline else Icons.Outlined.Add,
+                compactLayout = compactLayout,
+                onClick = onSave,
+                modifier = Modifier.weight(1f),
+                enabled = !manga.favorite,
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        if (isLocalComic || (offlineChecked && knownIssueIds.isNotEmpty())) {
+            Text(arcOfflineLabel(savedIssueCount, knownIssueIds.size, isLocalComic),
+                color = InkShelf2Colors.Muted, fontSize = 12.sp)
+            if (activeQueueCount > 0) Text("$activeQueueCount in download queue", color = InkShelf2Colors.AccentLight, fontSize = 12.sp)
+            if (failedDownloadCount > 0) Text("$failedDownloadCount failed · Tap Download / Retry", color = InkShelf2Colors.Muted, fontSize = 12.sp)
+        }
+        if (queuedChapterIds.isNotEmpty()) {
+            if (waitingForWifi) {
+                Text(
+                    "Downloads waiting for Wi-Fi. To use mobile data, turn off Wi-Fi-only in Menu → Settings → Downloads.",
+                    modifier = Modifier.padding(top = 8.dp),
+                    color = InkShelf2Colors.AccentLight,
+                    fontSize = 12.sp,
+                )
+            } else if (downloadsPaused) {
+                Spacer(Modifier.height(8.dp))
+                InkShelf2ActionButton(
+                    label = "Resume Downloads",
+                    onClick = onResumeDownloads,
+                    outlined = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+    }
     InkShelf2DetailPage(
         imageModel = manga,
         title = manga.title,
@@ -1012,6 +1090,7 @@ internal fun InkShelf2DetailsScreen(
         attribution = if (sourceName.isNullOrBlank()) "Source not installed" else "Source: $sourceName",
         compactComicHero = true,
         compactLayout = compactLayout,
+        compactHeroActions = detailActions,
         creatorCredits = listOfNotNull(
             manga.author?.takeIf { it.isNotBlank() }?.let { "Written by $it" },
             manga.artist?.takeIf { it.isNotBlank() }?.let { "Art by $it" },
@@ -1040,80 +1119,7 @@ internal fun InkShelf2DetailsScreen(
     ) {
         item {
             Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-                // Three compact icon actions replace the former stacked pill
-                // buttons, while retaining the original read/download/save
-                // enablement and callbacks.
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.Top,
-                ) {
-                    InkShelf2DetailQuickAction(
-                        label = when {
-                            isLoadingIssues && chapters.isEmpty() -> "Loading Issues"
-                            hasReadingProgress -> "Continue Reading"
-                            else -> "Read Now"
-                        },
-                        icon = Icons.Filled.PlayArrow,
-                        compactLayout = compactLayout,
-                        onClick = onRead,
-                        modifier = Modifier.weight(1f),
-                        highlight = true,
-                        enabled = !isOpeningReader && !isLoadingIssues &&
-                            chapters.isNotEmpty() && sourceLinkError == null,
-                    )
-                    InkShelf2DetailQuickAction(
-                        label = when {
-                            isLocalComic -> "Available Offline"
-                            !canDownload -> "Unavailable"
-                            !offlineChecked || isLoadingIssues -> "Checking Downloads"
-                            knownIssueIds.isEmpty() -> "No Issues Yet"
-                            allSaved -> "Downloaded"
-                            pendingDownloads.isEmpty() && activeQueueCount > 0 -> "In Download Queue"
-                            failedDownloadCount > 0 -> "Download / Retry"
-                            else -> "Download Issues"
-                        },
-                        icon = Icons.Outlined.FileDownload,
-                        compactLayout = compactLayout,
-                        onClick = { downloadChoicesOpen = true },
-                        modifier = Modifier.weight(1f),
-                        enabled = canDownload && offlineChecked && !isLoadingIssues &&
-                            pendingDownloads.isNotEmpty(),
-                    )
-                    InkShelf2DetailQuickAction(
-                        label = if (manga.favorite) "In Library" else "Add to Library",
-                        icon = if (manga.favorite) Icons.Outlined.CheckCircleOutline else Icons.Outlined.Add,
-                        compactLayout = compactLayout,
-                        onClick = onSave,
-                        modifier = Modifier.weight(1f),
-                        enabled = !manga.favorite,
-                    )
-                }
-                Spacer(Modifier.height(4.dp))
-                if (isLocalComic || (offlineChecked && knownIssueIds.isNotEmpty())) {
-                    Text(arcOfflineLabel(savedIssueCount, knownIssueIds.size, isLocalComic),
-                        color = InkShelf2Colors.Muted, fontSize = 12.sp)
-                    if (activeQueueCount > 0) Text("$activeQueueCount in download queue", color = InkShelf2Colors.AccentLight, fontSize = 12.sp)
-                    if (failedDownloadCount > 0) Text("$failedDownloadCount failed · Tap Download / Retry", color = InkShelf2Colors.Muted, fontSize = 12.sp)
-                }
-                if (queuedChapterIds.isNotEmpty()) {
-                    if (waitingForWifi) {
-                        Text(
-                            "Downloads waiting for Wi-Fi. To use mobile data, turn off Wi-Fi-only in Menu → Settings → Downloads.",
-                            modifier = Modifier.padding(top = 8.dp),
-                            color = InkShelf2Colors.AccentLight,
-                            fontSize = 12.sp,
-                        )
-                    } else if (downloadsPaused) {
-                        Spacer(Modifier.height(8.dp))
-                        InkShelf2ActionButton(
-                            label = "Resume Downloads",
-                            onClick = onResumeDownloads,
-                            outlined = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                }
+                if (!compactLayout) detailActions()
                 if (sourceLinkError != null) {
                     Spacer(Modifier.height(9.dp))
                     InkShelf2RetryCard(
