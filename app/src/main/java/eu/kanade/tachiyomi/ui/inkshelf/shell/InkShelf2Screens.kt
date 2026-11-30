@@ -771,6 +771,8 @@ internal fun InkShelf2DetailsScreen(
     onChapter: (Chapter) -> Unit,
     onDownload: (List<Chapter>) -> Unit,
     canDownload: Boolean,
+    offlineChecked: Boolean,
+    isLocalComic: Boolean,
     downloadedChapterIds: Set<Long>,
     queuedChapterIds: Set<Long>,
     downloadStates: Map<Long, InkShelf2IssueDownloadInfo>,
@@ -847,6 +849,11 @@ internal fun InkShelf2DetailsScreen(
             id !in downloadedChapterIds && id !in queuedChapterIds
         }
     }
+    val knownIssueIds = chapters.mapNotNull { it.id }.toSet()
+    val savedIssueCount = knownIssueIds.count { it in downloadedChapterIds }
+    val activeQueueCount = knownIssueIds.count { it in queuedChapterIds && it !in downloadedChapterIds }
+    val allSaved = knownIssueIds.isNotEmpty() && savedIssueCount == knownIssueIds.size
+    val failedDownloadCount = downloadStates.count { (id, info) -> id in knownIssueIds && id !in downloadedChapterIds && info.status == eu.kanade.tachiyomi.data.download.model.Download.State.ERROR }
     val unreadDownloads = remember(pendingDownloads) { pendingDownloads.filter { !it.read } }
     var downloadChoicesOpen by rememberSaveable(manga.source, manga.url) { mutableStateOf(false) }
     var issueActions by remember(manga.source, manga.url) { mutableStateOf<Chapter?>(null) }
@@ -897,7 +904,7 @@ internal fun InkShelf2DetailsScreen(
                         }) {
                             Text(if (hasOffline) "Delete downloaded issue" else "Cancel queued download")
                         }
-                    } else if (canDownload) {
+                    } else if (canDownload && offlineChecked) {
                         TextButton(onClick = {
                             issueActions = null
                             onDownload(listOf(chosenIssue))
@@ -1036,14 +1043,19 @@ internal fun InkShelf2DetailsScreen(
                     )
                     InkShelf2DetailQuickAction(
                         label = when {
+                            isLocalComic -> "Available Offline"
                             !canDownload -> "Unavailable"
-                            pendingDownloads.isEmpty() -> "Downloaded"
+                            !offlineChecked || isLoadingIssues -> "Checking Downloads"
+                            knownIssueIds.isEmpty() -> "No Issues Yet"
+                            allSaved -> "Downloaded"
+                            pendingDownloads.isEmpty() && activeQueueCount > 0 -> "In Download Queue"
+                            failedDownloadCount > 0 -> "Download / Retry"
                             else -> "Download Issues"
                         },
                         icon = Icons.Outlined.FileDownload,
                         onClick = { downloadChoicesOpen = true },
                         modifier = Modifier.weight(1f),
-                        enabled = canDownload && !isLoadingIssues &&
+                        enabled = canDownload && offlineChecked && !isLoadingIssues &&
                             pendingDownloads.isNotEmpty(),
                     )
                     InkShelf2DetailQuickAction(
@@ -1055,6 +1067,12 @@ internal fun InkShelf2DetailsScreen(
                     )
                 }
                 Spacer(Modifier.height(4.dp))
+                if (isLocalComic || (offlineChecked && knownIssueIds.isNotEmpty())) {
+                    Text(arcOfflineLabel(savedIssueCount, knownIssueIds.size, isLocalComic),
+                        color = InkShelf2Colors.Muted, fontSize = 12.sp)
+                    if (activeQueueCount > 0) Text("$activeQueueCount in download queue", color = InkShelf2Colors.AccentLight, fontSize = 12.sp)
+                    if (failedDownloadCount > 0) Text("$failedDownloadCount failed · Tap Download / Retry", color = InkShelf2Colors.Muted, fontSize = 12.sp)
+                }
                 if (queuedChapterIds.isNotEmpty()) {
                     if (waitingForWifi) {
                         Text(
@@ -1242,7 +1260,7 @@ internal fun InkShelf2DetailsScreen(
                             anchorIssueNumber = seriesAnchorIssue,
                             modifier = Modifier.weight(1f),
                             onClick = { onChapter(chapter) },
-                            canDownload = canDownload,
+                            canDownload = canDownload && offlineChecked,
                             downloaded = chapter.id in downloadedChapterIds,
                             queued = chapter.id in queuedChapterIds,
                             onDownload = { onDownload(listOf(chapter)) },
@@ -1262,7 +1280,7 @@ internal fun InkShelf2DetailsScreen(
                     chapter = chapter,
                     anchorIssueNumber = seriesAnchorIssue,
                     onClick = { onChapter(chapter) },
-                    canDownload = canDownload,
+                    canDownload = canDownload && offlineChecked,
                     downloaded = chapter.id in downloadedChapterIds,
                     queued = chapter.id in queuedChapterIds,
                     onDownload = { onDownload(listOf(chapter)) },

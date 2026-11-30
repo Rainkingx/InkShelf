@@ -1290,12 +1290,14 @@ class InkShelf2Activity : AppCompatActivity() {
                         var downloadStates by remember(comic.source, comic.url) {
                             mutableStateOf<Map<Long, InkShelf2IssueDownloadInfo>>(emptyMap())
                         }
+                        var offlineChecked by remember(comic.source, comic.url) { mutableStateOf(false) }
                         var waitingForWifi by remember { mutableStateOf(false) }
                         var downloadsPaused by remember { mutableStateOf(false) }
                         // Read the existing J2K download cache and queue. The
                         // worker can leave items queued when Wi-Fi-only is on.
                         LaunchedEffect(comic.source, comic.url, chapters, shellForeground) {
                             if (!shellForeground) return@LaunchedEffect
+                            offlineChecked = false
                             if (chapters.isNotEmpty()) {
                                 downloadManager.awaitDownloadCacheReady()
                                 var lastScan = 0L
@@ -1308,7 +1310,7 @@ class InkShelf2Activity : AppCompatActivity() {
                                     }
                                     val queueState = queued.map { it.chapter.id to it.status }
                                     val now = SystemClock.elapsedRealtime()
-                                    if (queueState != lastQueueState || now - lastScan >= 30_000L) {
+                                    if (queueState != lastQueueState || now - lastScan >= 5_000L) {
                                         downloadedIds = withContext(Dispatchers.IO) {
                                             chapters.filter {
                                                 it.id != null && downloadManager.isChapterDownloaded(it, comic)
@@ -1332,6 +1334,7 @@ class InkShelf2Activity : AppCompatActivity() {
                                     waitingForWifi = preferences.downloadOnlyOverWifi() &&
                                         !applicationContext.isConnectedToWifi()
                                     downloadsPaused = downloadManager.isPaused()
+                                    offlineChecked = true
                                     // Small delay keeps queue progress responsive
                                     // without scanning every issue every second.
                                     delay(if (queued.isEmpty()) 5_000L else 2_500L)
@@ -1387,6 +1390,8 @@ class InkShelf2Activity : AppCompatActivity() {
                         onChapter = { openChapter(comic, it) },
                         onDownload = { requested -> downloadIssues(comic, requested) },
                         canDownload = sourceManager.get(comic.source) is HttpSource && sourceLinkError == null,
+                        offlineChecked = offlineChecked,
+                        isLocalComic = sourceManager.get(comic.source) is LocalSource,
                         downloadedChapterIds = downloadedIds,
                         queuedChapterIds = queuedIds,
                         downloadStates = downloadStates,

@@ -164,11 +164,7 @@ internal fun InkShelf2LibraryScreen(
         val status = offline
         val statusLabel = when {
             status == null -> if (statusFailed) "Offline status unavailable" else "Checking offline status…"
-            status.local -> "Local comic · available offline"
-            status.downloaded == 0 -> "Not downloaded"
-            total > 0 && status.downloaded >= total -> "Downloaded · ${status.downloaded} of $total known issues"
-            total > 0 -> "${status.downloaded} of $total known issues downloaded"
-            else -> "${status.downloaded} issues downloaded"
+            else -> arcOfflineLabel(status.downloaded, total, status.local)
         }
         ModalBottomSheet(
             onDismissRequest = { menuComic = null },
