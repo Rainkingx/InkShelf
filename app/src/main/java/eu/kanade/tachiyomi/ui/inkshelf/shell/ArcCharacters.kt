@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import eu.kanade.tachiyomi.data.database.models.Manga
+import eu.kanade.tachiyomi.data.preference.InkShelfDataSaver
 import eu.kanade.tachiyomi.source.CatalogueSource
 import eu.kanade.tachiyomi.ui.manga.InkShelfMetronCredentials
 import kotlinx.coroutines.CancellationException
@@ -141,7 +142,9 @@ internal object ArcCharacters {
 
     suspend fun cardProfile(context: Context, character: Character): Profile? {
         artworkRequests.acquire()
-        try { return profile(context, character) } finally { artworkRequests.release() }
+        try {
+            return profile(context, character, allowNetwork = InkShelfDataSaver.allowsAutomaticNetwork(context))
+        } finally { artworkRequests.release() }
     }
 
     /** Check exact edition, issue and a nonempty page list before publishing a card.
@@ -269,12 +272,21 @@ internal object ArcCharacters {
         )
     }
 
-    suspend fun profile(context: Context, character: Character): Profile? = withContext(Dispatchers.IO) {
+    suspend fun profile(context: Context, character: Character, allowNetwork: Boolean = true): Profile? = withContext(Dispatchers.IO) {
         val prefs = context.getSharedPreferences(if (character.id == "wolverine") "arc_character_pilot" else "arc_character_" + character.id, Context.MODE_PRIVATE)
         val cached = runCatching { JSONObject(prefs.getString("profile", null) ?: "") }.getOrNull()
         if (cached != null && System.currentTimeMillis() - prefs.getLong("profile_time", 0) < 24 * 60 * 60 * 1000L) {
             return@withContext parseProfile(cached, character)
         }
+        if (!allowNetwork) return@withContext cached?.let { parseProfile(it, character) }
+        val now = System.currentTimeMillis()
+        val lastAttempt = prefs.getLong("profile_attempt", 0L)
+        if (lastAttempt > 0L && now - lastAttempt in 0L until 15L * 60L * 1000L) {
+            return@withContext cached?.let { parseProfile(it, character) }
+        }
+        // Failed lookups are throttled, but never overwrite a known-good profile.
+        if (token(context) == null) return@withContext cached?.let { parseProfile(it, character) }
+        prefs.edit().putLong("profile_attempt", now).apply()
         try {
             val results = request(context, "character/?name=" + java.net.URLEncoder.encode(character.query, "UTF-8"))?.optJSONArray("results")
             val exact = (0 until (results?.length() ?: 0)).mapNotNull { results?.optJSONObject(it) }
@@ -292,8 +304,9 @@ internal object ArcCharacters {
 
     suspend fun appearances(context: Context, id: Int): List<Appearance> = withContext(Dispatchers.IO) {
         if (id <= 0) return@withContext emptyList()
-        try {
-            val rows = request(context, "character/" + id + "/issue_list/")?.optJSONArray("results")
+        val prefs = context.getSharedPreferences("arc_character_appearances_v1", Context.MODE_PRIVATE)
+        val key = id.toString()
+        fun parse(rows: org.json.JSONArray?): List<Appearance> =
             (0 until (rows?.length() ?: 0)).mapNotNull { index ->
                 val item = rows?.optJSONObject(index) ?: return@mapNotNull null
                 val series = item.optJSONObject("series") ?: return@mapNotNull null
@@ -304,8 +317,35 @@ internal object ArcCharacters {
                 if (title.isBlank() || year < 1900 || number.isBlank() || issueId <= 0) null
                 else Appearance(issueId, title, year, number, image(item.clean("image")))
             }.distinctBy { it.id }.take(30)
+
+        val cached = runCatching {
+            parse(org.json.JSONArray(prefs.getString(key, null).orEmpty()))
+        }.getOrDefault(emptyList())
+        val now = System.currentTimeMillis()
+        val updated = prefs.getLong("$key:updated", 0L)
+        if (cached.isNotEmpty() && updated > 0L && now - updated in 0L until 24L * 60L * 60L * 1000L) {
+            return@withContext cached
+        }
+        val attempted = prefs.getLong("$key:attempted", 0L)
+        if (token(context) == null ||
+            (attempted > 0L && now - attempted in 0L until 15L * 60L * 1000L)) return@withContext cached
+        prefs.edit().putLong("$key:attempted", now).apply()
+        try {
+            val rows = request(context, "character/" + id + "/issue_list/")?.optJSONArray("results")
+            val fresh = parse(rows)
+            if (fresh.isNotEmpty() && rows != null) {
+                // Retain only the small, validated list used by the UI.
+                val saved = org.json.JSONArray()
+                fresh.forEach { issue ->
+                    saved.put(JSONObject().put("id", issue.id).put("number", issue.number)
+                        .put("image", issue.image ?: "")
+                        .put("series", JSONObject().put("name", issue.series).put("year_began", issue.year)))
+                }
+                prefs.edit().putString(key, saved.toString()).putLong("$key:updated", now).apply()
+                fresh
+            } else cached
         } catch (cancel: CancellationException) { throw cancel }
-        catch (_: Exception) { emptyList() }
+        catch (_: Exception) { cached }
     }
 }
 
@@ -352,7 +392,8 @@ private object ArcRemotePortraits {
                 manifest = runCatching { JSONObject(prefs.getString("manifest", null).orEmpty()) }.getOrNull()
             }
             val now = System.currentTimeMillis()
-            if ((manifest == null || now - prefs.getLong("updated", 0L) >= TTL) &&
+            if ((manifest == null || (InkShelfDataSaver.allowsAutomaticNetwork(context) &&
+                    now - prefs.getLong("updated", 0L) >= TTL)) &&
                 (lastAttempt == 0L || now - lastAttempt >= 5 * 60 * 1000L)
             ) {
                 lastAttempt = now
@@ -374,7 +415,8 @@ private object ArcRemotePortraits {
 }
 
 @Composable
-private fun ArcPortraitArtwork(primary: Any?, fallback: Any?, title: String, hero: Boolean = false) {
+private fun ArcPortraitArtwork(primary: Any?, fallback: Any?, title: String, hero: Boolean = false,
+    onPrimaryError: () -> Unit = {}) {
     var primaryFailed by remember(primary) { mutableStateOf(false) }
     var fallbackFailed by remember(primary, fallback) { mutableStateOf(false) }
     val usePrimary = primary != null && !primaryFailed
@@ -387,17 +429,21 @@ private fun ArcPortraitArtwork(primary: Any?, fallback: Any?, title: String, her
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (hero) 0.32f else 0.22f)))
         AsyncImage(model = art, contentDescription = title, modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Fit, onError = {
-                if (usePrimary) primaryFailed = true else fallbackFailed = true
+                if (usePrimary) {
+                    primaryFailed = true
+                    onPrimaryError()
+                } else fallbackFailed = true
             })
     }
 }
 
 @Composable
-private fun ArcCharacterCard(image: Any?, title: String, subtitle: String, fallback: Any? = null, onClick: () -> Unit) {
+private fun ArcCharacterCard(image: Any?, title: String, subtitle: String, fallback: Any? = null,
+    onPrimaryError: () -> Unit = {}, onClick: () -> Unit) {
     Column(Modifier.width(105.dp).clickable(onClick = onClick)) {
         Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(9.dp))
             .background(InkShelf2Colors.SurfaceRaised), contentAlignment = Alignment.Center) {
-            ArcPortraitArtwork(image, fallback, title)
+            ArcPortraitArtwork(image, fallback, title, onPrimaryError = onPrimaryError)
         }
         Spacer(Modifier.height(5.dp))
         Text(title, color = InkShelf2Colors.Text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
@@ -410,9 +456,19 @@ private fun ArcDirectoryCard(character: ArcCharacters.Character, onOpen: (String
     val context = LocalContext.current
     var profile by remember(character.id) { mutableStateOf<ArcCharacters.Profile?>(null) }
     var portrait by remember(character.id) { mutableStateOf<String?>(null) }
-    LaunchedEffect(character.id) { portrait = ArcRemotePortraits.portrait(context, character.id) }
-    LaunchedEffect(character.id) { profile = ArcCharacters.cardProfile(context, character) }
-    ArcCharacterCard(portrait, character.name, character.publisher, fallback = profile?.image) { onOpen(character.id) }
+    var portraitResolved by remember(character.id) { mutableStateOf(false) }
+    var portraitFailed by remember(character.id, portrait) { mutableStateOf(false) }
+    LaunchedEffect(character.id) {
+        portrait = ArcRemotePortraits.portrait(context, character.id)
+        portraitResolved = true
+    }
+    LaunchedEffect(character.id, portraitResolved, portraitFailed) {
+        if (portraitResolved && (portrait == null || portraitFailed)) {
+            profile = ArcCharacters.cardProfile(context, character)
+        }
+    }
+    ArcCharacterCard(portrait, character.name, character.publisher, fallback = profile?.image,
+        onPrimaryError = { portraitFailed = true }) { onOpen(character.id) }
 }
 
 @Composable

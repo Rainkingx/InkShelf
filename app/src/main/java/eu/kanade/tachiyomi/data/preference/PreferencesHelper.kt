@@ -284,7 +284,7 @@ class PreferencesHelper(
 
     fun downloadsDirectory() = flowPrefs.getString(Keys.downloadsDirectory, defaultDownloadsDir.toString())
 
-    fun inkShelfDataSaver() = flowPrefs.getBoolean("inkshelf_data_saver", false)
+    fun inkShelfDataSaver() = flowPrefs.getBoolean("inkshelf_data_saver", true)
 
     fun downloadOnlyOverWifi() = inkShelfDataSaver().get() || prefs.getBoolean(Keys.downloadOnlyOverWifi, true)
 

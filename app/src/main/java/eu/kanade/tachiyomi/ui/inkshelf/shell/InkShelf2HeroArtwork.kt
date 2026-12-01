@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.ui.inkshelf.shell
 import android.content.Context
 import android.net.Uri
 import eu.kanade.tachiyomi.data.database.models.Manga
+import eu.kanade.tachiyomi.data.preference.InkShelfDataSaver
 import eu.kanade.tachiyomi.ui.manga.InkShelfMetronCredentials
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -76,12 +77,16 @@ internal object InkShelf2HeroArtwork {
         val appContext = context.applicationContext
         val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
-        if (prefs.getLong(key + ":expires", 0L) > now) {
-            return@withContext prefs.getString(key + ":image", null)?.takeIf(::validMetronImage)
-        }
+        val cached = prefs.getString(key + ":image", null)?.takeIf(::validMetronImage)
+        if (prefs.getLong(key + ":expires", 0L) > now) return@withContext cached
+        // Data Saver still permits cached artwork on cellular.
+        if (!InkShelfDataSaver.allowsAutomaticNetwork(appContext)) return@withContext cached
+        val attempted = prefs.getLong(key + ":attempted", 0L)
+        if (attempted > 0L && now - attempted in 0L until 30L * 60L * 1000L) return@withContext cached
 
         // Never fetch without the user's personal API token or expose it to an extension.
-        val authToken = token(appContext) ?: return@withContext null
+        val authToken = token(appContext) ?: return@withContext cached
+        prefs.edit().putLong(key + ":attempted", now).apply()
         val requestUrl = okhttp3.HttpUrl.Builder()
             .scheme("https")
             .host("metron.cloud")
@@ -131,7 +136,7 @@ internal object InkShelf2HeroArtwork {
                 .putLong(key + ":expires", now + SUCCESS_TTL_MS)
                 .apply()
         }
-        // Do not cache failures, expired tokens or rate limits as missing art.
-        result
+        // Never replace a known-good cover with a failed lookup.
+        result ?: cached
     }
 }

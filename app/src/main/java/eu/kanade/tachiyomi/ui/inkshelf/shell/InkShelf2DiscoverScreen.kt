@@ -324,7 +324,6 @@ internal fun InkShelf2DiscoverScreen(
     val heroKeys = heroSpotlight.map { it.id }
     LaunchedEffect(heroKeys) {
         heroSpotlight.forEach { feature ->
-            if (!InkShelfDataSaver.allowsAutomaticNetwork(context)) return@LaunchedEffect
             val cover = InkShelf2HeroArtwork.findCover(context,
                 InkShelf2Spotlight.metronTitle(feature.leadSeries))
             if (cover != null) highQualityHeroArt[feature.id] = cover
