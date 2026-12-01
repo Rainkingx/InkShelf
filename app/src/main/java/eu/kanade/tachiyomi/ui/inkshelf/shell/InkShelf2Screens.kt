@@ -764,8 +764,6 @@ internal fun InkShelf2DetailsScreen(
     // issues via read and in-progress issues via last_page_read.
     val hasReadingProgress = chapters.any { it.read || it.last_page_read > 0 }
     val compactLayout = true
-    var issuesExpanded by rememberSaveable(manga.source, manga.url) { mutableStateOf(false) }
-    val showIssues = !compactLayout || issuesExpanded
     // Use the highest actual issue number shown by this source to identify
     // the correct Metron volume when multiple series share the same title.
     val seriesAnchorIssue = remember(manga.source, manga.url, chapters) {
@@ -1163,26 +1161,12 @@ internal fun InkShelf2DetailsScreen(
                     }
                 }
                 if (compactLayout) {
-                    TextButton(
-                        onClick = {
-                            issuesExpanded = !issuesExpanded
-                            if (!issuesExpanded) visibleIssueCount = 3
-                        },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("•••", color = InkShelf2Colors.AccentLight, fontSize = 19.sp, letterSpacing = 4.sp)
-                            Text(if (issuesExpanded) "Hide issues" else "View ${chapters.size} issues",
-                                color = InkShelf2Colors.Text, fontSize = 12.sp)
-                        }
-                    }
                     HorizontalDivider(color = InkShelf2Colors.Border.copy(alpha = 0.35f))
                 } else {
                     ArcBeyondPanelsShelf(manga.title, ArcVideoSubject.SERIES)
                     InkShelf2RelatedPulse(comicTitle = manga.title)
                     Spacer(Modifier.height(16.dp))
                 }
-                if (showIssues) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1249,14 +1233,13 @@ internal fun InkShelf2DetailsScreen(
                         )
                     }
                 }
-                if (chapters.size > 3 && !(compactLayout && showIssueGrid)) {
+                if (chapters.size > 3) {
                     Spacer(Modifier.height(4.dp))
                     Text(
                         "Showing ${visibleChapters.size} of ${chapters.size} issues",
                         color = InkShelf2Colors.Muted,
                         fontSize = 11.sp,
                     )
-                }
                 }
             }
         }
@@ -1270,7 +1253,6 @@ internal fun InkShelf2DetailsScreen(
                 )
             }
         }
-        if (showIssues || chapters.isEmpty()) {
         if (chapters.isEmpty()) {
             item {
                 if (isLoadingIssues) {
@@ -1291,7 +1273,7 @@ internal fun InkShelf2DetailsScreen(
         } else if (compactLayout && showIssueGrid) {
             item(key = "compact-issue-carousel") {
                 ArcIssueCarousel(
-                    chapters = orderedChapters,
+                    chapters = visibleChapters,
                     newestFirst = newestIssuesFirst,
                 ) { chapter, modifier ->
                     InkShelf2IssueGridCard(
@@ -1359,7 +1341,7 @@ internal fun InkShelf2DetailsScreen(
                 )
             }
         }
-        if (moreIssuesRemaining > 0 && !(compactLayout && showIssueGrid)) {
+        if (moreIssuesRemaining > 0) {
             item(key = "load-more-issues") {
                 InkShelf2ActionButton(
                     label = "See More Issues",
@@ -1372,7 +1354,6 @@ internal fun InkShelf2DetailsScreen(
                     ),
                 )
             }
-        }
         }
         if (similarComics.isNotEmpty()) {
             item(key = "more-like-this") {

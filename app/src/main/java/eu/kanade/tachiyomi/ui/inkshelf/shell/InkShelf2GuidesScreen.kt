@@ -872,34 +872,6 @@ private fun InkShelf2GuideDetails(
                     subjectId = guide.batcaveSlug, modifier = Modifier.padding(horizontal = 16.dp))
             }
         }
-        if (relatedEvents.isNotEmpty()) {
-            item(key = "related-events") {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    TextButton(
-                        onClick = { relatedExpanded = !relatedExpanded },
-                        modifier = Modifier.padding(horizontal = 8.dp),
-                    ) {
-                        Text(if (relatedExpanded) "Related Events · Hide" else "Related Events · Show",
-                            color = InkShelf2Colors.AccentLight, fontSize = 13.sp)
-                    }
-                    if (relatedExpanded) {
-                        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            items(relatedEvents, key = { it.id }) { related ->
-                                InkShelf2CoverCard(
-                                    imageModel = if (spoilerSafe) null else related.imageUrl,
-                                    title = related.name,
-                                    onClick = { onRelatedEvent(related) },
-                                    badgeText = if (related.id in newEventIds) "NEW" else InkShelf2GuidesData.publicationYear(related)?.toString(),
-                                    width = 105.dp,
-                                    libraryShape = true,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
         item(key = "reading-order-title") {
             Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                 Text(if (essential) "Essential Reading" else "Complete Reading Order",
@@ -1016,6 +988,34 @@ private fun InkShelf2GuideDetails(
                     outlined = true,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                 )
+            }
+        }
+        if (relatedEvents.isNotEmpty()) {
+            item(key = "related-events") {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    TextButton(
+                        onClick = { relatedExpanded = !relatedExpanded },
+                        modifier = Modifier.padding(horizontal = 8.dp),
+                    ) {
+                        Text(if (relatedExpanded) "Related Events · Hide" else "Related Events · Show",
+                            color = InkShelf2Colors.AccentLight, fontSize = 13.sp)
+                    }
+                    if (relatedExpanded) {
+                        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            items(relatedEvents, key = { it.id }) { related ->
+                                InkShelf2CoverCard(
+                                    imageModel = if (spoilerSafe) null else related.imageUrl,
+                                    title = related.name,
+                                    onClick = { onRelatedEvent(related) },
+                                    badgeText = if (related.id in newEventIds) "NEW" else InkShelf2GuidesData.publicationYear(related)?.toString(),
+                                    width = 105.dp,
+                                    libraryShape = true,
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }
