@@ -303,13 +303,8 @@ class InkShelf2Activity : AppCompatActivity() {
                 mutableStateOf(!profileStore.hasCompletedWelcome())
             }
             var welcomeStep by rememberSaveable { mutableIntStateOf(0) }
-            // Persist visited main tabs rather than relying on Activity.finish().
-            // Store only enum names, which are safe for Android saved state.
-            var tabTrail by rememberSaveable {
-                mutableStateOf(if (openedFromDownloadNotice) "ACCOUNT" else "HOME")
-            }
-            var searchFocusEpoch by remember { mutableIntStateOf(0) }
-            var discoverSearchPreset by remember { mutableStateOf("") }
+            var searchFocusEpoch by rememberSaveable { mutableIntStateOf(0) }
+            var discoverSearchPreset by rememberSaveable { mutableStateOf("") }
             var guideIssueSearch by remember { mutableStateOf<InkShelf2GuideIssue?>(null) }
             var guideIssuePicker by remember { mutableStateOf<InkShelf2GuideIssue?>(null) }
             var guideOpeningId by remember { mutableStateOf<Int?>(null) }
@@ -320,14 +315,17 @@ class InkShelf2Activity : AppCompatActivity() {
             var guideCollectionPicker by remember {
                 mutableStateOf<InkShelf2GuideCollections.Collection?>(null)
             }
-            // Start a fresh search whenever Discover is left; guide and
-            // Find Source entries can still supply a new explicit query.
+            // Each explicit search has its own saved composition state.
             var discoverSearchSession by rememberSaveable { mutableIntStateOf(0) }
+            var nextDiscoverSession by rememberSaveable { mutableIntStateOf(0) }
+            val discoverSessions = remember { mutableSetOf(discoverSearchSession) }
             fun clearDiscoverSearch() {
                 discoverSearchPreset = ""
                 guideIssueSearch = null
                 searchFocusEpoch = 0
-                discoverSearchSession += 1
+                nextDiscoverSession += 1
+                discoverSearchSession = nextDiscoverSession
+                discoverSessions.add(discoverSearchSession)
             }
             var sourceHubOpen by rememberSaveable { mutableStateOf(false) }
             var metronOpen by rememberSaveable { mutableStateOf(false) }
@@ -438,23 +436,118 @@ class InkShelf2Activity : AppCompatActivity() {
                     applicationContext, InkShelf2PulseFeed.cached(applicationContext),
                 )
             }
-            fun openTab(destination: InkShelf2Tab) {
-                val visibleDestination = destination
+            // MangaImpl.equals compares only URL and source, so an updated
+            // database row may be 'equal' despite having new synopsis/cover
+            // metadata. Use identity changes to refresh the Compose details.
+            var selected by remember {
+                mutableStateOf<Manga?>(null, referentialEqualityPolicy())
+            }
+            // Related-comic clicks keep a native Details back stack. This is
+            // navigation state only; source URLs and reader data are untouched.
+            var comicBackStack by remember { mutableStateOf<List<Manga>>(emptyList()) }
+            var loadingIssues by remember { mutableStateOf(false) }
+            var issuesError by remember { mutableStateOf<String?>(null) }
+            var sourceLinkError by remember { mutableStateOf<String?>(null) }
+
+            // Cross-destination navigation owns the return route. Child pages
+            // retain their existing local Back handlers and saveable scroll state.
+            val returnRoutes = remember { ArcNavigationHistory<() -> Unit>() }
+            fun captureReturnRoute(): () -> Unit {
+                val saved_tab = tab
+                val saved_characterId = characterId
+                val saved_characterDirectoryOpen = characterDirectoryOpen
+                val saved_selectedDiscoverShelf = selectedDiscoverShelf
+                val saved_selectedDay = selectedDay
+                val saved_pulseExpanded = pulseExpanded
+                val saved_notificationsOpen = notificationsOpen
+                val saved_radarOpen = radarOpen
+                val saved_sourceHubOpen = sourceHubOpen
+                val saved_sourceHubMode = sourceHubMode
+                val saved_activeSourceId = activeSourceId
+                val saved_metronOpen = metronOpen
+                val saved_themesOpen = themesOpen
+                val saved_downloadsOpen = downloadsOpen
+                val saved_historyOpen = historyOpen
+                val saved_updatesOpen = updatesOpen
+                val saved_backupOpen = backupOpen
+                val saved_importOpen = importOpen
+                val saved_settingsOpen = settingsOpen
+                val saved_libraryGuideId = libraryGuideId
+                val saved_guideReadError = guideReadError
+                val saved_discoverSearchSession = discoverSearchSession
+                val saved_discoverSearchPreset = discoverSearchPreset
+                val saved_searchFocusEpoch = searchFocusEpoch
+                val saved_guideIssueSearch = guideIssueSearch
+                val saved_selected = selected
+                val saved_comicBackStack = comicBackStack
+                return {
+                    tab = saved_tab
+                    characterId = saved_characterId
+                    characterDirectoryOpen = saved_characterDirectoryOpen
+                    selectedDiscoverShelf = saved_selectedDiscoverShelf
+                    selectedDay = saved_selectedDay
+                    pulseExpanded = saved_pulseExpanded
+                    notificationsOpen = saved_notificationsOpen
+                    radarOpen = saved_radarOpen
+                    sourceHubOpen = saved_sourceHubOpen
+                    sourceHubMode = saved_sourceHubMode
+                    activeSourceId = saved_activeSourceId
+                    metronOpen = saved_metronOpen
+                    themesOpen = saved_themesOpen
+                    downloadsOpen = saved_downloadsOpen
+                    historyOpen = saved_historyOpen
+                    updatesOpen = saved_updatesOpen
+                    backupOpen = saved_backupOpen
+                    importOpen = saved_importOpen
+                    settingsOpen = saved_settingsOpen
+                    libraryGuideId = saved_libraryGuideId
+                    guideReadError = saved_guideReadError
+                    discoverSearchSession = saved_discoverSearchSession
+                    discoverSearchPreset = saved_discoverSearchPreset
+                    searchFocusEpoch = saved_searchFocusEpoch
+                    guideIssueSearch = saved_guideIssueSearch
+                    selected = saved_selected
+                    comicBackStack = saved_comicBackStack
+                    sourceLinkError = null
+                    issuesError = null
+                    loadingIssues = selected != null
+                }
+            }
+
+            fun returnToPreviousRoute(): Boolean {
+                val restore = returnRoutes.pop() ?: return false
+                val oldSession = discoverSearchSession
+                restore()
+                if (oldSession != discoverSearchSession) {
+                    pageState.removeState("discover:$oldSession")
+                    discoverSessions.remove(oldSession)
+                }
+                lastBackAtMillis = 0L
+                return true
+            }
+
+            fun openTab(destination: InkShelf2Tab, root: Boolean = false) {
+                lastBackAtMillis = 0L
+                if (root) {
+                    returnRoutes.clear()
+                    discoverSessions.forEach { pageState.removeState("discover:$it") }
+                    discoverSessions.clear()
+                } else {
+                    returnRoutes.push(captureReturnRoute())
+                }
                 closeCharacterRoutes()
                 if (tab == InkShelf2Tab.GUIDES) {
-                    pageState.removeState("events:$libraryGuideId")
                     libraryGuideId = null
                     guideIssuePicker = null
                     guideCollectionPicker = null
                 }
-                if (tab == InkShelf2Tab.DISCOVER && visibleDestination != InkShelf2Tab.DISCOVER) {
-                    clearDiscoverSearch()
-                }
-                if (tab != visibleDestination) {
-                    tabTrail = (tabTrail.split('|')
-                        .takeLast(20) + visibleDestination.name).joinToString("|")
-                    tab = visibleDestination
-                }
+                if (destination == InkShelf2Tab.DISCOVER) clearDiscoverSearch()
+                tab = destination
+                selected = null
+                comicBackStack = emptyList()
+                sourceLinkError = null
+                issuesError = null
+                loadingIssues = false
                 sourceHubOpen = false
                 updateAllExtensionsRequested = false
                 metronOpen = false
@@ -472,6 +565,13 @@ class InkShelf2Activity : AppCompatActivity() {
                 selectedDiscoverShelf = null
                 pulseExpanded = false
             }
+
+            fun openComicSearch(query: String = "") {
+                openTab(InkShelf2Tab.DISCOVER)
+                discoverSearchPreset = query
+                searchFocusEpoch += 1
+            }
+
             fun openPulse() {
                 // The shortcut is a route to the existing full Pulse screen,
                 // not a fifth tab or a second/duplicated feed.
@@ -632,15 +732,6 @@ class InkShelf2Activity : AppCompatActivity() {
                 eventAdvance = null
             }
 
-            // MangaImpl.equals compares only URL and source, so an updated
-            // database row may be 'equal' despite having new synopsis/cover
-            // metadata. Use identity changes to refresh the Compose details.
-            var selected by remember {
-                mutableStateOf<Manga?>(null, referentialEqualityPolicy())
-            }
-            // Related-comic clicks keep a native Details back stack. This is
-            // navigation state only; source URLs and reader data are untouched.
-            var comicBackStack by remember { mutableStateOf<List<Manga>>(emptyList()) }
             var home by remember { mutableStateOf<InkShelf2Engine.Home?>(null) }
             // Catalogue artwork belongs to the shell, not an individual event screen.
             // Starting after Home is ready keeps the startup/splash independent.
@@ -685,12 +776,9 @@ class InkShelf2Activity : AppCompatActivity() {
             var library by remember { mutableStateOf<List<InkShelf2LibraryItem>>(emptyList()) }
             var discover by remember { mutableStateOf<InkShelf2Engine.Discover?>(null) }
             var chapters by remember { mutableStateOf<List<Chapter>>(emptyList()) }
-            var loadingIssues by remember { mutableStateOf(false) }
             var manualRefreshEpoch by remember { mutableIntStateOf(0) }
             var refreshingDetails by remember { mutableStateOf(false) }
             var requestedRefresh by remember { mutableStateOf<Pair<Long, String>?>(null) }
-            var issuesError by remember { mutableStateOf<String?>(null) }
-            var sourceLinkError by remember { mutableStateOf<String?>(null) }
             var detailsRevision by remember { mutableIntStateOf(0) }
             var downloadQueue by remember { mutableStateOf<List<InkShelf2QueueEntry>>(emptyList()) }
             var offlineSeries by remember { mutableStateOf<List<InkShelf2SavedSeries>>(emptyList()) }
@@ -1123,17 +1211,8 @@ class InkShelf2Activity : AppCompatActivity() {
                         profileStore.completeWelcome()
                         welcomeOpen = false
                     }
-                    tabTrail.contains('|') -> {
-                        val backTrail = tabTrail.substringBeforeLast('|')
-                        tabTrail = backTrail.ifBlank { InkShelf2Tab.HOME.name }
-                        tab = InkShelf2Tab.entries.firstOrNull {
-                            it.name == tabTrail.substringAfterLast('|')
-                        } ?: InkShelf2Tab.HOME
-                    }
-                    tab != InkShelf2Tab.HOME -> {
-                        tab = InkShelf2Tab.HOME
-                        tabTrail = "HOME"
-                    }
+                    returnToPreviousRoute() -> Unit
+                    tab != InkShelf2Tab.HOME -> openTab(InkShelf2Tab.HOME, root = true)
                     else -> {
                         // At the root there is no previous page. Require an
                         // intentional second Back instead of an accidental exit.
@@ -1241,21 +1320,11 @@ class InkShelf2Activity : AppCompatActivity() {
                 // Comic details keeps the same four-tab bar. The original
                 // full-screen reader still runs in its separate Activity.
                 showBottomNav = !welcomeOpen,
-                onTabSelected = { destination ->
-                    leaveComicDetails()
-                    if (destination == InkShelf2Tab.DISCOVER) guideIssueSearch = null
-                    openTab(destination)
-                },
-                onSearch = {
-                    leaveComicDetails()
-                    // Header search always starts a genuinely new search.
-                    clearDiscoverSearch()
-                    openTab(InkShelf2Tab.DISCOVER)
-                    searchFocusEpoch += 1
-                },
+                onTabSelected = { destination -> openTab(destination, root = true) },
+                onSearch = { openComicSearch() },
                 onNotifications = { notificationsOpen = true },
                 onPulse = { openPulse() },
-                onGuides = { leaveComicDetails(); openTab(InkShelf2Tab.GUIDES) },
+                onGuides = { openTab(InkShelf2Tab.GUIDES) },
                 guidesActive = tab == InkShelf2Tab.GUIDES,
                 pulseActive = pulseExpanded,
                 pulseHasNewStories = pulseHasNewStories,
@@ -1281,10 +1350,7 @@ class InkShelf2Activity : AppCompatActivity() {
                             padding = padding, library = library, history = readingHistory,
                             discover = discover, sources = enabledSources, onOpen = openComicDetails,
                             onSearch = { issue ->
-                                clearDiscoverSearch()
-                                openTab(InkShelf2Tab.DISCOVER)
-                                discoverSearchPreset = issue.title
-                                searchFocusEpoch += 1
+                                openComicSearch(issue.title)
                                 Toast.makeText(this@InkShelf2Activity,
                                     "Choose the correct series edition" + if (issue.year > 0) " (${issue.year})" else "",
                                     Toast.LENGTH_LONG).show()
@@ -1382,13 +1448,7 @@ class InkShelf2Activity : AppCompatActivity() {
                         sourceName = sourceManager.get(comic.source)?.name,
                         sourceLinkError = sourceLinkError,
                         onFindSource = {
-                            val title = comic.title
-                            selected = null
-                            comicBackStack = emptyList()
-                            sourceLinkError = null
-                            openTab(InkShelf2Tab.DISCOVER)
-                            discoverSearchPreset = title
-                            searchFocusEpoch += 1
+                            openComicSearch(comic.title)
                         },
                         isOpeningReader = readerOpenInProgress,
                         isLoadingIssues = loadingIssues,
@@ -1559,7 +1619,7 @@ class InkShelf2Activity : AppCompatActivity() {
                             welcomeStep = 0
                             profileStore.completeWelcome()
                             welcomeOpen = false
-                            openTab(InkShelf2Tab.HOME)
+                            openTab(InkShelf2Tab.HOME, root = true)
                         },
                         onBrowseSources = {
                             openTab(InkShelf2Tab.ACCOUNT)
@@ -1584,18 +1644,7 @@ class InkShelf2Activity : AppCompatActivity() {
                             sources = enabledSources,
                             onBack = { characterId = "" },
                             onOpen = openComicDetails,
-                            onSearch = { name ->
-                                val returnId = characterId
-                                val returnDirectory = characterDirectoryOpen
-                                clearDiscoverSearch()
-                                openTab(InkShelf2Tab.DISCOVER)
-                                // Preserve the character route for system Back;
-                                // explicit bottom navigation still clears it.
-                                characterId = returnId
-                                characterDirectoryOpen = returnDirectory
-                                discoverSearchPreset = name
-                                searchFocusEpoch += 1
-                            },
+                            onSearch = { name -> openComicSearch(name) },
                             backLabel = if (characterDirectoryOpen) "Characters" else "Home",
                         )
                     }
@@ -1647,7 +1696,7 @@ class InkShelf2Activity : AppCompatActivity() {
                         onOpenComic = openComicDetails,
                     )
                     }
-                    tab == InkShelf2Tab.DISCOVER -> pageState.SaveableStateProvider("discover") {
+                    tab == InkShelf2Tab.DISCOVER -> pageState.SaveableStateProvider("discover:$discoverSearchSession") {
                         InkShelf2DiscoverScreen(
                         searchSession = discoverSearchSession,
                         onReleaseRadar = { radarOpen = true },
@@ -1710,6 +1759,9 @@ class InkShelf2Activity : AppCompatActivity() {
                             }
                         },
                         searchFocusToken = searchFocusEpoch,
+                        onBackFromExplicitSearch = {
+                            if (!returnToPreviousRoute()) openTab(InkShelf2Tab.HOME, root = true)
+                        },
                         initialSearchQuery = discoverSearchPreset,
                         guideIssueTarget = guideIssueSearch,
                         onClearGuideTarget = { guideIssueSearch = null },
@@ -1746,8 +1798,7 @@ class InkShelf2Activity : AppCompatActivity() {
                         onCloseInitialGuide = {
                             pageState.removeState("events:$libraryGuideId")
                             libraryGuideId = null
-                            if (tabTrail.endsWith("|GUIDES")) tabTrail = tabTrail.substringBeforeLast('|')
-                            tab = InkShelf2Tab.LIBRARY
+                            if (!returnToPreviousRoute()) openTab(InkShelf2Tab.LIBRARY, root = true)
                         },
                         savedGuideIds = savedGuideIds,
                         onSaveGuide = { guideId, save ->
