@@ -765,7 +765,8 @@ internal fun ArcCharacterProfile(
         }
         item(key = "character-beyond-panels") {
             ArcBeyondPanelsShelf(character.name, ArcVideoSubject.CHARACTER,
-                subjectId = character.id, modifier = Modifier.padding(horizontal = 16.dp))
+                subjectId = character.id, modifier = Modifier.padding(horizontal = 16.dp),
+                contextText = character.bio, relatedTitles = character.popular.map { it.series })
         }
         item {
             Column {

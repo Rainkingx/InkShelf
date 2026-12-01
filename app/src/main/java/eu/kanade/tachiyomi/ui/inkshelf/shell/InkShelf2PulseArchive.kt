@@ -41,7 +41,7 @@ internal object InkShelf2PulseArchive {
     private const val MAX_API_CHARS = 850_000
     private val lookupMutex = Mutex()
     private const val MAX_NEWS = 650
-    private const val MAX_VIDEOS = 180
+    private const val MAX_VIDEOS = 600
     private val lock = Any()
 
     private data class Publisher(val name: String, val host: String)

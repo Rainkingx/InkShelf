@@ -987,7 +987,8 @@ private fun InkShelf2GuideDetails(
         if (!spoilerSafe && guide.type != "CUSTOM") {
             item(key = "event-beyond-panels") {
                 ArcBeyondPanelsShelf(guide.name, ArcVideoSubject.EVENT,
-                    subjectId = guide.batcaveSlug, modifier = Modifier.padding(horizontal = 16.dp))
+                    subjectId = guide.batcaveSlug, modifier = Modifier.padding(horizontal = 16.dp),
+                    contextText = guide.description)
             }
         }
         if (relatedEvents.isNotEmpty()) {

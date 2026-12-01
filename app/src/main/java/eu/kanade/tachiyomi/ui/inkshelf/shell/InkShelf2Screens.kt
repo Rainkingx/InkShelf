@@ -1355,8 +1355,15 @@ internal fun InkShelf2DetailsScreen(
             }
         }
         item(key = "comic-beyond-panels") {
+            val issueNumbers = remember(chapters) {
+                chapters.mapNotNull(InkShelf2IssueNumbers::fromChapter).toSet()
+            }
             ArcBeyondPanelsShelf(manga.title, ArcVideoSubject.SERIES,
-                modifier = Modifier.padding(horizontal = 16.dp))
+                modifier = Modifier.padding(horizontal = 16.dp),
+                issues = issueNumbers,
+                contextText = manga.description.orEmpty(),
+                creators = listOfNotNull(manga.author, manga.artist),
+                relatedTitles = similarComics.filter { it.reason == "Related series" }.map { it.manga.title })
         }
         if (similarComics.isNotEmpty()) {
             item(key = "more-like-this") {

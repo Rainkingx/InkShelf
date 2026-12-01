@@ -892,4 +892,28 @@ class InkShelf2PulseMatcherTest {
         assertEquals(null, InkShelf2PulseMatcher.searchTerm("???"))
         assertTrue(InkShelf2PulseMatcher.related("???", listOf(item("comics news"))).isEmpty())
     }
+    @Test
+    fun beyondPanelsSeparatesExactIssueFromUnconfirmedAndRelated() {
+        fun video(title: String) = item(title, video = true).copy(publisher = "Caped Joel")
+        val exact = video("Absolute Batman (2024) #8 Review")
+        val issue = video("Absolute Batman #9 Review")
+        val old = video("Absolute Batman (1984) #8 Review")
+        val film = video("Absolute Batman Movie Trailer")
+        val matches = ArcBeyondPanels.ranked("Absolute Batman (2024)", ArcVideoSubject.SERIES, null,
+            listOf(exact, issue, old, film), issues = setOf(8, 9))
+        assertEquals(ArcVideoMatch.EXACT, matches.first { it.article.url == exact.url }.match)
+        assertEquals(ArcVideoMatch.ISSUE, matches.first { it.article.url == issue.url }.match)
+        assertFalse(matches.any { it.article.url == old.url || it.article.url == film.url })
+    }
+
+    @Test
+    fun beyondPanelsRelatedIsClearlyMarkedAndNotRandom() {
+        val related = item("Nightwing comic history", video = true).copy(publisher = "Caped Joel")
+        val random = item("Star Wars comic review", video = true).copy(publisher = "Caped Joel")
+        val matches = ArcBeyondPanels.ranked("Gotham Knights (2026)", ArcVideoSubject.SERIES, null,
+            listOf(related, random), relatedTitles = listOf("Nightwing"))
+        assertEquals(listOf(related), matches.map { it.article })
+        assertEquals(ArcVideoMatch.RELATED, matches.single().match)
+    }
+
 }
