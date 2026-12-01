@@ -41,6 +41,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -309,20 +311,95 @@ internal object ArcCharacters {
     }
 }
 
+/** Public editorial portrait catalogue, independent of Metron credentials. */
+private object ArcRemotePortraits {
+    private const val BASE = "https://raw.githubusercontent.com/Rainkingx/Arc-artwork-/main/"
+    private const val TTL = 6 * 60 * 60 * 1000L
+    private val mutex = Mutex()
+    private var lastAttempt = 0L
+    private var manifest: JSONObject? = null
+
+    private fun readManifest(): JSONObject? {
+        val connection = (URL(BASE + "manifest.json").openConnection() as HttpURLConnection).apply {
+            connectTimeout = 4000
+            readTimeout = 4000
+            instanceFollowRedirects = false
+            setRequestProperty("Accept", "application/json")
+            useCaches = false
+        }
+        try {
+            if (connection.responseCode != 200) return null
+            val body = connection.inputStream.bufferedReader().use { reader ->
+                val buffer = CharArray(2048)
+                val result = StringBuilder()
+                while (true) {
+                    val count = reader.read(buffer)
+                    if (count < 0) break
+                    result.append(buffer, 0, count)
+                    if (result.length > 32768) return null
+                }
+                result.toString()
+            }
+            val obj = JSONObject(body)
+            return obj.takeIf { it.optInt("version") > 0 && it.optJSONObject("characters") != null }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    suspend fun portrait(context: Context, id: String): String? = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val prefs = context.getSharedPreferences("arc_remote_portraits_v1", Context.MODE_PRIVATE)
+            if (manifest == null) {
+                manifest = runCatching { JSONObject(prefs.getString("manifest", null).orEmpty()) }.getOrNull()
+            }
+            val now = System.currentTimeMillis()
+            if ((manifest == null || now - prefs.getLong("updated", 0L) >= TTL) &&
+                (lastAttempt == 0L || now - lastAttempt >= 5 * 60 * 1000L)
+            ) {
+                lastAttempt = now
+                val fresh = try { readManifest() }
+                catch (cancel: CancellationException) { throw cancel }
+                catch (_: Exception) { null }
+                if (fresh != null) {
+                    manifest = fresh
+                    prefs.edit().putString("manifest", fresh.toString()).putLong("updated", now).apply()
+                }
+            }
+            val obj = manifest ?: return@withLock null
+            val file = obj.optJSONObject("characters")?.optString(id).orEmpty()
+            // Restrict the catalogue to portrait files in our own repository.
+            if (!file.matches(Regex("[a-z0-9_-]+\\.webp"))) return@withLock null
+            BASE + file + "?v=" + obj.optInt("version")
+        }
+    }
+}
+
 @Composable
-private fun ArcCharacterCard(image: Any?, title: String, subtitle: String, onClick: () -> Unit) {
-    var failed by remember(image) { mutableStateOf(false) }
+private fun ArcPortraitArtwork(primary: Any?, fallback: Any?, title: String, hero: Boolean = false) {
+    var primaryFailed by remember(primary) { mutableStateOf(false) }
+    var fallbackFailed by remember(primary, fallback) { mutableStateOf(false) }
+    val usePrimary = primary != null && !primaryFailed
+    val art = if (usePrimary) primary else fallback.takeUnless { fallbackFailed }
+    if (art == null) {
+        Text(title.take(1), color = InkShelf2Colors.Muted, fontSize = if (hero) 64.sp else 30.sp)
+    } else {
+        AsyncImage(model = art, contentDescription = null,
+            modifier = Modifier.fillMaxSize().blur(if (hero) 24.dp else 14.dp), contentScale = ContentScale.Crop)
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (hero) 0.32f else 0.22f)))
+        AsyncImage(model = art, contentDescription = title, modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Fit, onError = {
+                if (usePrimary) primaryFailed = true else fallbackFailed = true
+            })
+    }
+}
+
+@Composable
+private fun ArcCharacterCard(image: Any?, title: String, subtitle: String, fallback: Any? = null, onClick: () -> Unit) {
     Column(Modifier.width(105.dp).clickable(onClick = onClick)) {
         Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(9.dp))
             .background(InkShelf2Colors.SurfaceRaised), contentAlignment = Alignment.Center) {
-            if (image == null || failed) {
-                Text(title.take(1), color = InkShelf2Colors.Muted, fontSize = 30.sp)
-            } else {
-                AsyncImage(model = image, contentDescription = null,
-                    modifier = Modifier.fillMaxSize().blur(14.dp), contentScale = ContentScale.Crop)
-                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.22f)))
-                AsyncImage(model = image, contentDescription = title, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit, onError = { failed = true })
-            }
+            ArcPortraitArtwork(image, fallback, title)
         }
         Spacer(Modifier.height(5.dp))
         Text(title, color = InkShelf2Colors.Text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
@@ -334,8 +411,10 @@ private fun ArcCharacterCard(image: Any?, title: String, subtitle: String, onCli
 private fun ArcDirectoryCard(character: ArcCharacters.Character, onOpen: (String) -> Unit) {
     val context = LocalContext.current
     var profile by remember(character.id) { mutableStateOf<ArcCharacters.Profile?>(null) }
+    var portrait by remember(character.id) { mutableStateOf<String?>(null) }
+    LaunchedEffect(character.id) { portrait = ArcRemotePortraits.portrait(context, character.id) }
     LaunchedEffect(character.id) { profile = ArcCharacters.cardProfile(context, character) }
-    ArcCharacterCard(profile?.image, character.name, character.publisher) { onOpen(character.id) }
+    ArcCharacterCard(portrait, character.name, character.publisher, fallback = profile?.image) { onOpen(character.id) }
 }
 
 @Composable
@@ -411,6 +490,8 @@ internal fun ArcCharacterProfile(
     var biographyExpanded by rememberSaveable { mutableStateOf(false) }
     var biographyOverflow by remember { mutableStateOf(false) }
     var profile by remember { mutableStateOf<ArcCharacters.Profile?>(null) }
+    var portrait by remember(character.id) { mutableStateOf<String?>(null) }
+    LaunchedEffect(character.id) { portrait = ArcRemotePortraits.portrait(context, character.id) }
     var appearances by remember { mutableStateOf(emptyList<ArcCharacters.Appearance>()) }
     var loading by remember { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
@@ -557,17 +638,7 @@ internal fun ArcCharacterProfile(
                 TextButton(onClick = onBack) { Text("‹ " + backLabel, color = InkShelf2Colors.AccentLight) }
                 Box(Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(12.dp))
                     .background(InkShelf2Colors.Background), contentAlignment = Alignment.Center) {
-                    val art = profile?.image
-                    if (art == null) {
-                        Text(character.name.take(1), color = InkShelf2Colors.Muted, fontSize = 64.sp)
-                    } else {
-                        // Artwork fills the background; the original portrait stays entirely visible.
-                        AsyncImage(model = art, contentDescription = null,
-                            modifier = Modifier.fillMaxSize().blur(24.dp), contentScale = ContentScale.Crop)
-                        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.32f)))
-                        AsyncImage(model = art, contentDescription = character.name + " character artwork",
-                            modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-                    }
+                    ArcPortraitArtwork(portrait, profile?.image, character.name + " character artwork", hero = true)
                     Box(Modifier.fillMaxWidth().height(60.dp).align(Alignment.BottomCenter)
                         .background(Brush.verticalGradient(listOf(Color.Transparent, InkShelf2Colors.Background))))
                 }
