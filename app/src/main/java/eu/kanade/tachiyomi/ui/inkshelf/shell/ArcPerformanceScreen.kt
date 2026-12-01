@@ -219,7 +219,7 @@ internal fun ArcPerformanceScreen(padding: PaddingValues, onBack: () -> Unit) {
                         .border(1.dp, InkShelf2Colors.Border, RoundedCornerShape(12.dp)).padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(9.dp),
                 ) {
-                    InkShelf2SectionHeading(section.title)
+                    InkShelf2SectionHeading(section.title, onClick = null)
                     section.rows.forEach { (name, value) ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically) {
