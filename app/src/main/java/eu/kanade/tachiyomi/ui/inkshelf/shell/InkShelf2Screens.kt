@@ -1163,7 +1163,6 @@ internal fun InkShelf2DetailsScreen(
                 if (compactLayout) {
                     HorizontalDivider(color = InkShelf2Colors.Border.copy(alpha = 0.35f))
                 } else {
-                    ArcBeyondPanelsShelf(manga.title, ArcVideoSubject.SERIES)
                     InkShelf2RelatedPulse(comicTitle = manga.title)
                     Spacer(Modifier.height(16.dp))
                 }
@@ -1355,6 +1354,10 @@ internal fun InkShelf2DetailsScreen(
                 )
             }
         }
+        item(key = "comic-beyond-panels") {
+            ArcBeyondPanelsShelf(manga.title, ArcVideoSubject.SERIES,
+                modifier = Modifier.padding(horizontal = 16.dp))
+        }
         if (similarComics.isNotEmpty()) {
             item(key = "more-like-this") {
                 InkShelf2MoreLikeThisShelf(
@@ -1366,7 +1369,6 @@ internal fun InkShelf2DetailsScreen(
         if (compactLayout) {
             item(key = "compact-related-pulse") {
                 Column(Modifier.padding(horizontal = 16.dp)) {
-                    ArcBeyondPanelsShelf(manga.title, ArcVideoSubject.SERIES)
                     InkShelf2RelatedPulse(comicTitle = manga.title)
                 }
             }

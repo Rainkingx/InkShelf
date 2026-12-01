@@ -866,12 +866,6 @@ private fun InkShelf2GuideDetails(
                 }
             }
         }
-        if (!spoilerSafe && guide.type != "CUSTOM") {
-            item(key = "event-beyond-panels") {
-                ArcBeyondPanelsShelf(guide.name, ArcVideoSubject.EVENT,
-                    subjectId = guide.batcaveSlug, modifier = Modifier.padding(horizontal = 16.dp))
-            }
-        }
         item(key = "reading-order-title") {
             Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                 Text(if (essential) "Essential Reading" else "Complete Reading Order",
@@ -988,6 +982,12 @@ private fun InkShelf2GuideDetails(
                     outlined = true,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                 )
+            }
+        }
+        if (!spoilerSafe && guide.type != "CUSTOM") {
+            item(key = "event-beyond-panels") {
+                ArcBeyondPanelsShelf(guide.name, ArcVideoSubject.EVENT,
+                    subjectId = guide.batcaveSlug, modifier = Modifier.padding(horizontal = 16.dp))
             }
         }
         if (relatedEvents.isNotEmpty()) {
