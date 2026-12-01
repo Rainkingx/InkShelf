@@ -790,6 +790,36 @@ class InkShelf2Activity : AppCompatActivity() {
             }
             var library by remember { mutableStateOf<List<InkShelf2LibraryItem>>(emptyList()) }
             var discover by remember { mutableStateOf<InkShelf2Engine.Discover?>(null) }
+            // CPU-heavy editorial ranking must never run in composition or
+            // compete with the first Home frame. Retain the last shelves on
+            // refresh, but immediately discard them when enabled sources change.
+            var curatedShelves by remember(enabledSourceIds) {
+                mutableStateOf<List<InkShelf2DiscoverCuration.Shelf>>(emptyList())
+            }
+            var curatedLoading by remember(enabledSourceIds) { mutableStateOf(true) }
+            val curationDay = InkShelf2DailyRotation.localDayStamp()
+            LaunchedEffect(discover, library, enabledSourceIds, curationDay) {
+                curatedLoading = true
+                try {
+                    while (!initialShellReady && SystemClock.elapsedRealtime() - activityStartedAt < 8_000L) {
+                        delay(100L)
+                    }
+                    val cachedDiscover = discover
+                    val cachedLibrary = library
+                    val started = SystemClock.elapsedRealtime()
+                    val shelves = withContext(Dispatchers.Default) {
+                        InkShelf2DiscoverCuration.build(cachedDiscover, cachedLibrary, enabledSourceIds)
+                    }
+                    curatedShelves = shelves
+                    ArcPerformance.recordCuration(activityStartedAt, SystemClock.elapsedRealtime() - started)
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (error: Exception) {
+                    android.util.Log.w("InkShelf2", "Discover collection preparation failed", error)
+                } finally {
+                    curatedLoading = false
+                }
+            }
             var chapters by remember { mutableStateOf<List<Chapter>>(emptyList()) }
             var manualRefreshEpoch by remember { mutableIntStateOf(0) }
             var refreshingDetails by remember { mutableStateOf(false) }
@@ -1320,11 +1350,6 @@ class InkShelf2Activity : AppCompatActivity() {
                 notificationCount = extensionUpdates.size + if (BuildConfig.INCLUDE_UPDATER && availableAppUpdate != null) 1 else 0,
             ) { padding ->
                 val comic = selected
-                val curatedShelves = remember(discover, library, enabledSourceIds) {
-                    // All curated cards reuse real J2K Manga entries from
-                    // installed sources. No separate Details/reader flow.
-                    InkShelf2DiscoverCuration.build(discover, library, enabledSourceIds)
-                }
                 val trendingRank = remember(discover, enabledSourceIds) {
                     discover?.trending.orEmpty()
                         .filter { it.source in enabledSourceIds }
@@ -1578,6 +1603,8 @@ class InkShelf2Activity : AppCompatActivity() {
                             }?.reasons.orEmpty()
                         },
                         trendingRanks = trendingRank,
+                        loading = curatedLoading && selectedDiscoverShelf !in
+                            setOf("New This Week", "Recommended for You", "Trending Right Now"),
                         padding = padding,
                         onBack = { selectedDiscoverShelf = null },
                         onOpen = openComicDetails,
@@ -1691,6 +1718,7 @@ class InkShelf2Activity : AppCompatActivity() {
                         onReleaseRadar = { radarOpen = true },
                         discover = discover,
                         curatedShelves = curatedShelves,
+                        curatedLoading = curatedLoading,
                         padding = padding,
                         onOpen = openComicDetails,
                         sources = enabledSources,

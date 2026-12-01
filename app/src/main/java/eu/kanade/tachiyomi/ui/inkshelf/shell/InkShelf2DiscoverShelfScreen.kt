@@ -53,6 +53,7 @@ internal fun InkShelf2DiscoverShelfScreen(
     padding: PaddingValues,
     onBack: () -> Unit,
     onOpen: (Manga) -> Unit,
+    loading: Boolean = false,
 ) {
     val results = comics.filter { !it.thumbnail_url.isNullOrBlank() }
         .distinctBy { "${it.source}:${it.url}" }
@@ -134,7 +135,8 @@ internal fun InkShelf2DiscoverShelfScreen(
         }
 
         if (results.isEmpty()) {
-            InkShelf2EmptyShelf("No source-backed comics available for this shelf yet.")
+            if (loading) InkShelf2SkeletonShelf("Preparing collection…")
+            else InkShelf2EmptyShelf("No source-backed comics available for this shelf yet.")
         } else {
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())

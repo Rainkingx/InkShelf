@@ -50,6 +50,7 @@ internal object ArcPerformance {
         val initialRx: Long = -1L,
         val initialTx: Long = -1L,
         val milestones: Map<String, Long> = emptyMap(),
+        val curationMs: Long? = null,
     )
 
     @Volatile private var launch: Launch? = null
@@ -64,6 +65,11 @@ internal object ArcPerformance {
             launch = previous.copy(milestones = previous.milestones +
                 (label to (SystemClock.elapsedRealtime() - startedAt)))
         }
+    }
+
+    fun recordCuration(startedAt: Long, durationMs: Long) {
+        val previous = launch?.takeIf { it.startedAt == startedAt } ?: return
+        launch = previous.copy(curationMs = durationMs)
     }
 
     fun recordSnapshot(startedAt: Long, snapshot: Snapshot) {
@@ -140,6 +146,7 @@ private fun sections(report: ArcPerformance.Report): List<DiagnosticSection> {
             "Library preparation" to milliseconds(first?.libraryMs),
             "First snapshot status" to (first?.let { if (it.complete) "Complete" else "Partial" } ?: "Not measured"),
             "Latest local snapshot" to milliseconds(last?.totalMs),
+            "Discover collections (background)" to milliseconds(report.launch?.curationMs),
         ) + report.launch?.milestones.orEmpty().map { (label, elapsed) -> "$label (elapsed)" to milliseconds(elapsed) }, "Milestones are cumulative from Activity entry, not individual durations. Measured from Activity creation, not process launch. Shell readiness excludes the remaining splash animation and image downloads. Snapshot timings include local data preparation, not just SQL."),
         DiagnosticSection("Memory", listOf(
             "Managed heap used" to bytes(report.heapUsed),

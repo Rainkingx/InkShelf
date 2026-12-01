@@ -107,6 +107,7 @@ internal fun InkShelf2DiscoverScreen(
     onClearGuideTarget: () -> Unit = {},
     onAutoOpenGuideMatch: (Manga, InkShelf2GuideIssue) -> Unit,
     onReleaseRadar: () -> Unit,
+    curatedLoading: Boolean = false,
 ) {
     val engine = remember { InkShelf2SourcesEngine() }
     val scroll = rememberLazyListState()
@@ -877,10 +878,11 @@ internal fun InkShelf2DiscoverScreen(
                 }
             }
             item(key = "collections") {
-                InkShelf2SectionHeading("Curated Collections", onClick = { onSeeAll("Browse All") })
+                InkShelf2SectionHeading("Curated Collections", onClick = if (curatedLoading && curatedShelves.isEmpty()) null else { { onSeeAll("Browse All") } })
                 Spacer(Modifier.height(8.dp))
                 if (curated.isEmpty()) {
-                    InkShelf2EmptyShelf("Collections will appear when suitable comics are available.")
+                    if (curatedLoading) InkShelf2SkeletonShelf("Preparing collections…")
+                    else InkShelf2EmptyShelf("Collections will appear when suitable comics are available.")
                 } else {
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = 16.dp),
