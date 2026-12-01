@@ -481,6 +481,7 @@ internal fun ArcCharacterProfile(
     sources: List<CatalogueSource>,
     onBack: () -> Unit,
     onOpen: (Manga) -> Unit,
+    onSearch: (String) -> Unit,
     backLabel: String = "Home",
 ) {
     BackHandler { onBack() }
@@ -644,7 +645,16 @@ internal fun ArcCharacterProfile(
                 }
                 Spacer(Modifier.height(12.dp))
                 Text(character.publisher.uppercase(java.util.Locale.ROOT) + " · CHARACTER SPOTLIGHT", color = InkShelf2Colors.AccentLight, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                Text(character.name, color = InkShelf2Colors.Text, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    text = character.name,
+                    modifier = Modifier.clickable(
+                        onClickLabel = "Search comics for " + character.name,
+                        onClick = { onSearch(character.name) },
+                    ),
+                    color = InkShelf2Colors.AccentLight,
+                    fontSize = 30.sp,
+                    fontWeight = FontWeight.Bold,
+                )
                 Text(profile?.aliases?.takeIf { it.isNotBlank() } ?: character.aliases, color = InkShelf2Colors.Muted, fontSize = 13.sp)
                 Spacer(Modifier.height(14.dp))
                 Text("First appearance", color = InkShelf2Colors.AccentLight, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)

@@ -1584,6 +1584,18 @@ class InkShelf2Activity : AppCompatActivity() {
                             sources = enabledSources,
                             onBack = { characterId = "" },
                             onOpen = openComicDetails,
+                            onSearch = { name ->
+                                val returnId = characterId
+                                val returnDirectory = characterDirectoryOpen
+                                clearDiscoverSearch()
+                                openTab(InkShelf2Tab.DISCOVER)
+                                // Preserve the character route for system Back;
+                                // explicit bottom navigation still clears it.
+                                characterId = returnId
+                                characterDirectoryOpen = returnDirectory
+                                discoverSearchPreset = name
+                                searchFocusEpoch += 1
+                            },
                             backLabel = if (characterDirectoryOpen) "Characters" else "Home",
                         )
                     }
