@@ -819,7 +819,8 @@ internal fun InkShelf2DetailsScreen(
     }
     // Show just three issues at first to keep long comic details compact.
     // More issues expand in groups of three without changing source order.
-    var visibleIssueCount by rememberSaveable(manga.source, manga.url) {
+    // Expansion belongs to this visit, not the saved navigation state.
+    var visibleIssueCount by remember(manga.source, manga.url) {
         mutableStateOf(3)
     }
     val visibleChapters = orderedChapters.take(visibleIssueCount)
@@ -1163,7 +1164,10 @@ internal fun InkShelf2DetailsScreen(
                 }
                 if (compactLayout) {
                     TextButton(
-                        onClick = { issuesExpanded = !issuesExpanded },
+                        onClick = {
+                            issuesExpanded = !issuesExpanded
+                            if (!issuesExpanded) visibleIssueCount = 3
+                        },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {

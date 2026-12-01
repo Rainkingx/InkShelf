@@ -569,20 +569,11 @@ private fun InkShelf2GuideDetails(
     var resetting by remember(guide.id) { mutableStateOf(false) }
     var hideRead by remember(guide.id) { mutableStateOf(InkShelf2GuidesData.displayOption(context, guide.id, "hide_read")) }
     var spoilerSafe by remember(guide.id) { mutableStateOf(InkShelf2GuidesData.displayOption(context, guide.id, "spoilers")) }
-    var localArtwork by remember(guide.id) { mutableStateOf<Map<Int, String>>(emptyMap()) }
-    var artworkReady by remember(guide.id, all, refreshEpoch) { mutableStateOf(false) }
-    LaunchedEffect(guide.id, all, refreshEpoch) {
-        if (all.isNotEmpty()) {
-            try {
-                localArtwork = InkShelf2CachedGuideArtwork.load(all)
-            } catch (cancel: CancellationException) {
-                throw cancel
-            } catch (_: Exception) {
-                localArtwork = emptyMap()
-            } finally {
-                artworkReady = true
-            }
-        }
+    var localArtwork by remember(guide.id, all, refreshEpoch) {
+        mutableStateOf<Map<Int, String>>(emptyMap())
+    }
+    var artworkCheckedIds by remember(guide.id, all, refreshEpoch) {
+        mutableStateOf<Set<Int>>(emptySet())
     }
     if (confirmReset) {
         AlertDialog(
@@ -643,9 +634,28 @@ private fun InkShelf2GuideDetails(
     }
     val selected = InkShelf2GuideReadingSelection.issuesForMode(all, essential)
     val visibleIssues = if (hideRead) selected.filterNot { it.id.toString() in readIds } else selected
-    // Only batch series with multiple needed covers. One-off tie-ins use one exact request.
-    val multiIssueSeries = remember(selected) {
-        selected.mapNotNull(InkShelf2GuidesData::issueArtworkKey)
+    // Retain the full reading order for resume, progress and downloads.
+    // Only display and prepare artwork for the current three-issue window.
+    var displayedIssueCount by remember(guide.id, essential, hideRead) { mutableStateOf(3) }
+    val displayedIssues = remember(visibleIssues, displayedIssueCount) {
+        visibleIssues.take(displayedIssueCount)
+    }
+    LaunchedEffect(guide.id, all, displayedIssues, refreshEpoch) {
+        val unchecked = displayedIssues.filter { it.id !in artworkCheckedIds }
+        if (unchecked.isNotEmpty()) {
+            try {
+                localArtwork = localArtwork + InkShelf2CachedGuideArtwork.load(unchecked)
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                // Allow exact Metron fallback if the local lookup fails.
+            }
+            artworkCheckedIds = artworkCheckedIds + unchecked.map { it.id }
+        }
+    }
+    // Only batch series with multiple displayed issues. One-off tie-ins use one exact request.
+    val multiIssueSeries = remember(displayedIssues) {
+        displayedIssues.mapNotNull(InkShelf2GuidesData::issueArtworkKey)
             .groupBy { it.seriesKey }
             .filterValues { keys -> keys.map { it.number }.distinct().size > 1 }
             .keys
@@ -889,8 +899,9 @@ private fun InkShelf2GuideDetails(
                 Text(if (essential) "Essential Reading" else "Complete Reading Order",
                     color = InkShelf2Colors.Text,
                     fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Text((if (hideRead) "${visibleIssues.size} of ${selected.size} shown · completed hidden"
-                    else selected.size.toString() + (if (hasMore) "+ listed issues" else " listed issues")) +
+                Text("Showing ${displayedIssues.size} of ${visibleIssues.size}" +
+                    (if (hasMore) "+" else "") + " issues" +
+                    (if (hideRead) " · completed hidden" else "") +
                     " · Tap an available issue to read",
                     color = InkShelf2Colors.Muted, fontSize = 12.sp)
             }
@@ -910,7 +921,7 @@ private fun InkShelf2GuideDetails(
                     modifier = Modifier.padding(horizontal = 16.dp), color = InkShelf2Colors.Muted, fontSize = 13.sp)
             }
         } else {
-            items(visibleIssues, key = { it.id }) { issue ->
+            items(displayedIssues, key = { it.id }) { issue ->
                 val checked = issue.id.toString() in readIds
                 Row(
                     modifier = Modifier.fillMaxWidth()
@@ -929,7 +940,7 @@ private fun InkShelf2GuideDetails(
                         issue, progress.issues[issue.id]?.coverUrl ?: localArtwork[issue.id], checked,
                         batch = InkShelf2GuidesData.issueArtworkKey(issue)?.seriesKey in multiIssueSeries,
                         allowArtwork = !spoilerSafe || checked,
-                        allowLookup = artworkReady && progressReady,
+                        allowLookup = issue.id in artworkCheckedIds && progressReady,
                     )
                     Icon(
                         Icons.Outlined.CheckCircleOutline,
@@ -980,13 +991,22 @@ private fun InkShelf2GuideDetails(
                 }
             }
         }
-        if (hasMore && !loading) {
-            item {
+        if (displayedIssues.size < visibleIssues.size || (hasMore && !loading)) {
+            item(key = "event-see-more-issues") {
                 InkShelf2ActionButton(
-                    label = "LOAD MORE ISSUES",
-                    onClick = { scope.launch { loadPage() } },
+                    label = "See More Issues",
+                    onClick = {
+                        if (displayedIssues.size < visibleIssues.size) {
+                            displayedIssueCount = (displayedIssueCount + 3).coerceAtMost(visibleIssues.size)
+                        } else if (hasMore) {
+                            scope.launch {
+                                loadPage()
+                                displayedIssueCount += 3
+                            }
+                        }
+                    },
                     outlined = true,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                 )
             }
         }
