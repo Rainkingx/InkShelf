@@ -276,24 +276,17 @@ fun InkShelf2Shell(
  * The first frame stays still so startup and the cinematic splash are unchanged.
  */
 @Composable
-internal fun InkShelf2PageMotion(
-    route: String,
-    animateInitial: Boolean = false,
-    content: @Composable () -> Unit,
-) {
+private fun InkShelf2PageMotion(route: String, content: @Composable () -> Unit) {
     val motionAllowed = android.os.Build.VERSION.SDK_INT < 26 ||
         android.animation.ValueAnimator.areAnimatorsEnabled()
-    var previousRoute by remember { mutableStateOf(if (animateInitial) null else route) }
+    var previousRoute by remember { mutableStateOf(route) }
     val progress = remember(route, motionAllowed) {
         Animatable(if (motionAllowed && previousRoute != route) 0f else 1f)
     }
-    // Home already has its approved hero entrance; keep its shell transition
-    // short to avoid stacking two large upward movements on the same artwork.
-    val home = route == "home"
     LaunchedEffect(route, motionAllowed) {
         previousRoute = route
         if (motionAllowed && progress.value < 1f) {
-            progress.animateTo(1f, tween(durationMillis = if (home) 220 else 620, easing = FastOutSlowInEasing))
+            progress.animateTo(1f, tween(durationMillis = 220, easing = FastOutSlowInEasing))
         } else {
             progress.snapTo(1f)
         }
@@ -304,8 +297,8 @@ internal fun InkShelf2PageMotion(
         Box(
             Modifier.fillMaxSize().graphicsLayer {
                 val remaining = 1f - progress.value
-                alpha = 1f - remaining * (if (home) 0.22f else 0.35f)
-                translationY = (if (home) 8.dp else 18.dp).toPx() * remaining
+                alpha = 1f - remaining * 0.22f
+                translationY = 8.dp.toPx() * remaining
             },
         ) {
             content()

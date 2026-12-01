@@ -193,6 +193,7 @@ internal fun InkShelf2SpotlightEventScreen(
                 val bannerArt = bannerCandidates.firstOrNull { it !in failedBanners }
                 Box(
                     modifier = Modifier.fillMaxWidth().height(224.dp)
+                        .arcHeroEntrance(event.id)
                         .clip(RoundedCornerShape(17.dp))
                         .background(InkShelf2Colors.SurfaceRaised),
                 ) {

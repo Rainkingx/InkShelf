@@ -686,7 +686,7 @@ internal fun InkShelf2DetailPage(
                 AsyncImage(
                     model = imageModel,
                     contentDescription = null,
-                    modifier = Modifier.matchParentSize(),
+                    modifier = Modifier.matchParentSize().arcHeroEntrance(title),
                     contentScale = ContentScale.Crop,
                     alpha = if (compactComicHero) 0.72f else 0.65f,
                 )

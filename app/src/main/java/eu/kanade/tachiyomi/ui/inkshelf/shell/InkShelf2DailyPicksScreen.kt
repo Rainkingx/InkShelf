@@ -79,6 +79,7 @@ internal fun InkShelf2DailyPicksScreen(
         item(key = "hero") {
             Box(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp)
+                    .arcHeroEntrance()
                     .height(195.dp)
                     .clip(RoundedCornerShape(17.dp))
                     .background(InkShelf2Colors.Surface),

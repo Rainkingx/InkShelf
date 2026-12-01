@@ -691,7 +691,7 @@ internal fun ArcCharacterProfile(
         item {
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 InkShelf2TextAction("‹ " + backLabel, onClick = onBack)
-                Box(Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(12.dp))
+                Box(Modifier.fillMaxWidth().height(300.dp).arcHeroEntrance(character.id).clip(RoundedCornerShape(12.dp))
                     .background(InkShelf2Colors.Background), contentAlignment = Alignment.Center) {
                     ArcPortraitArtwork(portrait, profile?.image, character.name + " character artwork", hero = true)
                     Box(Modifier.fillMaxWidth().height(60.dp).align(Alignment.BottomCenter)

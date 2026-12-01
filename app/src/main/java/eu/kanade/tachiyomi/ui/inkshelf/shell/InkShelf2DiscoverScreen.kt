@@ -427,15 +427,13 @@ internal fun InkShelf2DiscoverScreen(
     }
 
     activeSpotlight?.let { event ->
-        InkShelf2PageMotion("spotlight:${event.id}", animateInitial = true) {
-            InkShelf2SpotlightEventScreen(
-                event = event,
-                sources = sources,
-                padding = padding,
-                onBack = { activeSpotlightId = null },
-                onOpen = onOpenSearchResult,
-            )
-        }
+        InkShelf2SpotlightEventScreen(
+            event = event,
+            sources = sources,
+            padding = padding,
+            onBack = { activeSpotlightId = null },
+            onOpen = onOpenSearchResult,
+        )
         return
     }
 
@@ -783,7 +781,7 @@ internal fun InkShelf2DiscoverScreen(
                 if (heroSpotlight.isNotEmpty()) {
                     HorizontalPager(
                         state = heroPager,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().arcHeroEntrance(),
                         pageSpacing = 10.dp,
                     ) { index ->
                         val feature = heroSpotlight[index]
