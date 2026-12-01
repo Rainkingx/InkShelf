@@ -174,50 +174,52 @@ internal fun InkShelf2GuidesScreen(
         catalogue.firstOrNull { it.id == selectedGuide.id } ?: selectedGuide
     }
     if (selected != null) {
-        InkShelf2GuideDetails(
-            guide = selected,
-            padding = padding,
-            onBack = {
-                guideRevision++
-                closeGuide()
-                started = InkShelf2GuidesData.startedGuides(context)
-            },
-            progressReady = progressReady,
-            onProgressChanged = { guideRevision++ },
-            onEventChanged = { catalogueRevision++ },
-            onDeleteEvent = {
-                if (selected.type == "CUSTOM") {
-                    try {
-                        InkShelf2PersonalEvents.delete(context, selected.id)
-                        onSaveGuide(selected.id, false)
-                        catalogueRevision++
-                        guideRevision++
-                        closeGuide()
-                        Toast.makeText(context, "Event deleted", Toast.LENGTH_SHORT).show()
-                    } catch (_: Exception) {
-                        Toast.makeText(context, "Could not delete event", Toast.LENGTH_LONG).show()
+        InkShelf2PageMotion("event:${selected.id}", animateInitial = true) {
+            InkShelf2GuideDetails(
+                guide = selected,
+                padding = padding,
+                onBack = {
+                    guideRevision++
+                    closeGuide()
+                    started = InkShelf2GuidesData.startedGuides(context)
+                },
+                progressReady = progressReady,
+                onProgressChanged = { guideRevision++ },
+                onEventChanged = { catalogueRevision++ },
+                onDeleteEvent = {
+                    if (selected.type == "CUSTOM") {
+                        try {
+                            InkShelf2PersonalEvents.delete(context, selected.id)
+                            onSaveGuide(selected.id, false)
+                            catalogueRevision++
+                            guideRevision++
+                            closeGuide()
+                            Toast.makeText(context, "Event deleted", Toast.LENGTH_SHORT).show()
+                        } catch (_: Exception) {
+                            Toast.makeText(context, "Could not delete event", Toast.LENGTH_LONG).show()
+                        }
                     }
-                }
-            },
-            saved = selected.id in savedGuideIds,
-            onSave = { onSaveGuide(selected.id, selected.id !in savedGuideIds) },
-            enabledSourceIds = enabledSourceIds,
-            onDownload = { issues -> onDownloadIssues(selected.id, issues) },
-            preparingDownloads = downloadingGuideId != null,
-            onReadIssue = { issue -> onReadIssue(selected.id, issue) },
-            progress = progress[selected.id] ?: InkShelf2GuideProgress.EventState(),
-            refreshEpoch = refreshEpoch,
-            openingIssueId = openingIssueId,
-            readingError = readingError,
-            relatedEvents = InkShelf2EventTimeline.related(selected, catalogue),
-            onRelatedEvent = { related ->
-                relatedBackStack = (relatedBackStack.split('|').filter { it.isNotBlank() } + selected.id.toString())
-                    .takeLast(16).joinToString("|")
-                guideRevision++
-                chosenId = related.id
-            },
-            newEventIds = newlyAdded,
-        )
+                },
+                saved = selected.id in savedGuideIds,
+                onSave = { onSaveGuide(selected.id, selected.id !in savedGuideIds) },
+                enabledSourceIds = enabledSourceIds,
+                onDownload = { issues -> onDownloadIssues(selected.id, issues) },
+                preparingDownloads = downloadingGuideId != null,
+                onReadIssue = { issue -> onReadIssue(selected.id, issue) },
+                progress = progress[selected.id] ?: InkShelf2GuideProgress.EventState(),
+                refreshEpoch = refreshEpoch,
+                openingIssueId = openingIssueId,
+                readingError = readingError,
+                relatedEvents = InkShelf2EventTimeline.related(selected, catalogue),
+                onRelatedEvent = { related ->
+                    relatedBackStack = (relatedBackStack.split('|').filter { it.isNotBlank() } + selected.id.toString())
+                        .takeLast(16).joinToString("|")
+                    guideRevision++
+                    chosenId = related.id
+                },
+                newEventIds = newlyAdded,
+            )
+        }
         return
     }
     val openGuide: (InkShelf2Guide) -> Unit = { item -> chosenId = item.id }

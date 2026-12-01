@@ -427,13 +427,15 @@ internal fun InkShelf2DiscoverScreen(
     }
 
     activeSpotlight?.let { event ->
-        InkShelf2SpotlightEventScreen(
-            event = event,
-            sources = sources,
-            padding = padding,
-            onBack = { activeSpotlightId = null },
-            onOpen = onOpenSearchResult,
-        )
+        InkShelf2PageMotion("spotlight:${event.id}", animateInitial = true) {
+            InkShelf2SpotlightEventScreen(
+                event = event,
+                sources = sources,
+                padding = padding,
+                onBack = { activeSpotlightId = null },
+                onOpen = onOpenSearchResult,
+            )
+        }
         return
     }
 
