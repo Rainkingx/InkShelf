@@ -866,6 +866,12 @@ private fun InkShelf2GuideDetails(
                 }
             }
         }
+        if (!spoilerSafe && guide.type != "CUSTOM") {
+            item(key = "event-beyond-panels") {
+                ArcBeyondPanelsShelf(guide.name, ArcVideoSubject.EVENT,
+                    subjectId = guide.batcaveSlug, modifier = Modifier.padding(horizontal = 16.dp))
+            }
+        }
         if (relatedEvents.isNotEmpty()) {
             item(key = "related-events") {
                 Column(modifier = Modifier.fillMaxWidth()) {

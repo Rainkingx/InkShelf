@@ -763,6 +763,10 @@ internal fun ArcCharacterProfile(
                 }
             }
         }
+        item(key = "character-beyond-panels") {
+            ArcBeyondPanelsShelf(character.name, ArcVideoSubject.CHARACTER,
+                subjectId = character.id, modifier = Modifier.padding(horizontal = 16.dp))
+        }
         item {
             Column {
                 InkShelf2SectionHeading("Popular Picks", showSeeAll = false, onClick = null)
