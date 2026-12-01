@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.ui.inkshelf.shell
 
 import android.content.Intent
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -36,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,6 +75,13 @@ internal fun InkShelf2AdvancedSettingsScreen(
 ) {
     val context = LocalContext.current
     val prefs = remember { Injekt.get<PreferencesHelper>() }
+    val settingsScroll = rememberLazyListState()
+    var diagnosticsOpen by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = diagnosticsOpen && !readerOnly) { diagnosticsOpen = false }
+    if (diagnosticsOpen && !readerOnly) {
+        ArcPerformanceScreen(padding = padding, onBack = { diagnosticsOpen = false })
+        return
+    }
     val downloadFolder = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocumentTree(),
     ) { uri ->
@@ -90,6 +100,7 @@ internal fun InkShelf2AdvancedSettingsScreen(
     }
 
     LazyColumn(
+        state = settingsScroll,
         modifier = Modifier.fillMaxSize().inkShelf2Atmosphere(),
         contentPadding = PaddingValues(
             top = padding.calculateTopPadding(),
@@ -117,6 +128,14 @@ internal fun InkShelf2AdvancedSettingsScreen(
             )
         }
         if (!readerOnly) {
+            item(key = "performance-heading") { SettingsHeading("DIAGNOSTICS") }
+            item(key = "performance-diagnostics") {
+                SettingsPanel {
+                    SettingsLink("Performance diagnostics", "Startup, memory, image cache and network usage") {
+                        diagnosticsOpen = true
+                    }
+                }
+            }
             item(key = "data-saver-heading") { SettingsHeading("DATA SAVER") }
             item(key = "data-saver") {
                 SettingsPanel {

@@ -243,8 +243,10 @@ class InkShelf2Activity : AppCompatActivity() {
     private var cinematicSplash: InkShelf2CinematicSplash? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val activityStartedAt = SystemClock.elapsedRealtime()
         super.onCreate(savedInstanceState)
         initialShellReady = false
+        ArcPerformance.begin(activityStartedAt)
         val splashStartedAt = SystemClock.elapsedRealtime()
         val firstProcessLaunch = InkShelf2CinematicSplash.claimColdStart()
         val motionAllowed = android.os.Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled()
@@ -841,6 +843,7 @@ class InkShelf2Activity : AppCompatActivity() {
                     android.util.Log.w("InkShelf2", "Shared library snapshot unavailable", error)
                     null
                 }
+                val rowsFinished = SystemClock.elapsedRealtime()
                 val refreshedDiscover = try {
                     engine.loadDiscover(enabledSourceIds, libraryRows)
                 } catch (cancel: CancellationException) {
@@ -849,6 +852,7 @@ class InkShelf2Activity : AppCompatActivity() {
                     android.util.Log.w("InkShelf2", "Discover refresh failed", error)
                     null
                 }
+                val discoverFinished = SystemClock.elapsedRealtime()
                 val refreshedHome = try {
                     engine.loadHome(enabledSourceIds, refreshedDiscover, libraryRows)
                 } catch (cancel: CancellationException) {
@@ -857,6 +861,7 @@ class InkShelf2Activity : AppCompatActivity() {
                     android.util.Log.w("InkShelf2", "Home refresh failed", error)
                     null
                 }
+                val homeFinished = SystemClock.elapsedRealtime()
                 val refreshedLibrary = try {
                     engine.loadLibrary(libraryRows)
                 } catch (cancel: CancellationException) {
@@ -865,8 +870,18 @@ class InkShelf2Activity : AppCompatActivity() {
                     android.util.Log.w("InkShelf2", "Library refresh failed", error)
                     null
                 }
+                val snapshotFinished = SystemClock.elapsedRealtime()
+                ArcPerformance.recordSnapshot(activityStartedAt, ArcPerformance.Snapshot(
+                    totalMs = snapshotFinished - snapshotStarted,
+                    libraryQueryMs = rowsFinished - snapshotStarted,
+                    discoverMs = discoverFinished - rowsFinished,
+                    homeMs = homeFinished - discoverFinished,
+                    libraryMs = snapshotFinished - homeFinished,
+                    complete = libraryRows != null && refreshedDiscover != null &&
+                        refreshedHome != null && refreshedLibrary != null,
+                ))
                 if (BuildConfig.DEBUG) {
-                    android.util.Log.d("ArcPerformance", "Local shell snapshot: ${SystemClock.elapsedRealtime() - snapshotStarted}ms")
+                    android.util.Log.d("ArcPerformance", "Local shell snapshot: ${snapshotFinished - snapshotStarted}ms")
                 }
 
                 if (refreshedHome != null) home = refreshedHome
@@ -879,6 +894,7 @@ class InkShelf2Activity : AppCompatActivity() {
                     // Give the static first frame a chance to compose.
                     withFrameNanos { }
                     initialShellReady = true
+                    ArcPerformance.recordReady(activityStartedAt)
                     // A plain readiness flag does not recompose on its own.
                     // Schedule the frame that releases the pre-draw gate.
                     window.decorView.postInvalidateOnAnimation()
