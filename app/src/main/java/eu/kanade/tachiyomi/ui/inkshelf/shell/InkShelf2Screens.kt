@@ -1469,6 +1469,7 @@ internal fun InkShelf2CoverCard(
                 contentDescription = "Open $title",
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,
+                arcFallback = true,
             )
             if (badgeText == "NEW") {
                 Box(Modifier.align(Alignment.TopEnd).padding(7.dp).size(8.dp)

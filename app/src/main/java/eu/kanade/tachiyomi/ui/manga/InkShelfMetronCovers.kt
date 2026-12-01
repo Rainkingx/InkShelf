@@ -26,13 +26,13 @@ import java.util.concurrent.TimeUnit
  * its publication start year. If several different volumes match and no year
  * is known, use the extension cover instead. No guesswork and no scraping.
  *
- * The series issue list is fetched once and cached for a day rather than
+ * Verified issue covers are cached for a week rather than
  * asking Metron for every visible RecyclerView row.
  */
 internal object InkShelfMetronCovers {
     // Bump version so old failed title matches cannot keep masking correct covers.
     private const val CACHE_PREFS = "inkshelf_metron_covers_v3"
-    private const val CACHE_OK_MS = 24L * 60L * 60L * 1000L
+    private const val CACHE_OK_MS = 7L * 24L * 60L * 60L * 1000L
     private const val CACHE_MISS_MS = 60L * 60L * 1000L
     private const val MIN_CALL_INTERVAL_MS = 3_500L
 
@@ -48,6 +48,8 @@ internal object InkShelfMetronCovers {
     private var lastCallAt = 0L
     private val lock = Any()
     private val cache = mutableMapOf<String, Entry>()
+    private val failedUntil = mutableMapOf<String, Long>()
+    private const val FAILURE_COOLDOWN_MS = 5L * 60L * 1000L
     private data class Listener(val number: Int, val onFound: (String) -> Unit, val onFinished: () -> Unit)
     private val pending = mutableMapOf<String, MutableList<Listener>>()
     // Covers discovered on an early Metron page stay available to newly
@@ -57,6 +59,7 @@ internal object InkShelfMetronCovers {
     private data class Entry(
         val expiresAt: Long,
         val covers: Map<Int, String>,
+        val missingExpiresAt: Long = expiresAt,
     )
 
     private fun configuredToken(context: Context): String? =
@@ -110,21 +113,37 @@ internal object InkShelfMetronCovers {
         onFinished: () -> Unit = {},
         onFound: (String) -> Unit,
     ) {
+        // Preference reads, JSON parsing and title matching must not block
+        // Compose while a row is first being displayed. All callbacks still
+        // arrive on Main, including immediate cache hits.
+        scope.launch {
+            requestIssueCoverOnIo(context.applicationContext, title, issueNumber, anchorIssueNumber, onFinished, onFound)
+        }
+    }
+
+    private suspend fun requestIssueCoverOnIo(
+        context: Context,
+        title: String,
+        issueNumber: Int,
+        anchorIssueNumber: Int?,
+        onFinished: () -> Unit,
+        onFound: (String) -> Unit,
+    ) {
         if (issueNumber !in 1..999) {
-            onFinished()
+            withContext(Dispatchers.Main) { onFinished() }
             return
         }
         // Avoid decrypting the Android Keystore token for every row on the UI
         // thread. The actual credential is read once on Dispatchers.IO.
         if (!InkShelf2MetronTokenStore(context).hasToken() &&
             !InkShelfMetronCredentials.isConfigured(context)) {
-            onFinished()
+            withContext(Dispatchers.Main) { onFinished() }
             return
         }
         val appContext = context.applicationContext
         val cleanTitle = seriesTitle(title)
         if (cleanTitle.length < 3) {
-            onFinished()
+            withContext(Dispatchers.Main) { onFinished() }
             return
         }
         val year = publicationYear(title)
@@ -144,14 +163,20 @@ internal object InkShelfMetronCovers {
                     ?.takeIf { it.expiresAt > now && it.covers.containsKey(issueNumber) }
             }
             val entry = shared ?: cache[key] ?: loadCache(appContext, key)?.also { cache[key] = it }
-            if (entry != null && entry.expiresAt > now) {
+            val known = entry?.covers?.get(issueNumber)
+            failedUntil.entries.removeAll { it.value <= now }
+            if ((entry != null && entry.expiresAt > now &&
+                    (known != null || entry.missingExpiresAt > now)) ||
+                (failedUntil[key] ?: 0L) > now) {
                 hadCache = true
-                cachedUrl = entry.covers[issueNumber]
+                cachedUrl = known
             } else {
+                // Reuse an older verified URL immediately during revalidation.
+                inFlightUrl = known
                 val listeners = pending[key]
                 if (listeners != null) {
                     listeners.add(listener)
-                    inFlightUrl = inFlightCovers[key]?.get(issueNumber)
+                    inFlightUrl = inFlightCovers[key]?.get(issueNumber) ?: inFlightUrl
                 } else {
                     pending[key] = mutableListOf(listener)
                     inFlightCovers[key] = emptyMap()
@@ -160,11 +185,13 @@ internal object InkShelfMetronCovers {
             }
         }
         if (hadCache) {
-            cachedUrl?.let(onFound)
-            onFinished()
+            withContext(Dispatchers.Main) {
+                cachedUrl?.let(onFound)
+                onFinished()
+            }
             return
         }
-        inFlightUrl?.let(onFound)
+        inFlightUrl?.let { url -> withContext(Dispatchers.Main) { onFound(url) } }
         if (!shouldFetch) return
 
         scope.launch {
@@ -191,16 +218,23 @@ internal object InkShelfMetronCovers {
             // A bad token, outage or rate limit must not become a long-lived
             // missing-cover entry. Keep previously delivered covers visible.
             val entry = result?.let { lookup ->
+                val now = System.currentTimeMillis()
                 Entry(
-                    System.currentTimeMillis() + if (lookup.covers.isEmpty()) CACHE_MISS_MS else CACHE_OK_MS,
+                    now + if (lookup.covers.isEmpty()) CACHE_MISS_MS else CACHE_OK_MS,
                     lookup.covers,
+                    now + CACHE_MISS_MS,
                 )
             }
             if (entry != null) saveCache(appContext, key, entry)
             val share = result?.uniqueEdition == true && entry != null && entry.covers.isNotEmpty() && sharedKey != null
             if (share && entry != null && sharedKey != null) saveCache(appContext, sharedKey, entry)
             val listeners = synchronized(lock) {
-                if (entry != null) cache[key] = entry
+                if (entry != null) {
+                    cache[key] = entry
+                    failedUntil.remove(key)
+                } else {
+                    failedUntil[key] = System.currentTimeMillis() + FAILURE_COOLDOWN_MS
+                }
                 if (share && entry != null && sharedKey != null) cache[sharedKey] = entry
                 inFlightCovers.remove(key)
                 pending.remove(key).orEmpty()
@@ -470,13 +504,15 @@ internal object InkShelfMetronCovers {
                 if (validImageUrl(url)) put(number, url)
             }
         }
-        Entry(root.optLong("expires", 0L), map)
+        val expires = root.optLong("expires", 0L)
+        Entry(expires, map, root.optLong("missingExpires", expires))
     }.getOrNull()
 
     private fun saveCache(context: Context, key: String, entry: Entry) {
         val images = JSONObject()
         entry.covers.forEach { (number, url) -> images.put(number.toString(), url) }
-        val data = JSONObject().put("expires", entry.expiresAt).put("covers", images)
+        val data = JSONObject().put("expires", entry.expiresAt)
+            .put("missingExpires", entry.missingExpiresAt).put("covers", images)
         prefs(context).edit().putString(key, data.toString()).apply()
     }
 }
