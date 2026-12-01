@@ -91,10 +91,28 @@ internal object ArcCharacters {
         PopularPick("ffannual", "Doctor Doom's Origin", "Fantastic Four Annual", 1963, "2"),
         PopularPick("ff22", "Fantastic Four", "Fantastic Four", 2022, "7"),
     )
+    private val batmanPicks = listOf(
+        PopularPick("yearone", "Batman: Year One", "Batman", 1940, "404"),
+        PopularPick("longhalloween", "The Long Halloween", "Batman: The Long Halloween", 1996, "1"),
+        PopularPick("darkvictory", "Dark Victory", "Batman: Dark Victory", 1999, "1"),
+        PopularPick("hush", "Hush", "Batman", 1940, "608"),
+        PopularPick("court", "Court of Owls", "Batman", 2011, "1"),
+        PopularPick("darkknight", "The Dark Knight Returns", "Batman: The Dark Knight Returns", 1986, "1", listOf("Batman: The Dark Knight")),
+        PopularPick("absolute", "Absolute Batman", "Absolute Batman", 2024, "1"),
+        PopularPick("batman16", "Batman", "Batman", 2016, "1"),
+        PopularPick("detective16", "Detective Comics", "Detective Comics", 2016, "934"),
+        PopularPick("knightfall", "Knightfall", "Batman", 1940, "492"),
+        PopularPick("ego", "Batman: Ego", "Batman: Ego", 2000, "1"),
+        PopularPick("whiteknight", "White Knight", "Batman: White Knight", 2017, "1"),
+        PopularPick("lastknight", "Last Knight on Earth", "Batman: Last Knight on Earth", 2019, "1"),
+        PopularPick("blackmirror", "The Black Mirror", "Detective Comics", 1937, "871"),
+        PopularPick("gothambygaslight", "Gotham by Gaslight", "Batman: Gotham by Gaslight", 1989, "1"),
+        PopularPick("universe", "Batman: Universe", "Batman: Universe", 2019, "1"),
+    )
     data class Character(
         val id: String, val name: String, val query: String, val exactNames: Set<String>,
         val bio: String, val first: String, val credit: String, val aliases: String,
-        val reference: String, val popular: List<PopularPick>,
+        val reference: String, val popular: List<PopularPick>, val publisher: String = "Marvel",
     )
     val characters = listOf(
         Character("wolverine", NAME, "Wolverine", setOf("Wolverine"), BIO, FIRST, CREDIT,
@@ -103,6 +121,10 @@ internal object ArcCharacters {
             "Victor von Doom rules Latveria. A brilliant scientist and skilled sorcerer, he wears powerful armour and pursues his own vision of order, often clashing with Reed Richards and the Fantastic Four.",
             "Fantastic Four #5 (1962)", "Stan Lee and Jack Kirby", "Victor von Doom",
             "Marvel · Fantastic Four's First Major Villains", doomPicks),
+        Character("batman", "Batman", "Batman", setOf("Batman", "Batman (Bruce Wayne)"),
+            "Bruce Wayne fights crime in Gotham City as Batman. A skilled detective and martial artist, he relies on training, technology and determination rather than superpowers.",
+            "Detective Comics #27 (1939)", "Bob Kane and Bill Finger", "Bruce Wayne",
+            "DC · Batman", batmanPicks, publisher = "DC"),
     )
 
     /** Check exact edition, issue and a nonempty page list before publishing a card.
@@ -146,7 +168,7 @@ internal object ArcCharacters {
                         if (source != null && cached.optString("url").isNotBlank()) {
                             val manga = Manga.create(cached.optString("url"), cached.optString("title"), source.id)
                             val saved = check(manga, false)
-                            if (saved != null) return@withContext VerifiedPick(pick, saved, cached.optString("cover").takeIf { it.isNotBlank() })
+                            if (saved != null) return@withContext VerifiedPick(pick, saved, withTimeoutOrNull(8000L) { InkShelf2GuidesData.issueCover(context, requested) })
                         }
                     }
                     val queries = (listOf(pick.series + " (" + pick.year + ")", pick.series) + pick.aliases).distinct()
@@ -158,8 +180,7 @@ internal object ArcCharacters {
                         for (candidate in matches) {
                             if (!seen.add(candidate.manga.source to candidate.manga.url)) continue
                             val resolved = check(candidate.manga, true) ?: continue
-                            val cover = resolved.manga.thumbnail_url?.takeIf { it.isNotBlank() }
-                                ?: candidate.manga.thumbnail_url?.takeIf { it.isNotBlank() }
+                            val cover = withTimeoutOrNull(8000L) { InkShelf2GuidesData.issueCover(context, requested) }
                             prefs.edit().putString(pick.id, JSONObject().apply {
                                 put("source", resolved.manga.source)
                                 put("url", resolved.manga.url)
@@ -242,7 +263,7 @@ internal object ArcCharacters {
             val exact = (0 until (results?.length() ?: 0)).mapNotNull { results?.optJSONObject(it) }
                 .filter { record -> character.exactNames.any { it.equals(record.clean("name"), ignoreCase = true) } }
             // Never select a similarly named alternate character automatically.
-            val record = exact.singleOrNull()?.optInt("id")?.takeIf { it > 0 }
+            val record = (exact.singleOrNull() ?: exact.singleOrNull { it.clean("name").equals(character.name, ignoreCase = true) })?.optInt("id")?.takeIf { it > 0 }
             val obj = record?.let { request(context, "character/" + it + "/") }
             if (obj != null && obj.optInt("id") == record) {
                 prefs.edit().putString("profile", obj.toString()).putLong("profile_time", System.currentTimeMillis()).apply()
@@ -273,16 +294,17 @@ internal object ArcCharacters {
 
 @Composable
 private fun ArcCharacterCard(image: Any?, title: String, subtitle: String, onClick: () -> Unit) {
+    var failed by remember(image) { mutableStateOf(false) }
     Column(Modifier.width(105.dp).clickable(onClick = onClick)) {
         Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(9.dp))
             .background(InkShelf2Colors.SurfaceRaised), contentAlignment = Alignment.Center) {
-            if (image == null) {
+            if (image == null || failed) {
                 Text(title.take(1), color = InkShelf2Colors.Muted, fontSize = 30.sp)
             } else {
                 AsyncImage(model = image, contentDescription = null,
                     modifier = Modifier.fillMaxSize().blur(14.dp), contentScale = ContentScale.Crop)
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.22f)))
-                AsyncImage(model = image, contentDescription = title, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                AsyncImage(model = image, contentDescription = title, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit, onError = { failed = true })
             }
         }
         Spacer(Modifier.height(5.dp))
@@ -305,7 +327,7 @@ internal fun ArcCharacterShelf(onOpen: (String) -> Unit) {
         Spacer(Modifier.height(8.dp))
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             items(ArcCharacters.characters, key = { it.id }) { character ->
-                ArcCharacterCard(profiles[character.id]?.image, character.name, "Marvel") { onOpen(character.id) }
+                ArcCharacterCard(profiles[character.id]?.image, character.name, character.publisher) { onOpen(character.id) }
             }
         }
     }
@@ -487,7 +509,7 @@ internal fun ArcCharacterProfile(
                         .background(Brush.verticalGradient(listOf(Color.Transparent, InkShelf2Colors.Background))))
                 }
                 Spacer(Modifier.height(12.dp))
-                Text("MARVEL · CHARACTER SPOTLIGHT", color = InkShelf2Colors.AccentLight, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text(character.publisher.uppercase(java.util.Locale.ROOT) + " · CHARACTER SPOTLIGHT", color = InkShelf2Colors.AccentLight, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 Text(character.name, color = InkShelf2Colors.Text, fontSize = 30.sp, fontWeight = FontWeight.Bold)
                 Text(profile?.aliases?.takeIf { it.isNotBlank() } ?: character.aliases, color = InkShelf2Colors.Muted, fontSize = 13.sp)
                 Spacer(Modifier.height(14.dp))
