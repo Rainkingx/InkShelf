@@ -13,7 +13,7 @@ permissions:
 jobs:
   release:
     # Publish only the explicitly approved stable release; ordinary pushes do not publish.
-    if: github.ref == 'refs/tags/v2.1.1' || (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Publish ARC stable 2.1.1')
+    if: github.ref == 'refs/tags/v2.1.2' || (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Publish ARC stable 2.1.2')
     name: Build and publish ARC
     runs-on: ubuntu-24.04
 
@@ -42,7 +42,7 @@ jobs:
           if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
             tag="$GITHUB_REF_NAME"
           else
-            tag="v2.1.1"
+            tag="v2.1.2"
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
@@ -80,7 +80,7 @@ jobs:
           done
 
       - name: Run existing regression tests
-        run: ./gradlew :app:testDevDebugUnitTest --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2DailyThemesTest' --tests 'eu.kanade.tachiyomi.ui.reader.viewer.pager.PanelBoundaryDetectorTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2PulseMatcherTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2BatCaveGuidesTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2GuideReadingSelectionTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2BundledEventOrdersTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2GuideAutoMatchTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2GuideChapterFinderTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2EventTimelineTest' -x :app:formatKotlinMain
+        run: ./gradlew :app:testDevDebugUnitTest --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2DailyThemesTest' --tests 'eu.kanade.tachiyomi.ui.reader.viewer.pager.PanelBoundaryDetectorTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2PulseMatcherTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2BatCaveGuidesTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2GuideReadingSelectionTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2BundledEventOrdersTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2GuideAutoMatchTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2GuideChapterFinderTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2EventTimelineTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.ArcNavigationHistoryTest' -x :app:formatKotlinMain
 
       - name: Prepare universal APK
         run: |
@@ -101,9 +101,9 @@ jobs:
           aapt="$(dirname "$signer")/aapt"
           "$signer" verify --print-certs dist/InkShelf.apk > "$RUNNER_TEMP/new-signature.txt"
           cat "$RUNNER_TEMP/new-signature.txt"
-          if [[ "$RELEASE_TAG" == "v2.1.1" ]]; then
+          if [[ "$RELEASE_TAG" == "v2.1.2" ]]; then
             mkdir -p "$RUNNER_TEMP/previous-release"
-            gh release download v2.1.0 --pattern InkShelf.apk --dir "$RUNNER_TEMP/previous-release"
+            gh release download v2.1.1 --pattern InkShelf.apk --dir "$RUNNER_TEMP/previous-release"
             "$signer" verify --print-certs "$RUNNER_TEMP/previous-release/InkShelf.apk" > "$RUNNER_TEMP/old-signature.txt"
             grep 'certificate SHA-256 digest:' "$RUNNER_TEMP/new-signature.txt" | sort > "$RUNNER_TEMP/new-certs.txt"
             grep 'certificate SHA-256 digest:' "$RUNNER_TEMP/old-signature.txt" | sort > "$RUNNER_TEMP/old-certs.txt"
@@ -114,11 +114,11 @@ jobs:
             grep -F "package: name='eu.kanade.tachiyomi.j2k'" "$RUNNER_TEMP/old-badging.txt"
             grep -F "package: name='eu.kanade.tachiyomi.j2k'" "$RUNNER_TEMP/new-badging.txt"
             grep -F "application-label:'ARC'" "$RUNNER_TEMP/new-badging.txt"
-            grep -F "versionName='2.1.1'" "$RUNNER_TEMP/new-badging.txt"
-            grep -F "versionCode='225'" "$RUNNER_TEMP/new-badging.txt"
+            grep -F "versionName='2.1.2'" "$RUNNER_TEMP/new-badging.txt"
+            grep -F "versionCode='226'" "$RUNNER_TEMP/new-badging.txt"
             old_code="$(sed -n "s/^package: .*versionCode='\\([0-9]*\\)'.*/\\1/p" "$RUNNER_TEMP/old-badging.txt")"
             test -n "$old_code"
-            test "$old_code" -lt 225
+            test "$old_code" -lt 226
           fi
 
       - name: Publish GitHub Release
@@ -145,10 +145,10 @@ jobs:
                 continue
               fi
             else
-              if [[ "$RELEASE_TAG" == "v2.1.1" ]]; then
+              if [[ "$RELEASE_TAG" == "v2.1.2" ]]; then
                 gh release create "$RELEASE_TAG" dist/InkShelf.apk \
                   --target "$GITHUB_SHA" \
-                  --title "ARC v2.1.1" \
+                  --title "ARC v2.1.2" \
                   --notes-file RELEASE_NOTES.md \
                   --latest || true
               else

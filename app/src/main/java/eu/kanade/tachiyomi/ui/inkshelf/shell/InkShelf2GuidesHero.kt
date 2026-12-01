@@ -145,7 +145,7 @@ internal fun InkShelf2FeaturedGuidesHero(
         HorizontalPager(
             state = pager,
             pageSpacing = 10.dp,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().arcHeroEntrance(),
         ) { index ->
             val item = featured[index]
             InkShelf2FeaturedGuideSlide(

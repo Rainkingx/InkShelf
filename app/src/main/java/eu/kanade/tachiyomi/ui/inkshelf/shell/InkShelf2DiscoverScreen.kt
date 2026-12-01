@@ -101,6 +101,7 @@ internal fun InkShelf2DiscoverScreen(
     onSeeAll: (String) -> Unit,
     onRecommendationsUpdated: suspend () -> Unit,
     searchFocusToken: Int = 0,
+    onBackFromExplicitSearch: (() -> Unit)? = null,
     initialSearchQuery: String = "",
     guideIssueTarget: InkShelf2GuideIssue? = null,
     onClearGuideTarget: () -> Unit = {},
@@ -178,9 +179,14 @@ internal fun InkShelf2DiscoverScreen(
         }
     }
 
-    BackHandler(enabled = activeSpotlightId != null || query.isNotBlank()) {
+    BackHandler(enabled = activeSpotlightId != null || query.isNotBlank() ||
+        (searchFocusToken > 0 && onBackFromExplicitSearch != null)) {
         if (activeSpotlightId != null) {
             activeSpotlightId = null
+        } else if (searchFocusToken > 0 && onBackFromExplicitSearch != null) {
+            focusManager.clearFocus(force = true)
+            keyboard?.hide()
+            onBackFromExplicitSearch()
         } else {
             query = ""
             activeQuery = ""
@@ -318,7 +324,6 @@ internal fun InkShelf2DiscoverScreen(
     val heroKeys = heroSpotlight.map { it.id }
     LaunchedEffect(heroKeys) {
         heroSpotlight.forEach { feature ->
-            if (!InkShelfDataSaver.allowsAutomaticNetwork(context)) return@LaunchedEffect
             val cover = InkShelf2HeroArtwork.findCover(context,
                 InkShelf2Spotlight.metronTitle(feature.leadSeries))
             if (cover != null) highQualityHeroArt[feature.id] = cover
@@ -776,7 +781,7 @@ internal fun InkShelf2DiscoverScreen(
                 if (heroSpotlight.isNotEmpty()) {
                     HorizontalPager(
                         state = heroPager,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().arcHeroEntrance(),
                         pageSpacing = 10.dp,
                     ) { index ->
                         val feature = heroSpotlight[index]

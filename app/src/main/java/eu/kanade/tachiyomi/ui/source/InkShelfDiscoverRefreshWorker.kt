@@ -15,30 +15,44 @@ internal class InkShelfDiscoverRefreshWorker(
     appContext: Context,
     workerParams: WorkerParameters,
 ) : CoroutineWorker(appContext, workerParams) {
-    override suspend fun doWork(): Result =
-        runCatching {
-            if (!InkShelfDataSaver.allowsAutomaticNetwork(applicationContext)) return Result.retry()
-            if (BrowseController.refreshDiscoverFeedsInBackground(applicationContext)) {
-                Result.success()
-            } else {
-                Result.retry()
+    override suspend fun doWork(): Result {
+        if (!InkShelfDataSaver.allowsAutomaticNetwork(applicationContext)) return Result.success()
+        val now = System.currentTimeMillis()
+        val fresh = listOf(InkShelfDiscoverCache.Section.TRENDING, InkShelfDiscoverCache.Section.NEW_THIS_WEEK)
+            .all { section ->
+                val updated = InkShelfDiscoverCache.lastUpdatedAt(applicationContext, section)
+                updated > 0L && now - updated in 0L until FRESH_MS
             }
-        }.getOrElse { Result.retry() }
+        if (fresh) return Result.success()
+        // Avoid retry storms when an extension is unavailable or has no results.
+        // Existing cached shelves remain intact; the next scheduled run can refresh.
+        return try {
+            if (BrowseController.refreshDiscoverFeedsInBackground(applicationContext)) Result.success()
+            else if (runAttemptCount == 0) Result.retry() else Result.success()
+        } catch (cancel: kotlinx.coroutines.CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            if (runAttemptCount == 0) Result.retry() else Result.success()
+        }
+    }
 
     companion object {
         private const val UNIQUE_WORK = "inkshelf_discover_background_refresh_v1"
+        private const val FRESH_MS = 6L * 60L * 60L * 1000L
 
         fun schedule(context: Context) {
             val constraints =
                 Constraints
                     .Builder()
                     .setRequiredNetworkType(InkShelfDataSaver.networkType())
+                    .setRequiresBatteryNotLow(true)
                     .build()
 
             val request =
                 PeriodicWorkRequestBuilder<InkShelfDiscoverRefreshWorker>(6, TimeUnit.HOURS)
                     // Do not compete with the first few minutes after app launch/install.
                     .setInitialDelay(20, TimeUnit.MINUTES)
+                    .setBackoffCriteria(androidx.work.BackoffPolicy.EXPONENTIAL, 30, TimeUnit.MINUTES)
                     .setConstraints(constraints)
                     .build()
 

@@ -54,7 +54,7 @@ internal fun ArcCompactComicHero(image: Any?, title: String, subtitle: String, a
                 contentDescription = null,
                 contentScale = ContentScale.FillWidth,
                 alignment = Alignment.TopCenter,
-                modifier = Modifier.matchParentSize(),
+                modifier = Modifier.matchParentSize().arcHeroEntrance(title),
             )
             Box(Modifier.matchParentSize().background(Brush.verticalGradient(
                 // Follow the entire measured hero, including its progress row.

@@ -857,7 +857,7 @@ private fun InkShelf2PulseNewsHero(onBack: () -> Unit) {
         if (InkShelf2Themes.eventSkin != null) {
             val frame = RoundedCornerShape(8.dp)
             Row(
-                modifier = Modifier.fillMaxWidth().clip(frame)
+                modifier = Modifier.fillMaxWidth().arcHeroEntrance().clip(frame)
                     .background(Brush.verticalGradient(listOf(InkShelf2Colors.SurfaceRaised, InkShelf2Colors.Surface)))
                     .border(1.dp, InkShelf2Colors.Trim, frame).padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -875,7 +875,7 @@ private fun InkShelf2PulseNewsHero(onBack: () -> Unit) {
         } else Image(
             painter = painterResource(eu.kanade.tachiyomi.R.drawable.inkshelf_pulse_newspaper),
             contentDescription = "Comic newspaper artwork with the headline Publisher Saves City",
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().arcHeroEntrance()
                 .aspectRatio(1672f / 941f)
                 .clip(shape)
                 .border(

@@ -28,6 +28,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -197,6 +201,48 @@ internal fun InkShelf2ActionButton(
             )
         }
     }
+}
+
+/** Shared inline text actions, including theme-aware disabled states. */
+@Composable
+internal fun InkShelf2TextAction(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    fontSize: TextUnit = 13.sp,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+) {
+    TextButton(
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        contentPadding = contentPadding,
+        colors = ButtonDefaults.textButtonColors(
+            contentColor = InkShelf2Colors.AccentLight,
+            disabledContentColor = InkShelf2Colors.Muted,
+        ),
+    ) {
+        Text(label, fontSize = fontSize, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+/** Clickable headings use the same theme accent as other text actions. */
+@Composable
+internal fun InkShelf2LinkHeading(
+    text: String,
+    onClick: () -> Unit,
+    clickLabel: String,
+    modifier: Modifier = Modifier,
+    fontSize: TextUnit = 24.sp,
+) {
+    Text(
+        text = text,
+        modifier = modifier.clickable(onClickLabel = clickLabel, onClick = onClick),
+        color = InkShelf2Colors.AccentLight,
+        fontSize = fontSize,
+        fontWeight = FontWeight.Bold,
+    )
 }
 
 @Composable
@@ -398,7 +444,7 @@ internal fun InkShelf2StatusPill(label: String, modifier: Modifier = Modifier) {
 
 /** Keep the normal loading indicator; add a rune to event-only loading states. */
 @Composable
-internal fun InkShelf2LoadingIndicator(modifier: Modifier = Modifier, color: Color = InkShelf2Colors.AccentLight, strokeWidth: Dp = 2.dp) {
+internal fun InkShelf2LoadingIndicator(modifier: Modifier = Modifier.size(40.dp), color: Color = InkShelf2Colors.AccentLight, strokeWidth: Dp = 2.dp) {
     if (InkShelf2Themes.eventSkin == null) {
         CircularProgressIndicator(modifier = modifier, color = color, strokeWidth = strokeWidth)
     } else {
