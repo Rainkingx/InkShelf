@@ -1,7 +1,6 @@
 package eu.kanade.tachiyomi.ui.inkshelf.shell
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,10 +31,6 @@ import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Add
@@ -100,7 +95,6 @@ import eu.kanade.tachiyomi.data.database.models.Chapter
 import eu.kanade.tachiyomi.data.database.models.Manga
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import java.util.Calendar
@@ -133,24 +127,6 @@ internal fun InkShelf2HomeScreen(
     val initial = slides.indexOfFirst { it.calendarDay == currentDay }.coerceAtLeast(0)
     val pager = rememberPagerState(initialPage = initial, pageCount = { slides.size.coerceAtLeast(1) })
     val scope = rememberCoroutineScope()
-    // A single restrained entrance sequence per Home visit. The animation is
-    // tied to the Home composition, never to pager.currentPage or a swipe.
-    val heroEntrance = remember { Animatable(0f) }
-    val heroShimmer = remember { Animatable(-0.8f) }
-    val heroDots = remember { Animatable(0f) }
-    LaunchedEffect(slides.isNotEmpty()) {
-        if (slides.isNotEmpty()) {
-            launch {
-                heroEntrance.animateTo(1f, tween(620, easing = FastOutSlowInEasing))
-            }
-            launch {
-                delay(320)
-                heroDots.animateTo(1f, tween(420))
-            }
-            delay(440)
-            heroShimmer.animateTo(1.8f, tween(1050, easing = LinearEasing))
-        }
-    }
     val unreadIssues = library.asSequence()
         .filter { it.state == InkShelf2ReadingState.READING }
         .sumOf { (it.totalChapters - it.readChapters).coerceAtLeast(0) }
@@ -261,11 +237,7 @@ internal fun InkShelf2HomeScreen(
             if (slides.isNotEmpty()) {
                 HorizontalPager(
                     state = pager,
-                    modifier = Modifier.fillMaxWidth()
-                        .graphicsLayer {
-                            alpha = heroEntrance.value
-                            translationY = (1f - heroEntrance.value) * 18.dp.toPx()
-                        },
+                    modifier = Modifier.fillMaxWidth(),
                     pageSpacing = 10.dp,
                 ) { index ->
                     val day = slides[index]
@@ -275,8 +247,7 @@ internal fun InkShelf2HomeScreen(
                         modifier = Modifier.fillMaxWidth()
                             .height(316.dp)
                             .padding(horizontal = 16.dp)
-                            // Soft, stationary purple halo; the single shimmer
-                            // below supplies the motion rather than a loop.
+                            // Soft, stationary purple halo.
                             .shadow(
                                 elevation = 11.dp,
                                 shape = heroShape,
@@ -328,26 +299,6 @@ internal fun InkShelf2HomeScreen(
                                 ),
                             ),
                         )
-                        // A gentle angled light glides across the artwork once
-                        // when Home appears; never on hero swipes or in a loop.
-                        if (index == pager.currentPage &&
-                            heroShimmer.value > -0.5f && heroShimmer.value < 1.6f
-                        ) {
-                            Canvas(modifier = Modifier.fillMaxSize()) {
-                                val sweepX = size.width * heroShimmer.value
-                                drawRect(
-                                    brush = Brush.linearGradient(
-                                        0f to Color.Transparent,
-                                        0.42f to Color.Transparent,
-                                        0.50f to Color.White.copy(alpha = 0.20f),
-                                        0.58f to InkShelf2Colors.AccentLight.copy(alpha = 0.10f),
-                                        1f to Color.Transparent,
-                                        start = Offset(sweepX - size.width * 0.42f, 0f),
-                                        end = Offset(sweepX + size.width * 0.42f, size.height),
-                                    ),
-                                )
-                            }
-                        }
                         Column(
                             modifier = Modifier.align(Alignment.BottomStart)
                                 .fillMaxWidth()
@@ -405,8 +356,7 @@ internal fun InkShelf2HomeScreen(
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth()
-                        .padding(top = 12.dp, bottom = 5.dp)
-                        .graphicsLayer { alpha = heroDots.value },
+                        .padding(top = 12.dp, bottom = 5.dp),
                     horizontalArrangement = Arrangement.Center,
                 ) {
                     slides.indices.forEach { index ->
