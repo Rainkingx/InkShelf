@@ -31,10 +31,13 @@ internal data class InkShelf2LibraryItem(
  * The existing J2K library query returns one row per category assignment.
  * Deduplicate on manga ID first; retain ALL category memberships for status.
  */
-internal suspend fun loadInkShelf2Library(database: DatabaseHelper): List<InkShelf2LibraryItem> =
+internal suspend fun loadInkShelf2Library(
+    database: DatabaseHelper,
+    libraryRows: List<LibraryManga>? = null,
+): List<InkShelf2LibraryItem> =
     withContext(Dispatchers.IO) {
-        val raw = runCatching { database.getLibraryMangas().executeAsBlocking() }
-            .getOrDefault(emptyList())
+        val raw = (libraryRows ?: runCatching { database.getLibraryMangas().executeAsBlocking() }
+            .getOrDefault(emptyList()))
             .filter { it.favorite && it.id != null && !it.isBlank() }
 
         val memberships = raw.groupBy { it.id!! }

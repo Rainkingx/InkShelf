@@ -78,7 +78,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.CancellationException
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -831,11 +830,27 @@ class InkShelf2Activity : AppCompatActivity() {
             }
 
             LaunchedEffect(refreshEpoch, enabledSourceIds) {
-                // Stage a complete startup snapshot before publishing it.
-                // Previously Home painted its heading while the database and
-                // Discover source cache were still loading, causing a jump.
+                // Share one local snapshot across all three screens. If one
+                // query fails, preserve the existing independent error recovery.
+                val snapshotStarted = SystemClock.elapsedRealtime()
+                val libraryRows = try {
+                    engine.loadLibraryRows()
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (error: Exception) {
+                    android.util.Log.w("InkShelf2", "Shared library snapshot unavailable", error)
+                    null
+                }
+                val refreshedDiscover = try {
+                    engine.loadDiscover(enabledSourceIds, libraryRows)
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (error: Exception) {
+                    android.util.Log.w("InkShelf2", "Discover refresh failed", error)
+                    null
+                }
                 val refreshedHome = try {
-                    engine.loadHome(enabledSourceIds)
+                    engine.loadHome(enabledSourceIds, refreshedDiscover, libraryRows)
                 } catch (cancel: CancellationException) {
                     throw cancel
                 } catch (error: Exception) {
@@ -843,20 +858,15 @@ class InkShelf2Activity : AppCompatActivity() {
                     null
                 }
                 val refreshedLibrary = try {
-                    engine.loadLibrary()
+                    engine.loadLibrary(libraryRows)
                 } catch (cancel: CancellationException) {
                     throw cancel
                 } catch (error: Exception) {
                     android.util.Log.w("InkShelf2", "Library refresh failed", error)
                     null
                 }
-                val refreshedDiscover = try {
-                    engine.loadDiscover(enabledSourceIds)
-                } catch (cancel: CancellationException) {
-                    throw cancel
-                } catch (error: Exception) {
-                    android.util.Log.w("InkShelf2", "Discover refresh failed", error)
-                    null
+                if (BuildConfig.DEBUG) {
+                    android.util.Log.d("ArcPerformance", "Local shell snapshot: ${SystemClock.elapsedRealtime() - snapshotStarted}ms")
                 }
 
                 if (refreshedHome != null) home = refreshedHome
@@ -864,25 +874,8 @@ class InkShelf2Activity : AppCompatActivity() {
                 if (refreshedDiscover != null) discover = refreshedDiscover
 
                 if (!initialShellReady) {
-                    // Warm today's first visible artwork so we don't replace
-                    // an empty hero with a cover moments after the splash.
-                    // Cached images return quickly; network loads have a short
-                    // timeout and must never delay entry indefinitely.
-                    val todaysHeroUrl = refreshedHome?.days?.firstOrNull {
-                        it.calendarDay == java.util.Calendar.getInstance()
-                            .get(java.util.Calendar.DAY_OF_WEEK)
-                    }?.artwork?.imageUrl
-                    if (!todaysHeroUrl.isNullOrBlank() && InkShelfDataSaver.allowsAutomaticNetwork(applicationContext)) {
-                        withTimeoutOrNull(2_500L) {
-                            withContext(Dispatchers.IO) {
-                                applicationContext.imageLoader.execute(
-                                    ImageRequest.Builder(applicationContext)
-                                        .data(todaysHeroUrl)
-                                        .build(),
-                                )
-                            }
-                        }
-                    }
+                    // The visible Coil image request loads artwork on demand.
+                    // Never delay entry for a network image or decode it twice.
                     // Give the static first frame a chance to compose.
                     withFrameNanos { }
                     initialShellReady = true
@@ -908,8 +901,9 @@ class InkShelf2Activity : AppCompatActivity() {
                             InkShelf2RecommendationRecovery.refresh(applicationContext, missing)
                             // The network can fail independently per source; use
                             // whatever successful cache entries were recovered.
-                            discover = engine.loadDiscover(enabledSourceIds)
-                            home = engine.loadHome(enabledSourceIds)
+                            val updated = engine.loadDiscover(enabledSourceIds)
+                            discover = updated
+                            home = engine.loadHome(enabledSourceIds, updated)
                         } catch (cancel: CancellationException) {
                             throw cancel
                         } catch (error: Exception) {
@@ -924,8 +918,9 @@ class InkShelf2Activity : AppCompatActivity() {
                     !InkShelfDataSaver.allowsAutomaticNetwork(applicationContext)) return@LaunchedEffect
                 try {
                     if (engine.refreshCuratedPicks(enabledSourceIds)) {
-                        home = engine.loadHome(enabledSourceIds)
-                        discover = engine.loadDiscover(enabledSourceIds)
+                        val updated = engine.loadDiscover(enabledSourceIds)
+                        home = engine.loadHome(enabledSourceIds, updated)
+                        discover = updated
                     }
                 } catch (cancel: CancellationException) {
                     throw cancel
@@ -1740,8 +1735,9 @@ class InkShelf2Activity : AppCompatActivity() {
                         },
                         onSeeAll = { selectedDiscoverShelf = it },
                         onRecommendationsUpdated = {
-                            discover = engine.loadDiscover(enabledSourceIds)
-                            home = engine.loadHome(enabledSourceIds)
+                            val updated = engine.loadDiscover(enabledSourceIds)
+                            discover = updated
+                            home = engine.loadHome(enabledSourceIds, updated)
                         },
                     )
                     }
