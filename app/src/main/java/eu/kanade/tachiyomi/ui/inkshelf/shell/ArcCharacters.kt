@@ -402,6 +402,7 @@ internal fun ArcCharacterProfile(
     sources: List<CatalogueSource>,
     onBack: () -> Unit,
     onOpen: (Manga) -> Unit,
+    backLabel: String = "Home",
 ) {
     BackHandler { onBack() }
     val context = LocalContext.current
@@ -553,7 +554,7 @@ internal fun ArcCharacterProfile(
     ) {
         item {
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                TextButton(onClick = onBack) { Text("‹ Home", color = InkShelf2Colors.AccentLight) }
+                TextButton(onClick = onBack) { Text("‹ " + backLabel, color = InkShelf2Colors.AccentLight) }
                 Box(Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(12.dp))
                     .background(InkShelf2Colors.Background), contentAlignment = Alignment.Center) {
                     val art = profile?.image

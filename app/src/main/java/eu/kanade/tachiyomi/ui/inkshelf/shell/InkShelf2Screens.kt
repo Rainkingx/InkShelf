@@ -125,21 +125,9 @@ internal fun InkShelf2HomeScreen(
     onLibrary: () -> Unit,
     onDayPicks: (InkShelf2Engine.Day) -> Unit,
     onTrendingSeeAll: () -> Unit,
-    characterSources: List<eu.kanade.tachiyomi.source.CatalogueSource> = emptyList(),
+    onCharacterOpen: (String) -> Unit = {},
+    onCharactersSeeAll: () -> Unit = {},
 ) {
-    var characterId by rememberSaveable { mutableStateOf("") }
-    var characterDirectoryOpen by rememberSaveable { mutableStateOf(false) }
-    val activeCharacter = ArcCharacters.characters.firstOrNull { it.id == characterId }
-    if (activeCharacter != null && !pulseExpanded) {
-        androidx.compose.runtime.key(activeCharacter.id) {
-            ArcCharacterProfile(activeCharacter, padding, characterSources, { characterId = "" }, onOpen)
-        }
-        return
-    }
-    if (characterDirectoryOpen && !pulseExpanded) {
-        ArcCharacterDirectory(padding, { characterDirectoryOpen = false }, { characterId = it })
-        return
-    }
     val slides = home?.days.orEmpty()
     val currentDay = Calendar.getInstance().get(Calendar.DAY_OF_WEEK)
     val initial = slides.indexOfFirst { it.calendarDay == currentDay }.coerceAtLeast(0)
@@ -204,9 +192,13 @@ internal fun InkShelf2HomeScreen(
         )
         return
     }
-    // The data arrives after the first composition; restore today's actual page.
+    // Select today's hero once, not every time Home is restored after Back.
+    var heroPageInitialized by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(slides.size, initial) {
-        if (slides.isNotEmpty()) pager.scrollToPage(initial)
+        if (slides.isNotEmpty() && !heroPageInitialized) {
+            pager.scrollToPage(initial)
+            heroPageInitialized = true
+        }
     }
 
     LazyColumn(
@@ -437,7 +429,7 @@ internal fun InkShelf2HomeScreen(
             }
         }
         item(key = "character-spotlight") {
-            ArcCharacterShelf(onOpen = { characterId = it }, onSeeAll = { characterDirectoryOpen = true })
+            ArcCharacterShelf(onOpen = onCharacterOpen, onSeeAll = onCharactersSeeAll)
         }
         item(key = "inkshelf-pulse") {
             InkShelf2PulsePreview(

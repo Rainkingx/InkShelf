@@ -417,6 +417,14 @@ class InkShelf2Activity : AppCompatActivity() {
             }
             var activeSourceId by rememberSaveable { mutableStateOf<Long?>(null) }
             var selectedDay by remember { mutableStateOf<InkShelf2Engine.Day?>(null) }
+            // Character destinations belong to the shell, not to Home's composition.
+            var characterId by rememberSaveable { mutableStateOf("") }
+            var characterDirectoryOpen by rememberSaveable { mutableStateOf(false) }
+            val activeCharacter = ArcCharacters.characters.firstOrNull { it.id == characterId }
+            fun closeCharacterRoutes() {
+                characterId = ""
+                characterDirectoryOpen = false
+            }
             var selectedDiscoverShelf by rememberSaveable { mutableStateOf<String?>(null) }
             // Owned by the shell so reselecting the already-active Home tab
             // closes The Pulse instead of being ignored by bottom navigation.
@@ -432,6 +440,7 @@ class InkShelf2Activity : AppCompatActivity() {
             }
             fun openTab(destination: InkShelf2Tab) {
                 val visibleDestination = destination
+                closeCharacterRoutes()
                 if (tab == InkShelf2Tab.GUIDES) {
                     pageState.removeState("events:$libraryGuideId")
                     libraryGuideId = null
@@ -1094,6 +1103,8 @@ class InkShelf2Activity : AppCompatActivity() {
                     selected != null -> backFromComicDetails()
                     selectedDiscoverShelf != null -> selectedDiscoverShelf = null
                     selectedDay != null -> selectedDay = null
+                    tab == InkShelf2Tab.HOME && characterId.isNotBlank() -> characterId = ""
+                    tab == InkShelf2Tab.HOME && characterDirectoryOpen -> characterDirectoryOpen = false
                     activeSourceId != null -> activeSourceId = null
                     sourceHubOpen -> {
                         updateAllExtensionsRequested = false
@@ -1206,6 +1217,8 @@ class InkShelf2Activity : AppCompatActivity() {
                     (tab != InkShelf2Tab.ACCOUNT ||
                         (!sourceHubOpen && !metronOpen && !themesOpen && !backupOpen && !importOpen)) ->
                     "welcome:$welcomeStep"
+                tab == InkShelf2Tab.HOME && activeCharacter != null -> "character:${activeCharacter.id}"
+                tab == InkShelf2Tab.HOME && characterDirectoryOpen -> "characters"
                 tab == InkShelf2Tab.HOME -> "home"
                 tab == InkShelf2Tab.ACCOUNT && sourceHubOpen -> "source-hub:$sourceHubMode:$activeSourceId"
                 tab == InkShelf2Tab.DISCOVER -> "discover"
@@ -1280,7 +1293,7 @@ class InkShelf2Activity : AppCompatActivity() {
                             onMetron = { openTab(InkShelf2Tab.ACCOUNT); metronOpen = true },
                         )
                     }
-                    comic != null && !pulseExpanded && (!notificationsOpen || radarOpen) -> key(detailsRevision, comic.source, comic.url) {
+                    comic != null && !pulseExpanded && (!notificationsOpen || radarOpen) -> pageState.SaveableStateProvider("comic:${comic.source}:${comic.url}") {
                         var downloadedIds by remember(comic.source, comic.url) {
                             mutableStateOf<Set<Long>>(emptySet())
                         }
@@ -1564,6 +1577,19 @@ class InkShelf2Activity : AppCompatActivity() {
                             importOpen = true
                         },
                     )
+                    tab == InkShelf2Tab.HOME && activeCharacter != null -> pageState.SaveableStateProvider("character:${activeCharacter.id}") {
+                        ArcCharacterProfile(
+                            character = activeCharacter,
+                            padding = padding,
+                            sources = enabledSources,
+                            onBack = { characterId = "" },
+                            onOpen = openComicDetails,
+                            backLabel = if (characterDirectoryOpen) "Characters" else "Home",
+                        )
+                    }
+                    tab == InkShelf2Tab.HOME && characterDirectoryOpen -> pageState.SaveableStateProvider("characters") {
+                        ArcCharacterDirectory(padding, { characterDirectoryOpen = false }, { characterId = it })
+                    }
                     tab == InkShelf2Tab.HOME -> pageState.SaveableStateProvider("home") {
                         InkShelf2HomeScreen(
                         home = home,
@@ -1584,7 +1610,8 @@ class InkShelf2Activity : AppCompatActivity() {
                         onLibrary = { openTab(InkShelf2Tab.LIBRARY) },
                         onDayPicks = { selectedDay = it },
                         onTrendingSeeAll = { selectedDiscoverShelf = "Trending Right Now" },
-                        characterSources = enabledSources,
+                        onCharacterOpen = { characterId = it },
+                        onCharactersSeeAll = { characterDirectoryOpen = true },
                     )
                     }
                     tab == InkShelf2Tab.ACCOUNT && sourceHubOpen -> pageState.SaveableStateProvider("sourceHub:$sourceHubMode") {
