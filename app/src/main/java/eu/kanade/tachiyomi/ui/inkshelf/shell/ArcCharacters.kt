@@ -8,11 +8,15 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -125,7 +129,20 @@ internal object ArcCharacters {
             "Bruce Wayne fights crime in Gotham City as Batman. A skilled detective and martial artist, he relies on training, technology and determination rather than superpowers.",
             "Detective Comics #27 (1939)", "Bob Kane and Bill Finger", "Bruce Wayne",
             "DC · Batman", batmanPicks, publisher = "DC"),
-    )
+    ) + arcAdditionalCharacters()
+
+    fun dailyCharacters(day: Long = System.currentTimeMillis() / 86_400_000L): List<Character> =
+        listOf("Marvel", "DC", "Indie").mapNotNull { publisher ->
+            val group = characters.filter { it.publisher == publisher }
+            if (group.isEmpty()) null else group[Math.floorMod(day, group.size.toLong()).toInt()]
+        }
+
+    private val artworkRequests = kotlinx.coroutines.sync.Semaphore(2)
+
+    suspend fun cardProfile(context: Context, character: Character): Profile? {
+        artworkRequests.acquire()
+        try { return profile(context, character) } finally { artworkRequests.release() }
+    }
 
     /** Check exact edition, issue and a nonempty page list before publishing a card.
      * Cache only successful source links for six hours; never add favourites. */
@@ -314,20 +331,65 @@ private fun ArcCharacterCard(image: Any?, title: String, subtitle: String, onCli
 }
 
 @Composable
-internal fun ArcCharacterShelf(onOpen: (String) -> Unit) {
+private fun ArcDirectoryCard(character: ArcCharacters.Character, onOpen: (String) -> Unit) {
     val context = LocalContext.current
-    val profiles = remember { mutableStateMapOf<String, ArcCharacters.Profile>() }
-    LaunchedEffect(Unit) {
-        for (character in ArcCharacters.characters) {
-            ArcCharacters.profile(context, character)?.let { profiles[character.id] = it }
-        }
-    }
+    var profile by remember(character.id) { mutableStateOf<ArcCharacters.Profile?>(null) }
+    LaunchedEffect(character.id) { profile = ArcCharacters.cardProfile(context, character) }
+    ArcCharacterCard(profile?.image, character.name, character.publisher) { onOpen(character.id) }
+}
+
+@Composable
+internal fun ArcCharacterShelf(onOpen: (String) -> Unit, onSeeAll: () -> Unit) {
+    val featured = ArcCharacters.dailyCharacters()
     Column {
-        InkShelf2SectionHeading("Character Spotlight", onClick = {}, showSeeAll = false)
+        InkShelf2SectionHeading("Character Spotlight", onClick = onSeeAll, showSeeAll = true)
         Spacer(Modifier.height(8.dp))
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(ArcCharacters.characters, key = { it.id }) { character ->
-                ArcCharacterCard(profiles[character.id]?.image, character.name, character.publisher) { onOpen(character.id) }
+            items(featured, key = { it.id }) { character ->
+                ArcDirectoryCard(character, onOpen)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ArcCharacterDirectory(padding: PaddingValues, onBack: () -> Unit, onOpen: (String) -> Unit) {
+    BackHandler { onBack() }
+    var query by rememberSaveable { mutableStateOf("") }
+    var publisher by rememberSaveable { mutableStateOf("All") }
+    val visible = ArcCharacters.characters.filter {
+        (publisher == "All" || it.publisher == publisher) &&
+            (it.name.contains(query.trim(), ignoreCase = true) || it.aliases.contains(query.trim(), ignoreCase = true))
+    }.sortedBy { it.name }
+    Column(Modifier.fillMaxSize().inkShelf2Atmosphere().padding(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding())) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            TextButton(onClick = onBack) { Text("‹ Home", color = InkShelf2Colors.AccentLight) }
+            Text("Characters", color = InkShelf2Colors.Text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = query, onValueChange = { query = it }, singleLine = true,
+                label = { Text("Search characters") }, modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            items(listOf("All", "Marvel", "DC", "Indie")) { group ->
+                TextButton(onClick = { publisher = group }) {
+                    Text(group, color = if (publisher == group) InkShelf2Colors.AccentLight else InkShelf2Colors.Muted,
+                        fontWeight = if (publisher == group) FontWeight.Bold else FontWeight.Normal)
+                }
+            }
+        }
+        Text(visible.size.toString() + " characters", modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+            color = InkShelf2Colors.Muted, fontSize = 12.sp)
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(105.dp), modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            gridItems(visible, key = { it.id }) { character ->
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                    ArcDirectoryCard(character, onOpen)
+                }
             }
         }
     }
