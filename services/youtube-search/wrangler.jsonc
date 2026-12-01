@@ -1,0 +1,36 @@
+{
+  "name": "arc-youtube-search",
+  "main": "src/index.mjs",
+  "compatibility_date": "2026-01-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": {
+    "enabled": false
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "SEARCH_GATE",
+        "class_name": "SearchGate"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "SearchGate"
+      ]
+    }
+  ],
+  "ratelimits": [
+    {
+      "name": "SEARCH_LIMIT",
+      "namespace_id": "1042",
+      "simple": {
+        "limit": 6,
+        "period": 60
+      }
+    }
+  ]
+}
