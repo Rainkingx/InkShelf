@@ -59,6 +59,12 @@ internal object ArcBeyondPanels {
         )
     }
     private val picks = listOf(
+        // Verified original creator links, independent of RSS retention.
+        Pick("n8oX_BBM2s0", "Absolute Batman Full Story (UPDATED)", "Comicstorian",
+            series = setOf("absolute batman", "absolute batman 2024")),
+        Pick("J9ch9lGTt88", "Injustice Year One to Five - Full Story | Comicstorian", "Comicstorian",
+            events = setOf("injustice gods among us", "injustice gods among us 2013"),
+            series = setOf("injustice gods among us 2013", "injustice gods among us year one 2013")),
         Pick("Z6MmsB6Dxuw", "Marvel's Blood Hunt Saga - The Complete Story", "Variant Comics",
             events = setOf("blood hunt", "blood hunt 2024"), series = setOf("blood hunt", "blood hunt 2024")),
         Pick("Pn6NIMeikqk", "House of M: Scarlet Witch Eliminates All The Mutants", "Comics Explained",
