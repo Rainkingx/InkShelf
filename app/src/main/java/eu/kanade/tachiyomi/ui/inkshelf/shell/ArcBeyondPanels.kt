@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.runtime.Composable
@@ -113,6 +114,7 @@ internal object ArcBeyondPanels {
         feed: List<InkShelf2PulseArticle>, issues: Set<Int> = emptySet(),
         contextText: String = "", creators: List<String> = emptyList(),
         relatedTitles: List<String> = emptyList(),
+        liveSearch: Boolean = false,
     ): List<ArcMatchedVideo> {
         val key = editionKey(title)
         val idKey = subjectId?.let(::normalise)
@@ -127,7 +129,7 @@ internal object ArcBeyondPanels {
                 ArcVideoSubject.EVENT -> key in it.events || idKey in it.events
                 ArcVideoSubject.SERIES -> key in it.series
             }
-        }.map { ArcMatchedVideo(it.article(), ArcVideoMatch.EXACT) }
+        }.map { ArcMatchedVideo(it.article(), ArcVideoMatch.EXACT) }.takeUnless { liveSearch }.orEmpty()
         val context = normalise(title + " " + contextText.take(8000))
         // Only named characters or explicit related series/story titles, never random synopsis words.
         val characterTerms = ArcCharacters.characters.map { normalise(it.name) }
@@ -138,7 +140,7 @@ internal object ArcBeyondPanels {
         val creatorTerms = creators.flatMap { it.split(",", ";", "&") }.map(::normalise)
             .filter { it.contains(' ') && it.length >= 6 && it !in setOf("not available", "various artists") }
         val matches = feed.asSequence()
-            .filter { it.isVideo && InkShelf2PulseFeed.isVideoPublisher(it.publisher) }
+            .filter { it.isVideo && (liveSearch || InkShelf2PulseFeed.isVideoPublisher(it.publisher)) }
             .mapNotNull { article ->
                 val headline = normalise(article.title)
                 if (excluded.any { contains(headline, it) }) return@mapNotNull null
@@ -173,7 +175,9 @@ internal object ArcBeyondPanels {
                 ArcMatchedVideo(article, category)
             }.toList()
         val all = (curated + matches).distinctBy { it.article.url }
-            .sortedWith(compareBy<ArcMatchedVideo> { it.match.priority }.thenByDescending { it.article.publishedAt })
+            .sortedWith(compareBy<ArcMatchedVideo> { it.match.priority }
+                .thenByDescending { InkShelf2PulseFeed.isVideoPublisher(it.article.publisher) }
+                .thenByDescending { it.article.publishedAt })
         // Related videos are an explicit fallback, not filler in a successful exact search.
         val direct = all.filter { it.match != ArcVideoMatch.RELATED }
         return (if (direct.isNotEmpty()) direct else all).take(8)
@@ -182,6 +186,17 @@ internal object ArcBeyondPanels {
     fun related(title: String, subject: ArcVideoSubject, subjectId: String?,
                 feed: List<InkShelf2PulseArticle>): List<InkShelf2PulseArticle> =
         ranked(title, subject, subjectId, feed).map { it.article }
+
+    fun broaderTerm(title: String, contextText: String): String? {
+        val subtitle = InkShelf2ComicIdentity.searchTitle(title).substringAfter(':', "").trim()
+        if (subtitle.length in 5..80) return subtitle
+        val text = normalise(title + " " + contextText.take(8000))
+        val term = normalise(InkShelf2ComicIdentity.searchTitle(title))
+        return ArcCharacters.characters.map { it.name }.firstOrNull {
+            val candidate = normalise(it)
+            candidate.length >= 5 && candidate != term && contains(text, candidate)
+        }
+    }
 
     fun searchQuery(title: String, subject: ArcVideoSubject, issues: Set<Int>): String {
         val latest = issues.maxOrNull()
@@ -194,8 +209,7 @@ internal object ArcBeyondPanels {
 
 }
 
-/** Shared Pulse cards and links; only the visible shelf loads thumbnails.
- * No new feed requests or video playback service. */
+/** Shared Pulse cards and links, with optional live search kept separate from RSS. */
 @Composable
 internal fun ArcBeyondPanelsShelf(
     title: String,
@@ -210,15 +224,82 @@ internal fun ArcBeyondPanelsShelf(
     val context = LocalContext.current
     val revision by InkShelf2PulseFeed.videoRevision.collectAsState()
     var cached by remember { mutableStateOf<List<InkShelf2PulseArticle>>(emptyList()) }
+    var cacheReady by remember { mutableStateOf(false) }
+    var liveEnabled by remember { mutableStateOf(ArcYouTubeSearch.enabled(context)) }
+    var consentOpen by remember { mutableStateOf(false) }
     LaunchedEffect(revision) {
         cached = (InkShelf2PulseFeed.cached(context) + InkShelf2PulseArchive.cached(context))
             .distinctBy { it.url }
+        cacheReady = true
     }
     var videos by remember(title, subject, subjectId) { mutableStateOf<List<ArcMatchedVideo>>(emptyList()) }
+    var liveVideos by remember(title, subject, subjectId) { mutableStateOf<List<ArcMatchedVideo>>(emptyList()) }
+    var liveStatus by remember(title, subject, subjectId) { mutableStateOf<ArcYouTubeSearch.Status?>(null) }
+    var liveLoading by remember(title, subject, subjectId) { mutableStateOf(false) }
     LaunchedEffect(title, subject, subjectId, cached, issues, contextText, creators, relatedTitles) {
         videos = withContext(Dispatchers.Default) {
             ArcBeyondPanels.ranked(title, subject, subjectId, cached, issues, contextText, creators, relatedTitles)
         }
+    }
+    LaunchedEffect(title, subject, subjectId, liveEnabled, cacheReady, issues, contextText, creators, relatedTitles) {
+        liveVideos = emptyList()
+        liveStatus = null
+        liveLoading = false
+        if (!liveEnabled || !cacheReady) return@LaunchedEffect
+        // Do not consume quota where the existing catalogue already has ample direct coverage.
+        val existing = withContext(Dispatchers.Default) {
+            ArcBeyondPanels.ranked(title, subject, subjectId, cached, issues, contextText, creators, relatedTitles)
+        }
+        if (existing.count { it.match != ArcVideoMatch.RELATED } >= 3) return@LaunchedEffect
+        liveLoading = true
+        try {
+            suspend fun match(result: ArcYouTubeSearch.Lookup): List<ArcMatchedVideo> =
+                withContext(Dispatchers.Default) {
+                    ArcBeyondPanels.ranked(title, subject, subjectId, result.videos, issues,
+                        contextText, creators, relatedTitles, liveSearch = true)
+                }
+            val first = ArcYouTubeSearch.lookup(context, title, subject, issues, broad = false)
+            liveStatus = first.status
+            val exact = match(first)
+            val novel = exact.filterNot { item -> existing.any { it.article.url == item.article.url } }
+            liveVideos = novel
+            // Only spend a second request when there is no new direct match.
+            if (first.status == ArcYouTubeSearch.Status.OK &&
+                novel.none { it.match != ArcVideoMatch.RELATED }) {
+                val wider = ArcYouTubeSearch.lookup(context, title, subject, issues, broad = true,
+                    related = ArcBeyondPanels.broaderTerm(title, contextText))
+                val broader = match(wider).filterNot { item -> existing.any { it.article.url == item.article.url } }
+                // Keep direct matches ahead of related suggestions; do not persist a combined index.
+                val direct = broader.filter { it.match != ArcVideoMatch.RELATED }
+                liveVideos = if (direct.isNotEmpty()) direct else (novel + broader)
+                    .distinctBy { it.article.url }.take(8)
+                if (liveVideos.isEmpty()) liveStatus = wider.status
+            }
+        } finally {
+            liveLoading = false
+        }
+    }
+    if (consentOpen) {
+        AlertDialog(
+            onDismissRequest = { consentOpen = false },
+            title = { Text("Live YouTube searches") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("ARC can send the public comic, event or character title and issue to its Cloudflare search service and YouTube. Your library and reading progress are not sent. Search results are cached temporarily to reduce requests. You can turn this off at any time.")
+                    Text("By enabling this service, you agree to the YouTube Terms of Service.")
+                    TextButton(onClick = { ArcYouTubeSearch.openPolicy(context, false) }) { Text("YouTube Terms of Service") }
+                    TextButton(onClick = { ArcYouTubeSearch.openPolicy(context, true) }) { Text("Google Privacy Policy") }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    ArcYouTubeSearch.setEnabled(context, true)
+                    liveEnabled = true
+                    consentOpen = false
+                }) { Text("Enable") }
+            },
+            dismissButton = { TextButton(onClick = { consentOpen = false }) { Text("Cancel") } },
+        )
     }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Beyond the Panels", color = InkShelf2Colors.Text,
@@ -228,7 +309,51 @@ internal fun ArcBeyondPanelsShelf(
         if (videos.isEmpty()) {
             Text("No matching videos in the cached catalogue yet.",
                 color = InkShelf2Colors.Muted, fontSize = 12.sp)
-        } else LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        } else ArcVideoRow(videos)
+        if (liveEnabled) {
+            val additional = liveVideos.filterNot { item -> videos.any { it.article.url == item.article.url } }
+            if (additional.isNotEmpty()) {
+                Text("YouTube search results", color = InkShelf2Colors.Text,
+                    fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                ArcVideoRow(additional)
+            } else if (liveLoading) {
+                Text("Finding more videos on YouTube…", color = InkShelf2Colors.Muted, fontSize = 12.sp)
+            } else {
+                val message = when (liveStatus) {
+                    ArcYouTubeSearch.Status.NOT_READY -> "Live search is not connected yet."
+                    ArcYouTubeSearch.Status.WAITING_WIFI -> "Live search paused by Data Saver."
+                    ArcYouTubeSearch.Status.RATE_LIMITED -> "YouTube search limit reached. Try again later."
+                    ArcYouTubeSearch.Status.FAILED -> "Live search temporarily unavailable."
+                    ArcYouTubeSearch.Status.OK -> "No additional matching videos found."
+                    null -> null
+                }
+                if (message != null) Text(message, color = InkShelf2Colors.Muted, fontSize = 12.sp)
+            }
+        }
+        TextButton(onClick = {
+            if (liveEnabled) {
+                ArcYouTubeSearch.setEnabled(context, false)
+                liveEnabled = false
+            } else consentOpen = true
+        }) {
+            Text(if (liveEnabled) "Turn off live YouTube searches" else "Enable live YouTube searches",
+                color = InkShelf2Colors.AccentLight, fontSize = 12.sp)
+        }
+        TextButton(onClick = {
+            InkShelf2PulseFeed.openVideoSearch(context, ArcBeyondPanels.searchQuery(title, subject, issues))
+        }) {
+            Text("Search YouTube for more", color = InkShelf2Colors.AccentLight, fontSize = 13.sp)
+        }
+        Text("Opens in YouTube · captions where available",
+            color = InkShelf2Colors.Muted, fontSize = 11.sp)
+        Spacer(Modifier.height(4.dp))
+    }
+}
+
+@Composable
+private fun ArcVideoRow(videos: List<ArcMatchedVideo>) {
+    val context = LocalContext.current
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             items(videos, key = { it.article.url }) { result ->
                 val video = result.article
                 Column(
@@ -251,13 +376,4 @@ internal fun ArcBeyondPanelsShelf(
                 }
             }
         }
-        TextButton(onClick = {
-            InkShelf2PulseFeed.openVideoSearch(context, ArcBeyondPanels.searchQuery(title, subject, issues))
-        }) {
-            Text("Search YouTube for more", color = InkShelf2Colors.AccentLight, fontSize = 13.sp)
-        }
-        Text("Opens in YouTube · captions where available",
-            color = InkShelf2Colors.Muted, fontSize = 11.sp)
-        Spacer(Modifier.height(4.dp))
-    }
 }

@@ -91,8 +91,10 @@ export class SearchGate {
       if (count >= MAX_DAILY) return reply({error:"daily_quota"}, 429);
       // Synchronous SQL operations: no asynchronous yield between check and reservation.
       this.sql.exec("INSERT INTO budget(day,count) VALUES (?,1) ON CONFLICT(day) DO UPDATE SET count=count+1", day);
-      if (!(await this.state.storage.getAlarm())) await this.state.storage.setAlarm(now + 60 * 60 * 1000);
-      const task = this.search(q, id);
+      const task = (async () => {
+        if (!(await this.state.storage.getAlarm())) await this.state.storage.setAlarm(now + 60 * 60 * 1000);
+        return this.search(q, id);
+      })();
       this.pending.set(id, task);
       try {
         const out = await task;
