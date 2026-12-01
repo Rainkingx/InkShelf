@@ -27,6 +27,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import eu.kanade.tachiyomi.data.cache.ArcIssueCoverStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -84,16 +89,25 @@ private fun IssueArtwork(
         InkShelf2IssueNumbers.fromChapter(chapter)
     }
     val sourceCover = remember(chapter.memo) { InkShelfIssueMetadata.from(chapter).coverUrl }
+    val coverRevision by ArcIssueCoverStore.revision.collectAsState()
+    var manualCover by remember(manga.source, manga.url, chapter.url, coverRevision) { mutableStateOf<String?>(null) }
+    var manualChecked by remember(manga.source, manga.url, chapter.url, coverRevision) { mutableStateOf(false) }
+    LaunchedEffect(manga.source, manga.url, chapter.url, coverRevision) {
+        manualCover = withContext(Dispatchers.IO) { ArcIssueCoverStore.coverUrl(context, manga, chapter) }
+        manualChecked = true
+    }
+    var manualFailed by remember(manualCover) { mutableStateOf(false) }
     var cover by remember(manga.source, manga.url, manga.title, chapter.name, issue, anchorIssueNumber) {
         mutableStateOf<String?>(null)
     }
     var sourceFailed by remember(manga.source, manga.url, chapter.name, sourceCover) { mutableStateOf(false) }
-    // Explicit source issue art wins unless its image fails to load.
-    val primary = sourceCover?.takeUnless { sourceFailed }
+    // User-selected issue art wins, then source metadata, then Metron.
+    val manual = manualCover?.takeUnless { manualFailed }
+    val primary = manual ?: sourceCover?.takeUnless { sourceFailed }
     val imageUrl = primary ?: cover
-    DisposableEffect(context, manga.source, manga.url, manga.title, chapter.name, issue, anchorIssueNumber, primary) {
+    DisposableEffect(context, manga.source, manga.url, manga.title, chapter.name, issue, anchorIssueNumber, primary, manualChecked) {
         var active = true
-        val cancelRequest = if (primary == null && issue != null) {
+        val cancelRequest = if (manualChecked && primary == null && issue != null) {
             InkShelfMetronCovers.requestIssueCover(
                 context, manga, issue,
                 onFound = { url -> if (active) cover = url },
@@ -112,7 +126,10 @@ private fun IssueArtwork(
         fallbackLabel = issue?.let { "ISSUE #$it" } ?: "ISSUE",
         read = chapter.read,
         modifier = modifier,
-        onArtworkError = { if (primary != null) sourceFailed = true },
+        onArtworkError = {
+            if (manual != null) manualFailed = true
+            else if (primary != null) sourceFailed = true
+        },
     )
 }
 

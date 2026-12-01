@@ -644,7 +644,7 @@ private fun InkShelf2GuideDetails(
         val unchecked = displayedIssues.filter { it.id !in artworkCheckedIds }
         if (unchecked.isNotEmpty()) {
             try {
-                localArtwork = localArtwork + InkShelf2CachedGuideArtwork.load(unchecked)
+                localArtwork = localArtwork + InkShelf2CachedGuideArtwork.load(context, unchecked)
             } catch (cancel: CancellationException) {
                 throw cancel
             } catch (_: Exception) {
@@ -937,7 +937,9 @@ private fun InkShelf2GuideDetails(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     InkShelf2GuideIssueArtwork(
-                        issue, progress.issues[issue.id]?.coverUrl ?: localArtwork[issue.id], checked,
+                        issue, progress.issues[issue.id]?.coverUrl?.takeIf { it.startsWith("file:") }
+                            ?: localArtwork[issue.id]?.takeIf { it.startsWith("file:") }
+                            ?: progress.issues[issue.id]?.coverUrl ?: localArtwork[issue.id], checked,
                         batch = InkShelf2GuidesData.issueArtworkKey(issue)?.seriesKey in multiIssueSeries,
                         allowArtwork = !spoilerSafe || checked,
                         allowLookup = issue.id in artworkCheckedIds && progressReady,
