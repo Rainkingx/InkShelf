@@ -127,9 +127,11 @@ internal fun InkShelf2HomeScreen(
     val initial = slides.indexOfFirst { it.calendarDay == currentDay }.coerceAtLeast(0)
     val pager = rememberPagerState(initialPage = initial, pageCount = { slides.size.coerceAtLeast(1) })
     val scope = rememberCoroutineScope()
-    val unreadIssues = library.asSequence()
-        .filter { it.state == InkShelf2ReadingState.READING }
-        .sumOf { (it.totalChapters - it.readChapters).coerceAtLeast(0) }
+    val unreadIssues = remember(library) {
+        library.asSequence()
+            .filter { it.state == InkShelf2ReadingState.READING }
+            .sumOf { (it.totalChapters - it.readChapters).coerceAtLeast(0) }
+    }
     // Pulse replaces the Home recommendation shelf; Discover still owns the
     // complete personalised recommendation feed and remains unchanged.
     val context = LocalContext.current
@@ -406,13 +408,12 @@ internal fun InkShelf2HomeScreen(
             Spacer(Modifier.height(12.dp))
             // These are ACTUAL unread chapters from the original J2K
             // Library database. Do not label them newly published.
-            val waiting = library
-                .filter {
+            val waiting = remember(library) {
+                library.filter {
                     it.state == InkShelf2ReadingState.READING &&
                         it.totalChapters > it.readChapters
-                }
-                .sortedByDescending { it.manga.last_update }
-                .take(12)
+                }.sortedByDescending { it.manga.last_update }.take(12)
+            }
             if (waiting.isEmpty()) {
                 InkShelf2EmptyShelf("Unread issues from comics you're reading will appear here.")
             } else {
@@ -440,7 +441,7 @@ internal fun InkShelf2HomeScreen(
         item(key = "recently-saved") {
             InkShelf2SectionHeading("Recently Added", onClick = onLibrary, showSeeAll = true)
             Spacer(Modifier.height(12.dp))
-            val recent = library.sortedByDescending { it.manga.date_added }.take(12)
+            val recent = remember(library) { library.sortedByDescending { it.manga.date_added }.take(12) }
             if (recent.isEmpty()) {
                 InkShelf2EmptyShelf("Save a comic to start your personal collection.")
             } else {

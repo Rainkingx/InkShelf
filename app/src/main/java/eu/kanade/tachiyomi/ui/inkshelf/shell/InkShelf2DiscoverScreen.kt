@@ -82,6 +82,15 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
+private data class DiscoverPreviews(
+    val newest: List<Manga>,
+    val personal: List<InkShelf2Engine.PersonalPick>,
+    val acclaimed: List<Manga>,
+    val hidden: List<Manga>,
+    val trending: List<Manga>,
+    val collectionArt: Map<String, Manga?>,
+)
+
 /**
  * New Discover destination built from the approved mock-up.
  * Source management stays under its menu. Search queries installed J2K
@@ -291,35 +300,47 @@ internal fun InkShelf2DiscoverScreen(
     }
 
     // Restrict every Discover card to enabled, installed source IDs.
-    val enabledSourceIds = sources.map { it.id }.toSet()
-    val trending = discover?.trending.orEmpty()
-        .filter { it.source in enabledSourceIds && !it.thumbnail_url.isNullOrBlank() }
-        .distinctBy { "${it.source}:${it.url}" }
+    val enabledSourceIds = remember(sources) { sources.map { it.id }.toSet() }
+    val trending = remember(discover, enabledSourceIds) {
+        discover?.trending.orEmpty()
+            .filter { it.source in enabledSourceIds && !it.thumbnail_url.isNullOrBlank() }
+            .distinctBy { "${it.source}:${it.url}" }
+    }
     // The featured carousel has its own current, date-expiring publisher lineup.
     // Popular extension results remain below; they never define the hero.
     val heroSpotlight = spotlightEvents.take(InkShelf2Spotlight.MAX_ACTIVE)
-    val newest = discover?.newest.orEmpty()
-        .filter { it.source in enabledSourceIds && !it.thumbnail_url.isNullOrBlank() }
-        .distinctBy { "${it.source}:${it.url}" }
-    val personalPicks = discover?.recommendationDetails.orEmpty()
-        .filter { it.manga.source in enabledSourceIds && !it.manga.thumbnail_url.isNullOrBlank() }
-        .distinctBy { "${it.manga.source}:${it.manga.url}" }
+    val newest = remember(discover, enabledSourceIds) {
+        discover?.newest.orEmpty()
+            .filter { it.source in enabledSourceIds && !it.thumbnail_url.isNullOrBlank() }
+            .distinctBy { "${it.source}:${it.url}" }
+    }
+    val personalPicks = remember(discover, enabledSourceIds) {
+        discover?.recommendationDetails.orEmpty()
+            .filter { it.manga.source in enabledSourceIds && !it.manga.thumbnail_url.isNullOrBlank() }
+            .distinctBy { "${it.manga.source}:${it.manga.url}" }
+    }
     val acclaimed = curatedShelves.firstOrNull { it.title == "Critically Acclaimed" }
     val hiddenGems = curatedShelves.firstOrNull { it.title == "Hidden Gems" }
-    val curated = curatedShelves.filterNot {
-        it.title in setOf("Critically Acclaimed", "Hidden Gems", "Browse All")
+    val curated = remember(curatedShelves) {
+        curatedShelves.filterNot {
+            it.title in setOf("Critically Acclaimed", "Hidden Gems", "Browse All")
+        }
     }
-    val previews = InkShelf2SourceBalance.PreviewRotation()
-    val newestPreview = previews.select(newest, 20, { it }, preserveOrder = true)
-    val personalPreview = previews.select(personalPicks, 9, { it.manga })
-    val acclaimedPreview = previews.select(acclaimed?.comics.orEmpty(), 12, { it })
-    // Hidden Gems has its own daily rotation and should not shrink to three
-    // merely because titles also appear in other Discover shelves.
-    val hiddenPreview = hiddenGems?.comics.orEmpty().take(12)
-    val trendingPreview = previews.select(trending, 20, { it })
-    val collectionArt = curated.associate { collection ->
-        collection.title to previews.select(collection.comics, 1, { it }).firstOrNull()
-    }
+    // Recompute the entire shared rotation in the same order only when its
+    // inputs change, not on every search keystroke or loading-state update.
+    val (newestPreview, personalPreview, acclaimedPreview, hiddenPreview, trendingPreview, collectionArt) =
+        remember(discover, enabledSourceIds, curatedShelves) {
+            val previews = InkShelf2SourceBalance.PreviewRotation()
+            val newestCards = previews.select(newest, 20, { it }, preserveOrder = true)
+            val personalCards = previews.select(personalPicks, 9, { it.manga })
+            val acclaimedCards = previews.select(acclaimed?.comics.orEmpty(), 12, { it })
+            val hiddenCards = hiddenGems?.comics.orEmpty().take(12)
+            val trendingCards = previews.select(trending, 20, { it })
+            val art = curated.associate { collection ->
+                collection.title to previews.select(collection.comics, 1, { it }).firstOrNull()
+            }
+            DiscoverPreviews(newestCards, personalCards, acclaimedCards, hiddenCards, trendingCards, art)
+        }
     val heroPager = rememberPagerState(pageCount = { heroSpotlight.size.coerceAtLeast(1) })
     val highQualityHeroArt = remember { mutableStateMapOf<String, String>() }
     val heroKeys = heroSpotlight.map { it.id }

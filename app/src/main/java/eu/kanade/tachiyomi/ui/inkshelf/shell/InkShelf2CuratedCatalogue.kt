@@ -32,10 +32,11 @@ internal object InkShelf2CuratedCatalogue {
         GEMS to listOf("East of West", "Black Science", "Descender", "Ascender", "Gideon Falls", "Seven to Eternity", "Lazarus", "Chew", "The Sixth Gun", "Fear Agent", "Once and Future", "Paper Girls", "The Department of Truth", "Die", "Radiant Black", "Eight Billion Genies", "Something is Killing the Children", "The Wicked and the Divine", "Little Bird", "Ultramega", "The Weatherman", "The Manhattan Projects", "Black Hammer", "The Autumnal", "Harrow County", "The Nice House on the Lake", "The Many Deaths of Laila Starr", "The Good Asian", "The New World", "The Spire", "Coda", "Kaya", "The Sacrificers", "Do a Powerbomb", "The Magic Order", "The Hunger and the Dusk", "The Last Ronin", "Geiger", "Junkyard Joe", "Rogue Sun", "Local Man", "The Deviant", "Wytches", "Kill or Be Killed", "Fatale", "The Fade Out", "Reckless", "Criminal"),
     )
 
-    internal fun gemTitle(title: String): Boolean {
-        val key = InkShelf2ComicIdentity.normalizedTitle(title)
-        return seeds.getValue(GEMS).any { InkShelf2ComicIdentity.normalizedTitle(it) == key }
-    }
+    private val gemTitleKeys = seeds.getValue(GEMS)
+        .map(InkShelf2ComicIdentity::normalizedTitle).toSet()
+
+    internal fun gemTitle(title: String): Boolean =
+        InkShelf2ComicIdentity.normalizedTitle(title) in gemTitleKeys
 
     private fun store(context: Context) = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 

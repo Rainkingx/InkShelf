@@ -118,14 +118,28 @@ internal object InkShelf2DiscoverCuration {
     private fun editionKey(comic: Manga): String = normalized(comic.title)
     private fun seriesYear(comic: Manga): Int =
         yearTag.find(comic.title)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: Int.MAX_VALUE
-    private fun matchesPhrase(text: String, term: String): Boolean =
-        " ${normalized(term)} " in " ${normalized(text)} "
-    private fun matchCategory(comic: Manga, category: Category): Boolean {
-        val title = titleKey(comic)
-        val tags = listOfNotNull(comic.genre, comic.originalGenre).joinToString(" ")
-        return category.titleTerms.any { matchesPhrase(title, it) } ||
-            category.tagTerms.any { matchesPhrase(tags, it) }
+
+    private data class IndexedComic(
+        val manga: Manga,
+        val title: String,
+        val paddedTitle: String,
+        val paddedTags: String,
+        val year: Int,
+    )
+    private data class IndexedCategory(
+        val category: Category,
+        val titles: List<String>,
+        val tags: List<String>,
+    ) {
+        fun matches(comic: IndexedComic): Boolean =
+            titles.any { it in comic.paddedTitle } || tags.any { it in comic.paddedTags }
     }
+    private fun padded(text: String) = " ${normalized(text)} "
+    private val indexedCategories = categories.map { category ->
+        IndexedCategory(category, category.titleTerms.map(::padded), category.tagTerms.map(::padded))
+    }
+    private val acclaimedKeysInOrder = acclaimedTitles.map(::normalized)
+    private val gemKeys = gemTitles.map(::normalized).toSet()
 
     fun build(
         discover: InkShelf2Engine.Discover?,
@@ -145,32 +159,39 @@ internal object InkShelf2DiscoverCuration {
             // remain individually accessible on Browse All.
             .distinctBy(::editionKey)
             .toList()
-        val acclaimed = acclaimedTitles.mapNotNull { title ->
-            // Prefer the original/earlier publication run when several
-            // editions share an otherwise identical series name.
-            pool.filter { titleKey(it) == normalized(title) }.minByOrNull(::seriesYear)
-        }.distinctBy(::titleKey)
-        val acclaimedKeys = acclaimed.map(::titleKey).toSet()
+        // A temporary index for this snapshot only: same normalization,
+        // same edition dedupe and stable tie ordering as the previous passes.
+        val indexed = pool.map { comic ->
+            val title = titleKey(comic)
+            IndexedComic(comic, title, padded(title),
+                padded(listOfNotNull(comic.genre, comic.originalGenre).joinToString(" ")),
+                seriesYear(comic))
+        }
+        val byTitle = indexed.groupBy { it.title }
+        val acclaimedEntries = acclaimedKeysInOrder.mapNotNull { title ->
+            // Prefer the original/earlier publication run, preserving ties.
+            byTitle[title]?.minByOrNull { it.year }
+        }.distinctBy { it.title }
+        val acclaimed = acclaimedEntries.map { it.manga }
+        val acclaimedKeys = acclaimedEntries.map { it.title }.toSet()
         val trendingKeys = trending.map(::titleKey).toSet()
-        val indie = categories.first { it.title == "Indie Spotlight" }
+        val indie = indexedCategories.first { it.category.title == "Indie Spotlight" }
         val savedKeys = saved.map(::titleKey).toSet()
-        val gemPool = pool.filter {
-            titleKey(it) !in acclaimedKeys && titleKey(it) !in savedKeys &&
-                (InkShelf2CuratedCatalogue.gemTitle(it.title) ||
-                    gemTitles.any { title -> titleKey(it) == normalized(title) } ||
-                    matchCategory(it, indie))
-        }.distinctBy(::titleKey)
-        // Do not discard all the titles already present in the other shelves.
-        // Prefer lesser-seen titles, but keep a useful shelf on small catalogues.
-        val fresh = gemPool.filterNot { titleKey(it) in trendingKeys }
-        val eligible = (if (fresh.size >= 12) fresh else gemPool).sortedBy(::titleKey)
+        val gemPool = indexed.filter {
+            it.title !in acclaimedKeys && it.title !in savedKeys &&
+                (InkShelf2CuratedCatalogue.gemTitle(it.manga.title) ||
+                    it.title in gemKeys || indie.matches(it))
+        }.distinctBy { it.title }
+        // Keep the existing daily rotation and fresh-title preference.
+        val fresh = gemPool.filterNot { it.title in trendingKeys }
+        val eligible = (if (fresh.size >= 12) fresh else gemPool).sortedBy { it.title }
         val stride = when {
             eligible.size % 7 != 0 -> 7
             eligible.size % 5 != 0 -> 5
             else -> 1
         }
         val offset = if (eligible.isEmpty()) 0 else Math.floorMod(InkShelf2DailyRotation.localDayStamp() * stride, eligible.size)
-        val gems = (eligible.drop(offset) + eligible.take(offset)).take(48)
+        val gems = (eligible.drop(offset) + eligible.take(offset)).take(48).map { it.manga }
         val featured = listOf(
             Shelf(
                 "Critically Acclaimed",
@@ -185,10 +206,11 @@ internal object InkShelf2DiscoverCuration {
                 gems.associate { identity(it) to "Picked for deeper discovery" },
             ),
         ).filter { it.comics.isNotEmpty() }
-        val collections = categories.mapNotNull { category ->
-            val comics = pool.filter { matchCategory(it, category) }.take(60)
+        val collections = indexedCategories.mapNotNull { indexedCategory ->
+            val comics = indexed.asSequence().filter(indexedCategory::matches)
+                .take(60).map { it.manga }.toList()
             if (comics.isEmpty()) null
-            else Shelf(category.title, category.description, comics)
+            else Shelf(indexedCategory.category.title, indexedCategory.category.description, comics)
         }
         return featured + collections +
             listOf(Shelf("Browse All", "Cached Discover and Library comics", pool))

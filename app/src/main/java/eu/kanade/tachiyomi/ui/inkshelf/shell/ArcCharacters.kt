@@ -490,10 +490,13 @@ internal fun ArcCharacterDirectory(padding: PaddingValues, onBack: () -> Unit, o
     BackHandler { onBack() }
     var query by rememberSaveable { mutableStateOf("") }
     var publisher by rememberSaveable { mutableStateOf("All") }
-    val visible = ArcCharacters.characters.filter {
-        (publisher == "All" || it.publisher == publisher) &&
-            (it.name.contains(query.trim(), ignoreCase = true) || it.aliases.contains(query.trim(), ignoreCase = true))
-    }.sortedBy { it.name }
+    val visible = remember(query, publisher) {
+        val term = query.trim()
+        ArcCharacters.characters.filter {
+            (publisher == "All" || it.publisher == publisher) &&
+                (it.name.contains(term, ignoreCase = true) || it.aliases.contains(term, ignoreCase = true))
+        }.sortedBy { it.name }
+    }
     Column(Modifier.fillMaxSize().inkShelf2Atmosphere().padding(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding())) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             InkShelf2TextAction("‹ Home", onClick = onBack)
