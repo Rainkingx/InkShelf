@@ -28,7 +28,6 @@ import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.OpenInNew
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -376,7 +375,7 @@ internal fun InkShelf2SpotlightEventScreen(
                                     modifier = Modifier.size(24.dp))
                             }
                         } else if (lookingUp) {
-                            CircularProgressIndicator(
+                            InkShelf2LoadingIndicator(
                                 modifier = Modifier.size(16.dp),
                                 color = InkShelf2Colors.AccentLight, strokeWidth = 2.dp)
                         }

@@ -14,9 +14,7 @@ import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -442,12 +440,12 @@ internal fun ArcCharacterDirectory(padding: PaddingValues, onBack: () -> Unit, o
     }.sortedBy { it.name }
     Column(Modifier.fillMaxSize().inkShelf2Atmosphere().padding(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding())) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-            TextButton(onClick = onBack) { Text("‹ Home", color = InkShelf2Colors.AccentLight) }
-            Text("Characters", color = InkShelf2Colors.Text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            InkShelf2TextAction("‹ Home", onClick = onBack)
+            InkShelf2PageHeading("Characters")
             Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
-                value = query, onValueChange = { query = it }, singleLine = true,
-                label = { Text("Search characters") }, modifier = Modifier.fillMaxWidth(),
+            InkShelf2SearchField(
+                value = query, onValueChange = { query = it },
+                placeholderText = "Search characters",
             )
         }
         LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -604,7 +602,7 @@ internal fun ArcCharacterProfile(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(message)
-                    if (busy) CircularProgressIndicator()
+                    if (busy) InkShelf2LoadingIndicator()
                     if (!busy && choices.isNotEmpty()) {
                         LazyColumn(Modifier.heightIn(max = 300.dp)) {
                             items(choices) { candidate ->
@@ -636,7 +634,7 @@ internal fun ArcCharacterProfile(
     ) {
         item {
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                TextButton(onClick = onBack) { Text("‹ " + backLabel, color = InkShelf2Colors.AccentLight) }
+                InkShelf2TextAction("‹ " + backLabel, onClick = onBack)
                 Box(Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(12.dp))
                     .background(InkShelf2Colors.Background), contentAlignment = Alignment.Center) {
                     ArcPortraitArtwork(portrait, profile?.image, character.name + " character artwork", hero = true)
@@ -645,15 +643,11 @@ internal fun ArcCharacterProfile(
                 }
                 Spacer(Modifier.height(12.dp))
                 Text(character.publisher.uppercase(java.util.Locale.ROOT) + " · CHARACTER SPOTLIGHT", color = InkShelf2Colors.AccentLight, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                Text(
+                InkShelf2LinkHeading(
                     text = character.name,
-                    modifier = Modifier.clickable(
-                        onClickLabel = "Search comics for " + character.name,
-                        onClick = { onSearch(character.name) },
-                    ),
-                    color = InkShelf2Colors.AccentLight,
+                    onClick = { onSearch(character.name) },
+                    clickLabel = "Search comics for " + character.name,
                     fontSize = 30.sp,
-                    fontWeight = FontWeight.Bold,
                 )
                 Text(profile?.aliases?.takeIf { it.isNotBlank() } ?: character.aliases, color = InkShelf2Colors.Muted, fontSize = 13.sp)
                 Spacer(Modifier.height(14.dp))
@@ -676,12 +670,11 @@ internal fun ArcCharacterProfile(
                     },
                 )
                 if (biographyExpanded || biographyOverflow) {
-                    TextButton(
+                    InkShelf2TextAction(
+                        label = if (biographyExpanded) "See Less" else "See More",
                         onClick = { biographyExpanded = !biographyExpanded },
                         contentPadding = PaddingValues(horizontal = 0.dp, vertical = 2.dp),
-                    ) {
-                        Text(if (biographyExpanded) "See Less" else "See More", color = InkShelf2Colors.AccentLight)
-                    }
+                    )
                 }
                 Text(if (profile != null) "Metron · " + character.reference else character.reference,
                     color = InkShelf2Colors.Muted, fontSize = 11.sp)
@@ -689,11 +682,19 @@ internal fun ArcCharacterProfile(
         }
         item {
             Column {
-                InkShelf2SectionHeading("First Appearances", showSeeAll = false, onClick = {})
+                InkShelf2SectionHeading("First Appearances", showSeeAll = false, onClick = null)
                 Spacer(Modifier.height(8.dp))
                 if (loading || appearances.isEmpty()) {
-                    Text(if (loading) "Loading Metron appearances…" else "No appearances loaded. Check your Metron connection.",
-                        modifier = Modifier.padding(horizontal = 16.dp), color = InkShelf2Colors.Muted, fontSize = 13.sp)
+                    if (loading) {
+                        Row(Modifier.padding(horizontal = InkShelf2Metrics.PageGutter),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            InkShelf2LoadingIndicator(Modifier.size(18.dp))
+                            Text("Loading Metron appearances…", color = InkShelf2Colors.Muted, fontSize = 13.sp)
+                        }
+                    } else {
+                        InkShelf2EmptyShelf("No appearances loaded. Check your Metron connection.")
+                    }
                 } else {
                     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(appearances.take(3), key = { it.id }) { issue ->
@@ -705,7 +706,7 @@ internal fun ArcCharacterProfile(
         }
         item {
             Column {
-                InkShelf2SectionHeading("Popular Picks", showSeeAll = false, onClick = {})
+                InkShelf2SectionHeading("Popular Picks", showSeeAll = false, onClick = null)
                 Spacer(Modifier.height(8.dp))
                 if (popularPicks.isNotEmpty()) {
                     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
