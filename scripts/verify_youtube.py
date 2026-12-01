@@ -16,7 +16,7 @@ import urllib.request
 
 KEY = os.environ.get("YOUTUBE_API_KEY", "").strip()
 BASE = "https://www.googleapis.com/youtube/v3/"
-HANDLES = ("comicstorian", "comicstorianfullstory", "variantcomics", "comicsexplained")
+HANDLES = ("comicstorian", "comicstorianfullstory", "variant", "comics_explained")
 VIDEO_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
 MAX_PAGES = 120
 
@@ -107,6 +107,19 @@ def main():
         print(f"PASS @{handle}: official uploads playlist resolved", flush=True)
         if handle == "comicstorian":
             verify_history(handle, playlist)
+    # Prove the actual ARC use case: a title-specific historical search.
+    # One bounded request; never print or persist the returned metadata.
+    result = request(
+        "search", part="snippet", type="video", maxResults=10,
+        q="Blood Hunt comic full story", channelId="UCKxQmKgrkUv4S7P5w0pLayw",
+        fields="items(id/videoId,snippet/title)",
+    )
+    if not any(
+        VIDEO_ID.fullmatch(item.get("id", {}).get("videoId", ""))
+        for item in result.get("items", [])
+    ):
+        raise RuntimeError("Title-specific historical search returned no videos")
+    print("PASS: title-specific video search returned results")
     print("PASS: historical YouTube metadata is accessible with this credential.")
     print("No video metadata or API key was persisted.")
 
