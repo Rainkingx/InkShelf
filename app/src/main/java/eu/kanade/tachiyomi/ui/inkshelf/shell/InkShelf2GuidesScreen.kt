@@ -98,6 +98,7 @@ internal fun InkShelf2GuidesScreen(
     onDownloadIssues: (Int, List<InkShelf2GuideIssue>) -> Unit = { _, _ -> },
     downloadingGuideId: Int? = null,
     prefetchedEventCovers: Map<Int, String> = emptyMap(),
+    onCatalogueVisibleChange: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     var catalogueRevision by remember { mutableStateOf(0) }
@@ -130,6 +131,10 @@ internal fun InkShelf2GuidesScreen(
     var chosenId by rememberSaveable(initialGuideId) { mutableStateOf(initialGuideId) }
     var relatedBackStack by rememberSaveable(initialGuideId) { mutableStateOf("") }
     val chosen = installed.firstOrNull { it.id == chosenId }
+    DisposableEffect(chosenId) {
+        onCatalogueVisibleChange(chosenId == null)
+        onDispose { onCatalogueVisibleChange(false) }
+    }
     fun closeGuide() {
         val previous = relatedBackStack.substringAfterLast('|').toIntOrNull()
         if (previous != null) {
@@ -160,7 +165,7 @@ internal fun InkShelf2GuidesScreen(
     val verifiedStarted = (started + progress.filterValues { it.readIds.isNotEmpty() || it.partialIds.isNotEmpty() }.keys)
         .intersect(catalogue.map { it.id }.toSet())
     val connected = InkShelf2GuidesData.configured(context)
-    // Shell-owned prefetch continues while navigating through event details.
+    // Catalogue artwork warming is suspended when a detail page is open.
     BackHandler(enabled = chosen != null || shelf != null) {
         if (chosen != null) {
             guideRevision++
@@ -1007,7 +1012,7 @@ private fun InkShelf2GuideIssueArtwork(
     var batchFinished by remember(issue, sourceCover, batch) { mutableStateOf(!batch) }
     DisposableEffect(issue, sourceCover, batch, allowArtwork, allowLookup) {
         var active = true
-        if (allowArtwork && allowLookup && cover == null && batch && key != null) {
+        val cancelRequest = if (allowArtwork && allowLookup && cover == null && batch && key != null) {
             batchFinished = false
             InkShelfMetronCovers.requestIssueCover(
                 context = context,
@@ -1019,8 +1024,14 @@ private fun InkShelf2GuideIssueArtwork(
                     if (active) cover = url
                 },
             )
-        } else batchFinished = true
-        onDispose { active = false }
+        } else {
+            batchFinished = true
+            null
+        }
+        onDispose {
+            active = false
+            cancelRequest?.invoke()
+        }
     }
     LaunchedEffect(issue, sourceCover, batchFinished, allowArtwork, allowLookup) {
         if (allowArtwork && allowLookup && batchFinished && cover == null && key != null) {

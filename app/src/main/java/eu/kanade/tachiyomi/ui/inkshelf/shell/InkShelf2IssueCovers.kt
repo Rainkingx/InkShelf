@@ -93,14 +93,17 @@ private fun IssueArtwork(
     val imageUrl = primary ?: cover
     DisposableEffect(context, manga.source, manga.url, manga.title, chapter.name, issue, anchorIssueNumber, primary) {
         var active = true
-        if (primary == null && issue != null) {
+        val cancelRequest = if (primary == null && issue != null) {
             InkShelfMetronCovers.requestIssueCover(
                 context, manga, issue,
                 onFound = { url -> if (active) cover = url },
                 anchorIssueNumber = anchorIssueNumber,
             )
+        } else null
+        onDispose {
+            active = false
+            cancelRequest?.invoke()
         }
-        onDispose { active = false }
     }
 
     InkShelf2IssueArtworkFrame(

@@ -25,8 +25,6 @@ import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import android.os.SystemClock
 import android.view.ViewTreeObserver
-import coil.imageLoader
-import coil.request.ImageRequest
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -748,12 +746,14 @@ class InkShelf2Activity : AppCompatActivity() {
             }
 
             var home by remember { mutableStateOf<InkShelf2Engine.Home?>(null) }
-            // Catalogue artwork belongs to the shell, not an individual event screen.
-            // Starting after Home is ready keeps the startup/splash independent.
+            // Only warm catalogue art while the Events catalogue is actually
+            // displayed. Never compete with issue artwork on Details or Library.
             var eventCoverUpdates by remember { mutableStateOf<Map<Int, String>>(emptyMap()) }
+            var eventCatalogueVisible by remember { mutableStateOf(false) }
             val eventArtworkConnected = remember(refreshEpoch) { InkShelf2GuidesData.configured(applicationContext) }
-            LaunchedEffect(home != null, welcomeOpen, eventArtworkConnected, shellForeground) {
+            LaunchedEffect(home != null, welcomeOpen, eventArtworkConnected, shellForeground, eventCatalogueVisible, tab, selected == null) {
                 if (!shellForeground || home == null || welcomeOpen || !eventArtworkConnected ||
+                    !eventCatalogueVisible || tab != InkShelf2Tab.GUIDES || selected != null ||
                     !InkShelfDataSaver.allowsAutomaticNetwork(applicationContext)) return@LaunchedEffect
                 delay(800)
                 val events = InkShelf2BatCaveGuides.verified()
@@ -766,21 +766,16 @@ class InkShelf2Activity : AppCompatActivity() {
                     recent.filter { it.id in saved || it.id in started } +
                     recent.filter { it.publisher == "Marvel" }.take(4) +
                     recent.filter { it.publisher == "DC" }.take(4) + recent).distinctBy { it.id }
-                // One pass at a time; keep the existing authenticated API throttling.
-                // Publish each result immediately and warm the actual image disk cache.
+                // One pass at a time; preserve throttling. Visible Compose
+                // cards own their image loads, not an independent prefetch queue.
                 while (true) {
-                    priority.forEachIndexed { index, guide ->
+                    priority.forEach { guide ->
                         if (!InkShelfDataSaver.allowsAutomaticNetwork(applicationContext)) return@LaunchedEffect
-                        if (eventCoverUpdates.containsKey(guide.id)) return@forEachIndexed
+                        if (eventCoverUpdates.containsKey(guide.id)) return@forEach
                         val cached = InkShelf2GuidesData.cachedEventCover(applicationContext, guide)
                         val url = cached ?: InkShelf2GuidesData.coverUrl(applicationContext, guide)
                         if (url != null && eventCoverUpdates[guide.id] != url) {
                             eventCoverUpdates = eventCoverUpdates + (guide.id to url)
-                            // Only warm priority artwork; other covers load on demand.
-                            if (index < 12) {
-                                imageLoader.enqueue(ImageRequest.Builder(this@InkShelf2Activity)
-                                    .data(url).size(480).build())
-                            }
                         }
                     }
                     // Revisit missing covers after a temporary network error or negative-cache expiry.
@@ -1812,6 +1807,7 @@ class InkShelf2Activity : AppCompatActivity() {
                         readingError = guideReadError,
                         refreshEpoch = refreshEpoch,
                         prefetchedEventCovers = eventCoverUpdates,
+                        onCatalogueVisibleChange = { eventCatalogueVisible = it },
                         initialGuideId = libraryGuideId,
                         onCloseInitialGuide = {
                             pageState.removeState("events:$libraryGuideId")
