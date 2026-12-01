@@ -49,12 +49,21 @@ internal object ArcPerformance {
         val lastSnapshot: Snapshot? = null,
         val initialRx: Long = -1L,
         val initialTx: Long = -1L,
+        val milestones: Map<String, Long> = emptyMap(),
     )
 
     @Volatile private var launch: Launch? = null
 
     fun begin(startedAt: Long) {
         launch = Launch(startedAt, initialRx = rx(), initialTx = tx())
+    }
+
+    fun mark(startedAt: Long, label: String) {
+        val previous = launch?.takeIf { it.startedAt == startedAt } ?: return
+        if (label !in previous.milestones) {
+            launch = previous.copy(milestones = previous.milestones +
+                (label to (SystemClock.elapsedRealtime() - startedAt)))
+        }
     }
 
     fun recordSnapshot(startedAt: Long, snapshot: Snapshot) {
@@ -131,7 +140,7 @@ private fun sections(report: ArcPerformance.Report): List<DiagnosticSection> {
             "Library preparation" to milliseconds(first?.libraryMs),
             "First snapshot status" to (first?.let { if (it.complete) "Complete" else "Partial" } ?: "Not measured"),
             "Latest local snapshot" to milliseconds(last?.totalMs),
-        ), "Measured from Activity creation, not process launch. Shell readiness excludes the remaining splash animation and image downloads. Snapshot timings include local data preparation, not just SQL."),
+        ) + report.launch?.milestones.orEmpty().map { (label, elapsed) -> "$label (elapsed)" to milliseconds(elapsed) }, "Milestones are cumulative from Activity entry, not individual durations. Measured from Activity creation, not process launch. Shell readiness excludes the remaining splash animation and image downloads. Snapshot timings include local data preparation, not just SQL."),
         DiagnosticSection("Memory", listOf(
             "Managed heap used" to bytes(report.heapUsed),
             "Managed heap limit" to bytes(report.heapMax),

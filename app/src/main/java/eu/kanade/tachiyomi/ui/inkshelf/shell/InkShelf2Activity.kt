@@ -247,6 +247,7 @@ class InkShelf2Activity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         initialShellReady = false
         ArcPerformance.begin(activityStartedAt)
+        ArcPerformance.mark(activityStartedAt, "Activity initialization")
         val splashStartedAt = SystemClock.elapsedRealtime()
         val firstProcessLaunch = InkShelf2CinematicSplash.claimColdStart()
         val motionAllowed = android.os.Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled()
@@ -280,19 +281,29 @@ class InkShelf2Activity : AppCompatActivity() {
         SecureActivityDelegate.setSecure(this)
         // Restore the selected 2.0 palette before first composition (no purple flash).
         InkShelf2Themes.restore(this)
-        // Keep the same six-hour Discover feed refresh when users launch only
-        // the new Compose shell. KEEP ensures no duplicate workers are created.
-        InkShelfDiscoverRefreshWorker.schedule(applicationContext)
-        InkShelf2ReleaseRadarWorker.schedule(applicationContext)
-        if (BuildConfig.INCLUDE_UPDATER) eu.kanade.tachiyomi.data.updater.AppUpdateJob.setupTask(applicationContext)
-        eu.kanade.tachiyomi.extension.ExtensionUpdateJob.setupTask(applicationContext)
-        eu.kanade.tachiyomi.data.library.LibraryUpdateJob.setupTask(applicationContext, keepExisting = true)
+        // Existing workers remain scheduled. Register/update them after the
+        // first local snapshot, away from the startup/UI thread. The timeout
+        // also covers a failed or exceptionally slow first snapshot.
+        lifecycleScope.launch {
+            while (!initialShellReady && SystemClock.elapsedRealtime() - activityStartedAt < 8_000L) {
+                delay(100L)
+            }
+            withContext(Dispatchers.IO) {
+                val app = applicationContext
+                InkShelfDiscoverRefreshWorker.schedule(app)
+                InkShelf2ReleaseRadarWorker.schedule(app)
+                if (BuildConfig.INCLUDE_UPDATER) eu.kanade.tachiyomi.data.updater.AppUpdateJob.setupTask(app)
+                eu.kanade.tachiyomi.extension.ExtensionUpdateJob.setupTask(app)
+                eu.kanade.tachiyomi.data.library.LibraryUpdateJob.setupTask(app, keepExisting = true)
+            }
+        }
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, window.decorView).apply {
             isAppearanceLightStatusBars = false
             isAppearanceLightNavigationBars = false
         }
 
+        ArcPerformance.mark(activityStartedAt, "Before composition")
         setContent {
             val pageState = rememberSaveableStateHolder()
             val openedFromDownloadNotice = intent.action == ACTION_SHOW_DOWNLOADS
@@ -603,6 +614,9 @@ class InkShelf2Activity : AppCompatActivity() {
             // Populate the 2.0 bell when the app starts; use the existing
             // extension repository manager, not a duplicate HTTP client.
             LaunchedEffect(Unit) {
+                while (!initialShellReady && SystemClock.elapsedRealtime() - activityStartedAt < 8_000L) {
+                    delay(100L)
+                }
                 if (InkShelfDataSaver.allowsAutomaticNetwork(applicationContext) && preferences.extensionRepos().get().isNotEmpty()) {
                     checkingExtensionUpdates = true
                     try {
@@ -835,6 +849,7 @@ class InkShelf2Activity : AppCompatActivity() {
                 // Share one local snapshot across all three screens. If one
                 // query fails, preserve the existing independent error recovery.
                 val snapshotStarted = SystemClock.elapsedRealtime()
+                ArcPerformance.mark(activityStartedAt, "First snapshot started")
                 val libraryRows = try {
                     engine.loadLibraryRows()
                 } catch (cancel: CancellationException) {
@@ -889,6 +904,7 @@ class InkShelf2Activity : AppCompatActivity() {
                 if (refreshedDiscover != null) discover = refreshedDiscover
 
                 if (!initialShellReady) {
+                    ArcPerformance.mark(activityStartedAt, "Snapshot published")
                     // The visible Coil image request loads artwork on demand.
                     // Never delay entry for a network image or decode it twice.
                     // Give the static first frame a chance to compose.
