@@ -1,0 +1,54 @@
+name: Refresh ARC video catalogue
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/refresh_video_catalogue.py'
+      - '.github/workflows/refresh_video_catalogue.yml'
+  schedule:
+    - cron: '27 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: arc-video-catalogue
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Refresh public Comicstorian video references
+        id: refresh
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+        run: python3 scripts/refresh_video_catalogue.py _site
+      - name: Publish temporary site artifact
+        if: always() && (steps.refresh.outcome == 'success' || steps.refresh.outcome == 'failure')
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+          retention-days: 1
+
+  deploy:
+    if: always() && (needs.generate.result == 'success' || needs.generate.result == 'failure')
+    needs: generate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy catalogue to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
