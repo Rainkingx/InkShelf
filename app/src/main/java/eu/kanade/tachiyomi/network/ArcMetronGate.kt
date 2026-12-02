@@ -24,7 +24,7 @@ import java.util.concurrent.TimeUnit
  * Per-install safety policy. Metron's account-wide allowance is authoritative.
  * Never reset a cooldown on token change, navigation, restart, or manual refresh.
  * The two ARC packages cannot share private Android preferences; both start
- * disabled after this migration, and Dev has a smaller budget.
+ * disabled after this migration, and each has a conservative rolling daily budget.
  */
 internal object ArcMetronPolicy {
     const val MINUTE = 60_000L
@@ -78,7 +78,7 @@ internal object ArcMetronGate {
     private const val PREFS = "arc_metron_safety_v1"
     private val mutex = Mutex()
     private val interval = if (BuildConfig.DEBUG) 12_000L else 8_000L
-    private val budget = if (BuildConfig.DEBUG) 30 else 120
+    private const val budget = 500
     @Volatile private var volatileBlock = 0L
     private val foregroundState = MutableStateFlow(false)
     val foreground = foregroundState.asStateFlow()
