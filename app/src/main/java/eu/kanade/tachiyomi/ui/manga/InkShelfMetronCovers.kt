@@ -7,7 +7,10 @@ import android.content.Context
 import android.net.Uri
 import eu.kanade.tachiyomi.data.database.models.Manga
 import eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2MetronTokenStore
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
@@ -24,29 +27,55 @@ import java.util.Locale
  * its publication start year. If several different volumes match and no year
  * is known, use the extension cover instead. No guesswork and no scraping.
  *
- * The series issue list is fetched once and cached for a day rather than
+ * Verified issue covers are cached for a week rather than
  * asking Metron for every visible RecyclerView row.
  */
 internal object InkShelfMetronCovers {
     // Bump version so old failed title matches cannot keep masking correct covers.
     private const val CACHE_PREFS = "inkshelf_metron_covers_v3"
-    private const val CACHE_OK_MS = 24L * 60L * 60L * 1000L
+    private const val CACHE_OK_MS = 7L * 24L * 60L * 60L * 1000L
     private const val CACHE_MISS_MS = 60L * 60L * 1000L
 
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Any()
     private val cache = mutableMapOf<String, Entry>()
-    private val failureUntil = mutableMapOf<String, Long>()
-    private data class Listener(val number: Int, val onFound: (String) -> Unit, val onFinished: () -> Unit)
-    private val pending = mutableMapOf<String, MutableList<Listener>>()
-    // Covers discovered on an early Metron page stay available to newly
-    // composed rows while later metadata pages are still loading.
-    private val inFlightCovers = mutableMapOf<String, Map<Int, String>>()
+    private val failedUntil = mutableMapOf<String, Long>()
+    private const val FAILURE_COOLDOWN_MS = 5L * 60L * 1000L
+    private class Listener(
+        val number: Int,
+        private val onFound: (String) -> Unit,
+        private val onFinished: () -> Unit,
+    ) {
+        @Volatile var active = true
+        // Only accessed under lock.
+        var key: String? = null
+        fun found(url: String) { if (active) onFound(url) }
+        fun finished() { if (active) onFinished() }
+    }
+    private class Batch(val listeners: MutableList<Listener>) {
+        var job: Job? = null
+        var covers: Map<Int, String> = emptyMap()
+    }
+    private val pending = mutableMapOf<String, Batch>()
+
+    /** Disposing the last interested row cancels queued and active network work. */
+    private fun unsubscribe(listener: Listener) {
+        val job = synchronized(lock) {
+            listener.active = false
+            val key = listener.key ?: return
+            val batch = pending[key] ?: return
+            if (!batch.listeners.remove(listener) || batch.listeners.isNotEmpty()) return
+            pending.remove(key)
+            batch.job
+        }
+        job?.cancel()
+    }
 
     private data class Entry(
         val expiresAt: Long,
         val covers: Map<Int, String>,
+        val missingExpiresAt: Long = expiresAt,
     )
 
     private fun configuredToken(context: Context): String? =
@@ -87,11 +116,10 @@ internal object InkShelfMetronCovers {
         issueNumber: Int,
         anchorIssueNumber: Int? = null,
         onFound: (String) -> Unit,
-    ) {
+    ): () -> Unit =
         requestIssueCover(context, manga.title, issueNumber, anchorIssueNumber, onFound = onFound)
-    }
 
-    /** Metadata-only entry point for event issues; uses the same series cache as Discover. */
+    /** Metadata-only subscription; callers may dispose it when their row leaves the screen. */
     fun requestIssueCover(
         context: Context,
         title: String,
@@ -99,111 +127,147 @@ internal object InkShelfMetronCovers {
         anchorIssueNumber: Int? = null,
         onFinished: () -> Unit = {},
         onFound: (String) -> Unit,
+    ): () -> Unit {
+        val listener = Listener(issueNumber, onFound, onFinished)
+        scope.launch {
+            requestIssueCoverOnIo(context.applicationContext, title, anchorIssueNumber, listener)
+        }
+        return { unsubscribe(listener) }
+    }
+
+    private suspend fun requestIssueCoverOnIo(
+        context: Context,
+        title: String,
+        anchorIssueNumber: Int?,
+        listener: Listener,
     ) {
-        if (issueNumber !in 1..999) {
-            onFinished()
+        if (!listener.active) return
+        val issueNumber = listener.number
+        if (issueNumber !in 1..999 ||
+            (!InkShelf2MetronTokenStore(context).hasToken() &&
+                !InkShelfMetronCredentials.isConfigured(context))) {
+            withContext(Dispatchers.Main) { listener.finished() }
             return
         }
-        // Avoid decrypting the Android Keystore token for every row on the UI
-        // thread. The actual credential is read once on Dispatchers.IO.
-        if (!InkShelf2MetronTokenStore(context).hasToken() &&
-            !InkShelfMetronCredentials.isConfigured(context)) {
-            onFinished()
-            return
-        }
-        val appContext = context.applicationContext
         val cleanTitle = seriesTitle(title)
         if (cleanTitle.length < 3) {
-            onFinished()
+            withContext(Dispatchers.Main) { listener.finished() }
             return
         }
         val year = publicationYear(title)
         val anchor = anchorIssueNumber?.takeIf { it in 1..999 }
         val key = "${normalized(cleanTitle)}|${year ?: "unknown"}|${anchor ?: "unanchored"}"
-        // Only a completely disambiguated title/year may be shared across different anchors.
         val sharedKey = year?.let { "${normalized(cleanTitle)}|$it|verified-unique" }
-        val listener = Listener(issueNumber, onFound, onFinished)
         var cachedUrl: String? = null
         var inFlightUrl: String? = null
-        var shouldFetch = false
+        var startJob: Job? = null
         var hadCache = false
         synchronized(lock) {
+            // A row can disappear before its IO registration has run.
+            if (!listener.active) return
             val now = System.currentTimeMillis()
             val shared = sharedKey?.let { alias ->
-                (cache[alias] ?: loadCache(appContext, alias)?.also { cache[alias] = it })
+                (cache[alias] ?: loadCache(context, alias)?.also { cache[alias] = it })
                     ?.takeIf { it.expiresAt > now && it.covers.containsKey(issueNumber) }
             }
-            val entry = shared ?: cache[key] ?: loadCache(appContext, key)?.also { cache[key] = it }
-            failureUntil.entries.removeAll { it.value <= now }
-            if ((entry != null && entry.expiresAt > now) || (failureUntil[key] ?: 0L) > now || !ArcMetronGate.canRequest(appContext)) {
+            val entry = shared ?: cache[key] ?: loadCache(context, key)?.also { cache[key] = it }
+            val known = entry?.covers?.get(issueNumber)
+            failedUntil.entries.removeAll { it.value <= now }
+            if ((entry != null && entry.expiresAt > now &&
+                    (known != null || entry.missingExpiresAt > now)) ||
+                (failedUntil[key] ?: 0L) > now || !ArcMetronGate.canRequest(context)) {
                 hadCache = true
-                cachedUrl = entry?.covers?.get(issueNumber)
+                cachedUrl = known
             } else {
-                val listeners = pending[key]
-                if (listeners != null) {
-                    listeners.add(listener)
-                    inFlightUrl = inFlightCovers[key]?.get(issueNumber)
+                inFlightUrl = known
+                listener.key = key
+                val batch = pending[key]
+                if (batch != null) {
+                    batch.listeners.add(listener)
+                    inFlightUrl = batch.covers[issueNumber] ?: inFlightUrl
                 } else {
-                    pending[key] = mutableListOf(listener)
-                    inFlightCovers[key] = emptyMap()
-                    shouldFetch = true
+                    val created = Batch(mutableListOf(listener))
+                    pending[key] = created
+                    // Assign the job before releasing the lock, so disposal
+                    // can cancel even a lookup that has not started.
+                    created.job = scope.launch(start = CoroutineStart.LAZY) {
+                        fetchBatch(context, key, sharedKey, cleanTitle, year, anchor, created)
+                    }
+                    startJob = created.job
                 }
             }
         }
+        startJob?.start()
         if (hadCache) {
-            cachedUrl?.let(onFound)
-            onFinished()
-            return
+            withContext(Dispatchers.Main) {
+                cachedUrl?.let(listener::found)
+                listener.finished()
+            }
+        } else {
+            inFlightUrl?.let { url -> withContext(Dispatchers.Main) { listener.found(url) } }
         }
-        inFlightUrl?.let(onFound)
-        if (!shouldFetch) return
+    }
 
-        scope.launch {
-            val token = configuredToken(appContext)
-            // Deliver the first matching issue covers as soon as that Metron
-            // page is parsed. Don't wait for up to three pages (and their
-            // rate-limit pauses) to finish.
-            val result = if (token.isNullOrBlank()) null else
-                runCatching {
-                    lookupSeriesIssues(appContext, cleanTitle, year, token, anchor) { partial ->
-                        synchronized(lock) {
-                            if (pending.containsKey(key)) inFlightCovers[key] = partial
-                        }
-                        withContext(Dispatchers.Main) {
-                            val listeners = synchronized(lock) {
-                                pending[key]?.toList().orEmpty()
-                            }
-                            listeners.forEach { listener ->
-                                partial[listener.number]?.let(listener.onFound)
-                            }
+    private suspend fun fetchBatch(
+        context: Context,
+        key: String,
+        sharedKey: String?,
+        cleanTitle: String,
+        year: Int?,
+        anchor: Int?,
+        batch: Batch,
+    ) {
+        val result = try {
+            val token = configuredToken(context)
+            if (token.isNullOrBlank()) null else
+                lookupSeriesIssues(context, cleanTitle, year, token, anchor) { partial ->
+                    val listeners = synchronized(lock) {
+                        if (pending[key] !== batch) emptyList() else {
+                            batch.covers = partial
+                            batch.listeners.toList()
                         }
                     }
-                }.getOrNull()
-            // A bad token, outage or rate limit must not become a long-lived
-            // missing-cover entry. Keep previously delivered covers visible.
-            val entry = result?.let { lookup ->
-                Entry(
-                    System.currentTimeMillis() + if (lookup.covers.isEmpty()) CACHE_MISS_MS else CACHE_OK_MS,
-                    lookup.covers,
-                )
-            }
-            if (entry != null) saveCache(appContext, key, entry)
-            val share = result?.uniqueEdition == true && entry != null && entry.covers.isNotEmpty() && sharedKey != null
-            if (share && entry != null && sharedKey != null) saveCache(appContext, sharedKey, entry)
-            val listeners = synchronized(lock) {
-                if (entry != null) {
-                    cache[key] = entry
-                    failureUntil.remove(key)
-                } else failureUntil[key] = System.currentTimeMillis() + 5 * 60_000L
-                if (share && entry != null && sharedKey != null) cache[sharedKey] = entry
-                inFlightCovers.remove(key)
-                pending.remove(key).orEmpty()
-            }
-            withContext(Dispatchers.Main) {
-                listeners.forEach { listener ->
-                    entry?.covers?.get(listener.number)?.let(listener.onFound)
-                    listener.onFinished()
+                    withContext(Dispatchers.Main) {
+                        listeners.forEach { listener ->
+                            partial[listener.number]?.let(listener::found)
+                        }
+                    }
                 }
+        } catch (cancel: CancellationException) {
+            // Navigation is not an API failure or a missing cover.
+            throw cancel
+        } catch (_: Exception) {
+            null
+        }
+        val entry = result?.let { lookup ->
+            val now = System.currentTimeMillis()
+            Entry(now + if (lookup.covers.isEmpty()) CACHE_MISS_MS else CACHE_OK_MS,
+                lookup.covers, now + CACHE_MISS_MS)
+        }
+        val share = result?.uniqueEdition == true && entry != null &&
+            entry.covers.isNotEmpty() && sharedKey != null
+        val listeners = synchronized(lock) {
+            // An old cancelled batch must not remove a newly queued lookup
+            // for the same title or overwrite its cache.
+            if (pending[key] !== batch) return
+            if (entry != null) {
+                cache[key] = entry
+                failedUntil.remove(key)
+                runCatching { saveCache(context, key, entry) }
+                if (share && sharedKey != null) {
+                    cache[sharedKey] = entry
+                    runCatching { saveCache(context, sharedKey, entry) }
+                }
+            } else {
+                failedUntil[key] = System.currentTimeMillis() + FAILURE_COOLDOWN_MS
+            }
+            pending.remove(key)
+            batch.listeners.toList()
+        }
+        withContext(Dispatchers.Main) {
+            listeners.forEach { listener ->
+                entry?.covers?.get(listener.number)?.let(listener::found)
+                listener.finished()
             }
         }
     }
@@ -445,13 +509,15 @@ internal object InkShelfMetronCovers {
                 if (validImageUrl(url)) put(number, url)
             }
         }
-        Entry(root.optLong("expires", 0L), map)
+        val expires = root.optLong("expires", 0L)
+        Entry(expires, map, root.optLong("missingExpires", expires))
     }.getOrNull()
 
     private fun saveCache(context: Context, key: String, entry: Entry) {
         val images = JSONObject()
         entry.covers.forEach { (number, url) -> images.put(number.toString(), url) }
-        val data = JSONObject().put("expires", entry.expiresAt).put("covers", images)
+        val data = JSONObject().put("expires", entry.expiresAt)
+            .put("missingExpires", entry.missingExpiresAt).put("covers", images)
         prefs(context).edit().putString(key, data.toString()).apply()
     }
 }

@@ -2045,7 +2045,7 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
                     MaterialMenuSheet.MenuSheetItem(
                         5,
                         R.drawable.ic_outline_photo_24dp,
-                        R.string.set_second_page_as_cover,
+                        R.string.arc_set_second_series_cover,
                     ),
                     MaterialMenuSheet.MenuSheetItem(
                         0,
@@ -2060,7 +2060,7 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
                     MaterialMenuSheet.MenuSheetItem(
                         2,
                         R.drawable.ic_photo_24dp,
-                        R.string.set_first_page_as_cover,
+                        R.string.arc_set_first_series_cover,
                     ),
                     MaterialMenuSheet.MenuSheetItem(
                         6,
@@ -2088,15 +2088,21 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
                     MaterialMenuSheet.MenuSheetItem(
                         2,
                         R.drawable.ic_photo_24dp,
-                        R.string.set_as_cover,
+                        R.string.arc_set_series_cover,
                     ),
                 )
             }
-        val eventItems = if (isEventReading) items + MaterialMenuSheet.MenuSheetItem(
+        val issueItems = items + MaterialMenuSheet.MenuSheetItem(
+            10, R.drawable.ic_photo_24dp,
+            if (extraPage == null) R.string.arc_set_issue_cover else R.string.arc_set_first_issue_cover,
+        ) + if (extraPage != null) listOf(MaterialMenuSheet.MenuSheetItem(
+            11, R.drawable.ic_outline_photo_24dp, R.string.arc_set_second_issue_cover,
+        )) else emptyList()
+        val eventItems = if (isEventReading) issueItems + MaterialMenuSheet.MenuSheetItem(
             8, R.drawable.ic_photo_24dp, R.string.inkshelf_set_event_cover,
         ) + if (extraPage != null) listOf(MaterialMenuSheet.MenuSheetItem(
             9, R.drawable.ic_outline_photo_24dp, R.string.inkshelf_set_second_event_cover,
-        )) else emptyList() else items
+        )) else emptyList() else issueItems
         MaterialMenuSheet(this, eventItems) { _, item ->
             when (item) {
                 0 -> shareImage(page)
@@ -2107,6 +2113,8 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
                 5 -> extraPage?.let { showSetCoverPrompt(it) }
                 8 -> setEventCover(page)
                 9 -> extraPage?.let { setEventCover(it) }
+                10 -> setIssueCover(page)
+                11 -> extraPage?.let { setIssueCover(it) }
                 6, 7 ->
                     extraPage?.let { secondPage ->
                         (viewer as? PagerViewer)?.let { viewer ->
@@ -2184,6 +2192,31 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
                         throw cancel
                     } catch (_: Exception) {
                         toast(R.string.failed_to_update_cover)
+                    }
+                }
+            }.setNegativeButton(android.R.string.cancel, null).show()
+    }
+
+    private fun setIssueCover(page: ReaderPage) {
+        if (page.status != Page.State.READY) return
+        val manga = viewModel.manga ?: return
+        val chapter = page.chapter.chapter
+        val stream = page.stream ?: return
+        materialAlertDialog()
+            .setMessage(R.string.arc_issue_cover_prompt)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                lifecycleScope.launch {
+                    try {
+                        withContext(Dispatchers.IO) {
+                            stream().use {
+                                eu.kanade.tachiyomi.data.cache.ArcIssueCoverStore.save(applicationContext, manga, chapter, it)
+                            }
+                        }
+                        toast(R.string.arc_issue_cover_saved)
+                    } catch (cancel: kotlinx.coroutines.CancellationException) {
+                        throw cancel
+                    } catch (_: Exception) {
+                        toast(R.string.arc_issue_cover_failed)
                     }
                 }
             }.setNegativeButton(android.R.string.cancel, null).show()

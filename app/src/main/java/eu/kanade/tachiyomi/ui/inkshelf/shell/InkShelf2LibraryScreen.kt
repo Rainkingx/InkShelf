@@ -271,15 +271,16 @@ internal fun InkShelf2LibraryScreen(
         )
     }
 
-    val readingCount = library.count { it.state == InkShelf2ReadingState.READING }
-    val completedCount = library.count { it.state == InkShelf2ReadingState.COMPLETED }
-    val holdCount = library.count { it.state == InkShelf2ReadingState.ON_HOLD }
+    val groups = remember(library) { library.groupBy { it.state } }
+    val readingCount = groups[InkShelf2ReadingState.READING].orEmpty().size
+    val completedCount = groups[InkShelf2ReadingState.COMPLETED].orEmpty().size
+    val holdCount = groups[InkShelf2ReadingState.ON_HOLD].orEmpty().size
 
     val visible = when (active) {
         ShelfFilter.ALL -> library
-        ShelfFilter.READING -> library.filter { it.state == InkShelf2ReadingState.READING }
-        ShelfFilter.COMPLETED -> library.filter { it.state == InkShelf2ReadingState.COMPLETED }
-        ShelfFilter.ON_HOLD -> library.filter { it.state == InkShelf2ReadingState.ON_HOLD }
+        ShelfFilter.READING -> groups[InkShelf2ReadingState.READING].orEmpty()
+        ShelfFilter.COMPLETED -> groups[InkShelf2ReadingState.COMPLETED].orEmpty()
+        ShelfFilter.ON_HOLD -> groups[InkShelf2ReadingState.ON_HOLD].orEmpty()
     }
     Column(
         modifier = Modifier.fillMaxSize().inkShelf2Atmosphere().padding(padding),

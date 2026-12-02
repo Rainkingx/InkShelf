@@ -4,6 +4,7 @@ import android.content.Context
 import eu.kanade.tachiyomi.data.database.DatabaseHelper
 import eu.kanade.tachiyomi.data.database.models.Chapter
 import eu.kanade.tachiyomi.data.database.models.Manga
+import eu.kanade.tachiyomi.data.database.models.LibraryManga
 import eu.kanade.tachiyomi.source.SourceManager
 import eu.kanade.tachiyomi.ui.home.InkShelfDailyHeroArt
 import eu.kanade.tachiyomi.ui.source.InkShelfDiscoverCache
@@ -54,7 +55,17 @@ internal class InkShelf2Engine(private val context: Context) {
         Calendar.THURSDAY, Calendar.FRIDAY, Calendar.SATURDAY, Calendar.SUNDAY,
     )
 
-    suspend fun loadHome(enabledSourceIds: Set<Long>): Home = withContext(Dispatchers.IO) {
+    /** A single raw library read can be reused by Home, Discover and Library.
+     * Keep all category memberships and progress rows; never cache across refreshes. */
+    suspend fun loadLibraryRows(): List<LibraryManga> = withContext(Dispatchers.IO) {
+        database.getLibraryMangas().executeAsBlocking()
+    }
+
+    suspend fun loadHome(
+        enabledSourceIds: Set<Long>,
+        sharedDiscover: Discover? = null,
+        libraryRows: List<LibraryManga>? = null,
+    ): Home = withContext(Dispatchers.IO) {
         val history = runCatching {
             database.getRecentMangaLimit("", 0, false).executeAsBlocking()
                 .asSequence()
@@ -71,10 +82,10 @@ internal class InkShelf2Engine(private val context: Context) {
                 }.toList()
         }.getOrDefault(emptyList())
 
-        val discover = loadDiscoverDirect(enabledSourceIds)
-        val saved = runCatching {
+        val saved = libraryRows?.filter { it.favorite } ?: runCatching {
             database.getLibraryMangas().executeAsBlocking().filter { it.favorite }
         }.getOrDefault(emptyList())
+        val discover = sharedDiscover ?: loadDiscoverDirect(enabledSourceIds, saved)
 
         val classics = InkShelf2ClassicPicks.load(context, enabledSourceIds)
         val dayStamp = InkShelf2DailyRotation.localDayStamp()
@@ -83,14 +94,14 @@ internal class InkShelf2Engine(private val context: Context) {
         val selectionOrder = listOf(Calendar.MONDAY, Calendar.FRIDAY, Calendar.SATURDAY, Calendar.SUNDAY,
             Calendar.TUESDAY, Calendar.WEDNESDAY, Calendar.THURSDAY)
         val days = selectionOrder.map { day ->
+            val curated = InkShelf2CuratedCatalogue.load(context, day, enabledSourceIds)
             val picks = InkShelf2DailyRotation.select(
                 day = day,
                 dayStamp = dayStamp,
-                newest = if (day == Calendar.WEDNESDAY) discover.newest +
-                    InkShelf2CuratedCatalogue.load(context, day, enabledSourceIds) else discover.newest,
+                newest = if (day == Calendar.WEDNESDAY) discover.newest + curated else discover.newest,
                 trending = discover.trending,
                 personal = discover.recommended,
-                library = saved + InkShelf2CuratedCatalogue.load(context, day, enabledSourceIds) +
+                library = saved + curated +
                     (if (day == Calendar.THURSDAY) classics else emptyList()),
                 enabledSourceIds = enabledSourceIds,
                 usedAcrossDays = usedAcrossDays,
@@ -118,8 +129,8 @@ internal class InkShelf2Engine(private val context: Context) {
         InkShelf2CuratedCatalogue.refresh(context, sourceManager.getCatalogueSources()
             .filter { it.id in enabledSourceIds && it.id !in InkShelf2ExtensionPause.pausedSourceIds() })
 
-    suspend fun loadLibrary(): List<InkShelf2LibraryItem> =
-        loadInkShelf2Library(database)
+    suspend fun loadLibrary(libraryRows: List<LibraryManga>? = null): List<InkShelf2LibraryItem> =
+        loadInkShelf2Library(database, libraryRows)
 
     suspend fun mangaById(id: Long): Manga? = withContext(Dispatchers.IO) {
         if (id <= 0) null else runCatching { database.getManga(id).executeAsBlocking() }.getOrNull()
@@ -146,10 +157,17 @@ internal class InkShelf2Engine(private val context: Context) {
         }.getOrDefault(emptyList())
     }
 
-    suspend fun loadDiscover(enabledSourceIds: Set<Long>? = null): Discover =
-        withContext(Dispatchers.IO) { loadDiscoverDirect(enabledSourceIds) }
+    suspend fun loadDiscover(
+        enabledSourceIds: Set<Long>? = null,
+        libraryRows: List<LibraryManga>? = null,
+    ): Discover = withContext(Dispatchers.IO) {
+        loadDiscoverDirect(enabledSourceIds, libraryRows?.filter { it.favorite })
+    }
 
-    private fun loadDiscoverDirect(enabledSourceIds: Set<Long>? = null): Discover {
+    private fun loadDiscoverDirect(
+        enabledSourceIds: Set<Long>? = null,
+        savedManga: List<Manga>? = null,
+    ): Discover {
         val pausedIds = InkShelf2ExtensionPause.pausedSourceIds()
         // Only restore rows backed by currently enabled extensions. Filtering
         // inside the cache loader prevents disabled XOXO entries from being
@@ -179,7 +197,7 @@ internal class InkShelf2Engine(private val context: Context) {
             recommended = raw.recommended.filterNot { it.source in pausedIds },
             recommendationDetails = raw.recommendationDetails.filterNot { it.manga.source in pausedIds },
         )
-        val saved = runCatching { database.getLibraryMangas().executeAsBlocking() }
+        val saved = savedManga ?: runCatching { database.getLibraryMangas().executeAsBlocking() }
             .getOrDefault(emptyList()).filter { it.favorite }
         val balanced = InkShelf2SourceBalance.balanceDiscover(active, sourceNames, saved)
         // An older cache may contain only XOXO recommendations. Until the

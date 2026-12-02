@@ -164,7 +164,7 @@ internal fun InkShelf2SpotlightEventScreen(
         }
     }
 
-    val related = InkShelf2Spotlight.related(event, relatedFeed)
+    val related = InkShelf2Spotlight.related(event, relatedFeed.filterNot { it.isVideo })
     LazyColumn(
         modifier = Modifier.fillMaxSize().inkShelf2Atmosphere(),
         contentPadding = PaddingValues(
@@ -398,6 +398,10 @@ internal fun InkShelf2SpotlightEventScreen(
             }
         }
 
+        item(key = "spotlight-beyond-panels") {
+            ArcBeyondPanelsShelf(event.title, ArcVideoSubject.EVENT,
+                subjectId = event.id, modifier = Modifier.padding(horizontal = 16.dp))
+        }
         item(key = "pulse-title") {
             Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                 Text("In The Pulse", color = InkShelf2Colors.Text,

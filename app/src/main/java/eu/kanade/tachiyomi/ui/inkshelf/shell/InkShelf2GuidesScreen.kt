@@ -98,6 +98,7 @@ internal fun InkShelf2GuidesScreen(
     onDownloadIssues: (Int, List<InkShelf2GuideIssue>) -> Unit = { _, _ -> },
     downloadingGuideId: Int? = null,
     prefetchedEventCovers: Map<Int, String> = emptyMap(),
+    onCatalogueVisibleChange: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     var catalogueRevision by remember { mutableStateOf(0) }
@@ -130,6 +131,10 @@ internal fun InkShelf2GuidesScreen(
     var chosenId by rememberSaveable(initialGuideId) { mutableStateOf(initialGuideId) }
     var relatedBackStack by rememberSaveable(initialGuideId) { mutableStateOf("") }
     val chosen = installed.firstOrNull { it.id == chosenId }
+    DisposableEffect(chosenId) {
+        onCatalogueVisibleChange(chosenId == null)
+        onDispose { onCatalogueVisibleChange(false) }
+    }
     fun closeGuide() {
         val previous = relatedBackStack.substringAfterLast('|').toIntOrNull()
         if (previous != null) {
@@ -160,7 +165,7 @@ internal fun InkShelf2GuidesScreen(
     val verifiedStarted = (started + progress.filterValues { it.readIds.isNotEmpty() || it.partialIds.isNotEmpty() }.keys)
         .intersect(catalogue.map { it.id }.toSet())
     val connected = InkShelf2GuidesData.configured(context)
-    // Shell-owned prefetch continues while navigating through event details.
+    // Catalogue artwork warming is suspended when a detail page is open.
     BackHandler(enabled = chosen != null || shelf != null) {
         if (chosen != null) {
             guideRevision++
@@ -564,20 +569,11 @@ private fun InkShelf2GuideDetails(
     var resetting by remember(guide.id) { mutableStateOf(false) }
     var hideRead by remember(guide.id) { mutableStateOf(InkShelf2GuidesData.displayOption(context, guide.id, "hide_read")) }
     var spoilerSafe by remember(guide.id) { mutableStateOf(InkShelf2GuidesData.displayOption(context, guide.id, "spoilers")) }
-    var localArtwork by remember(guide.id) { mutableStateOf<Map<Int, String>>(emptyMap()) }
-    var artworkReady by remember(guide.id, all, refreshEpoch) { mutableStateOf(false) }
-    LaunchedEffect(guide.id, all, refreshEpoch) {
-        if (all.isNotEmpty()) {
-            try {
-                localArtwork = InkShelf2CachedGuideArtwork.load(all)
-            } catch (cancel: CancellationException) {
-                throw cancel
-            } catch (_: Exception) {
-                localArtwork = emptyMap()
-            } finally {
-                artworkReady = true
-            }
-        }
+    var localArtwork by remember(guide.id, all, refreshEpoch) {
+        mutableStateOf<Map<Int, String>>(emptyMap())
+    }
+    var artworkCheckedIds by remember(guide.id, all, refreshEpoch) {
+        mutableStateOf<Set<Int>>(emptySet())
     }
     if (confirmReset) {
         AlertDialog(
@@ -638,9 +634,28 @@ private fun InkShelf2GuideDetails(
     }
     val selected = InkShelf2GuideReadingSelection.issuesForMode(all, essential)
     val visibleIssues = if (hideRead) selected.filterNot { it.id.toString() in readIds } else selected
-    // Only batch series with multiple needed covers. One-off tie-ins use one exact request.
-    val multiIssueSeries = remember(selected) {
-        selected.mapNotNull(InkShelf2GuidesData::issueArtworkKey)
+    // Retain the full reading order for resume, progress and downloads.
+    // Only display and prepare artwork for the current three-issue window.
+    var displayedIssueCount by remember(guide.id, essential, hideRead) { mutableStateOf(3) }
+    val displayedIssues = remember(visibleIssues, displayedIssueCount) {
+        visibleIssues.take(displayedIssueCount)
+    }
+    LaunchedEffect(guide.id, all, displayedIssues, refreshEpoch) {
+        val unchecked = displayedIssues.filter { it.id !in artworkCheckedIds }
+        if (unchecked.isNotEmpty()) {
+            try {
+                localArtwork = localArtwork + InkShelf2CachedGuideArtwork.load(context, unchecked)
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                // Allow exact Metron fallback if the local lookup fails.
+            }
+            artworkCheckedIds = artworkCheckedIds + unchecked.map { it.id }
+        }
+    }
+    // Only batch series with multiple displayed issues. One-off tie-ins use one exact request.
+    val multiIssueSeries = remember(displayedIssues) {
+        displayedIssues.mapNotNull(InkShelf2GuidesData::issueArtworkKey)
             .groupBy { it.seriesKey }
             .filterValues { keys -> keys.map { it.number }.distinct().size > 1 }
             .keys
@@ -851,41 +866,14 @@ private fun InkShelf2GuideDetails(
                 }
             }
         }
-        if (relatedEvents.isNotEmpty()) {
-            item(key = "related-events") {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    TextButton(
-                        onClick = { relatedExpanded = !relatedExpanded },
-                        modifier = Modifier.padding(horizontal = 8.dp),
-                    ) {
-                        Text(if (relatedExpanded) "Related Events · Hide" else "Related Events · Show",
-                            color = InkShelf2Colors.AccentLight, fontSize = 13.sp)
-                    }
-                    if (relatedExpanded) {
-                        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            items(relatedEvents, key = { it.id }) { related ->
-                                InkShelf2CoverCard(
-                                    imageModel = if (spoilerSafe) null else related.imageUrl,
-                                    title = related.name,
-                                    onClick = { onRelatedEvent(related) },
-                                    badgeText = if (related.id in newEventIds) "NEW" else InkShelf2GuidesData.publicationYear(related)?.toString(),
-                                    width = 105.dp,
-                                    libraryShape = true,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
         item(key = "reading-order-title") {
             Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                 Text(if (essential) "Essential Reading" else "Complete Reading Order",
                     color = InkShelf2Colors.Text,
                     fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Text((if (hideRead) "${visibleIssues.size} of ${selected.size} shown · completed hidden"
-                    else selected.size.toString() + (if (hasMore) "+ listed issues" else " listed issues")) +
+                Text("Showing ${displayedIssues.size} of ${visibleIssues.size}" +
+                    (if (hasMore) "+" else "") + " issues" +
+                    (if (hideRead) " · completed hidden" else "") +
                     " · Tap an available issue to read",
                     color = InkShelf2Colors.Muted, fontSize = 12.sp)
             }
@@ -905,7 +893,7 @@ private fun InkShelf2GuideDetails(
                     modifier = Modifier.padding(horizontal = 16.dp), color = InkShelf2Colors.Muted, fontSize = 13.sp)
             }
         } else {
-            items(visibleIssues, key = { it.id }) { issue ->
+            items(displayedIssues, key = { it.id }) { issue ->
                 val checked = issue.id.toString() in readIds
                 Row(
                     modifier = Modifier.fillMaxWidth()
@@ -921,10 +909,12 @@ private fun InkShelf2GuideDetails(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     InkShelf2GuideIssueArtwork(
-                        issue, progress.issues[issue.id]?.coverUrl ?: localArtwork[issue.id], checked,
+                        issue, progress.issues[issue.id]?.coverUrl?.takeIf { it.startsWith("file:") }
+                            ?: localArtwork[issue.id]?.takeIf { it.startsWith("file:") }
+                            ?: progress.issues[issue.id]?.coverUrl ?: localArtwork[issue.id], checked,
                         batch = InkShelf2GuidesData.issueArtworkKey(issue)?.seriesKey in multiIssueSeries,
                         allowArtwork = !spoilerSafe || checked,
-                        allowLookup = artworkReady && progressReady,
+                        allowLookup = issue.id in artworkCheckedIds && progressReady,
                     )
                     Icon(
                         Icons.Outlined.CheckCircleOutline,
@@ -975,14 +965,58 @@ private fun InkShelf2GuideDetails(
                 }
             }
         }
-        if (hasMore && !loading) {
-            item {
+        if (displayedIssues.size < visibleIssues.size || (hasMore && !loading)) {
+            item(key = "event-see-more-issues") {
                 InkShelf2ActionButton(
-                    label = "LOAD MORE ISSUES",
-                    onClick = { scope.launch { loadPage() } },
+                    label = "See More Issues",
+                    onClick = {
+                        if (displayedIssues.size < visibleIssues.size) {
+                            displayedIssueCount = (displayedIssueCount + 3).coerceAtMost(visibleIssues.size)
+                        } else if (hasMore) {
+                            scope.launch {
+                                loadPage()
+                                displayedIssueCount += 3
+                            }
+                        }
+                    },
                     outlined = true,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                 )
+            }
+        }
+        if (!spoilerSafe && guide.type != "CUSTOM") {
+            item(key = "event-beyond-panels") {
+                ArcBeyondPanelsShelf(guide.name, ArcVideoSubject.EVENT,
+                    subjectId = guide.batcaveSlug, modifier = Modifier.padding(horizontal = 16.dp),
+                    contextText = guide.description)
+            }
+        }
+        if (relatedEvents.isNotEmpty()) {
+            item(key = "related-events") {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    TextButton(
+                        onClick = { relatedExpanded = !relatedExpanded },
+                        modifier = Modifier.padding(horizontal = 8.dp),
+                    ) {
+                        Text(if (relatedExpanded) "Related Events · Hide" else "Related Events · Show",
+                            color = InkShelf2Colors.AccentLight, fontSize = 13.sp)
+                    }
+                    if (relatedExpanded) {
+                        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            items(relatedEvents, key = { it.id }) { related ->
+                                InkShelf2CoverCard(
+                                    imageModel = if (spoilerSafe) null else related.imageUrl,
+                                    title = related.name,
+                                    onClick = { onRelatedEvent(related) },
+                                    badgeText = if (related.id in newEventIds) "NEW" else InkShelf2GuidesData.publicationYear(related)?.toString(),
+                                    width = 105.dp,
+                                    libraryShape = true,
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -1007,7 +1041,7 @@ private fun InkShelf2GuideIssueArtwork(
     var batchFinished by remember(issue, sourceCover, batch) { mutableStateOf(!batch) }
     DisposableEffect(issue, sourceCover, batch, allowArtwork, allowLookup) {
         var active = true
-        if (allowArtwork && allowLookup && cover == null && batch && key != null) {
+        val cancelRequest = if (allowArtwork && allowLookup && cover == null && batch && key != null) {
             batchFinished = false
             InkShelfMetronCovers.requestIssueCover(
                 context = context,
@@ -1019,8 +1053,14 @@ private fun InkShelf2GuideIssueArtwork(
                     if (active) cover = url
                 },
             )
-        } else batchFinished = true
-        onDispose { active = false }
+        } else {
+            batchFinished = true
+            null
+        }
+        onDispose {
+            active = false
+            cancelRequest?.invoke()
+        }
     }
     LaunchedEffect(issue, sourceCover, batchFinished, allowArtwork, allowLookup) {
         if (allowArtwork && allowLookup && batchFinished && cover == null && key != null) {

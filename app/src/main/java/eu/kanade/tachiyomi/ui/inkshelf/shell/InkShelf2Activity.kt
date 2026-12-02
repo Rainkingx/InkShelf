@@ -25,8 +25,6 @@ import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import android.os.SystemClock
 import android.view.ViewTreeObserver
-import coil.imageLoader
-import coil.request.ImageRequest
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -78,7 +76,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.CancellationException
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -244,8 +241,11 @@ class InkShelf2Activity : AppCompatActivity() {
     private var cinematicSplash: InkShelf2CinematicSplash? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val activityStartedAt = SystemClock.elapsedRealtime()
         super.onCreate(savedInstanceState)
         initialShellReady = false
+        ArcPerformance.begin(activityStartedAt)
+        ArcPerformance.mark(activityStartedAt, "Activity initialization")
         val splashStartedAt = SystemClock.elapsedRealtime()
         val firstProcessLaunch = InkShelf2CinematicSplash.claimColdStart()
         val motionAllowed = android.os.Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled()
@@ -279,19 +279,29 @@ class InkShelf2Activity : AppCompatActivity() {
         SecureActivityDelegate.setSecure(this)
         // Restore the selected 2.0 palette before first composition (no purple flash).
         InkShelf2Themes.restore(this)
-        // Keep the same six-hour Discover feed refresh when users launch only
-        // the new Compose shell. KEEP ensures no duplicate workers are created.
-        InkShelfDiscoverRefreshWorker.schedule(applicationContext)
-        InkShelf2ReleaseRadarWorker.schedule(applicationContext)
-        if (BuildConfig.INCLUDE_UPDATER) eu.kanade.tachiyomi.data.updater.AppUpdateJob.setupTask(applicationContext)
-        eu.kanade.tachiyomi.extension.ExtensionUpdateJob.setupTask(applicationContext)
-        eu.kanade.tachiyomi.data.library.LibraryUpdateJob.setupTask(applicationContext, keepExisting = true)
+        // Existing workers remain scheduled. Register/update them after the
+        // first local snapshot, away from the startup/UI thread. The timeout
+        // also covers a failed or exceptionally slow first snapshot.
+        lifecycleScope.launch {
+            while (!initialShellReady && SystemClock.elapsedRealtime() - activityStartedAt < 8_000L) {
+                delay(100L)
+            }
+            withContext(Dispatchers.IO) {
+                val app = applicationContext
+                InkShelfDiscoverRefreshWorker.schedule(app)
+                InkShelf2ReleaseRadarWorker.schedule(app)
+                if (BuildConfig.INCLUDE_UPDATER) eu.kanade.tachiyomi.data.updater.AppUpdateJob.setupTask(app)
+                eu.kanade.tachiyomi.extension.ExtensionUpdateJob.setupTask(app)
+                eu.kanade.tachiyomi.data.library.LibraryUpdateJob.setupTask(app, keepExisting = true)
+            }
+        }
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, window.decorView).apply {
             isAppearanceLightStatusBars = false
             isAppearanceLightNavigationBars = false
         }
 
+        ArcPerformance.mark(activityStartedAt, "Before composition")
         setContent {
             val pageState = rememberSaveableStateHolder()
             val openedFromDownloadNotice = intent.action == ACTION_SHOW_DOWNLOADS
@@ -602,6 +612,9 @@ class InkShelf2Activity : AppCompatActivity() {
             // Populate the 2.0 bell when the app starts; use the existing
             // extension repository manager, not a duplicate HTTP client.
             LaunchedEffect(Unit) {
+                while (!initialShellReady && SystemClock.elapsedRealtime() - activityStartedAt < 8_000L) {
+                    delay(100L)
+                }
                 if (InkShelfDataSaver.allowsAutomaticNetwork(applicationContext) && preferences.extensionRepos().get().isNotEmpty()) {
                     checkingExtensionUpdates = true
                     try {
@@ -734,9 +747,40 @@ class InkShelf2Activity : AppCompatActivity() {
 
             var home by remember { mutableStateOf<InkShelf2Engine.Home?>(null) }
             val eventCoverUpdates = emptyMap<Int, String>()
+            var eventCatalogueVisible by remember { mutableStateOf(false) }
             // No bulk Metron prefetch; visible cards use cached or on-demand artwork.
             var library by remember { mutableStateOf<List<InkShelf2LibraryItem>>(emptyList()) }
             var discover by remember { mutableStateOf<InkShelf2Engine.Discover?>(null) }
+            // CPU-heavy editorial ranking must never run in composition or
+            // compete with the first Home frame. Retain the last shelves on
+            // refresh, but immediately discard them when enabled sources change.
+            var curatedShelves by remember(enabledSourceIds) {
+                mutableStateOf<List<InkShelf2DiscoverCuration.Shelf>>(emptyList())
+            }
+            var curatedLoading by remember(enabledSourceIds) { mutableStateOf(true) }
+            val curationDay = InkShelf2DailyRotation.localDayStamp()
+            LaunchedEffect(discover, library, enabledSourceIds, curationDay) {
+                curatedLoading = true
+                try {
+                    while (!initialShellReady && SystemClock.elapsedRealtime() - activityStartedAt < 8_000L) {
+                        delay(100L)
+                    }
+                    val cachedDiscover = discover
+                    val cachedLibrary = library
+                    val started = SystemClock.elapsedRealtime()
+                    val shelves = withContext(Dispatchers.Default) {
+                        InkShelf2DiscoverCuration.build(cachedDiscover, cachedLibrary, enabledSourceIds)
+                    }
+                    curatedShelves = shelves
+                    ArcPerformance.recordCuration(activityStartedAt, SystemClock.elapsedRealtime() - started)
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (error: Exception) {
+                    android.util.Log.w("InkShelf2", "Discover collection preparation failed", error)
+                } finally {
+                    curatedLoading = false
+                }
+            }
             var chapters by remember { mutableStateOf<List<Chapter>>(emptyList()) }
             var manualRefreshEpoch by remember { mutableIntStateOf(0) }
             var refreshingDetails by remember { mutableStateOf(false) }
@@ -793,32 +837,57 @@ class InkShelf2Activity : AppCompatActivity() {
             }
 
             LaunchedEffect(refreshEpoch, enabledSourceIds) {
-                // Stage a complete startup snapshot before publishing it.
-                // Previously Home painted its heading while the database and
-                // Discover source cache were still loading, causing a jump.
+                // Share one local snapshot across all three screens. If one
+                // query fails, preserve the existing independent error recovery.
+                val snapshotStarted = SystemClock.elapsedRealtime()
+                ArcPerformance.mark(activityStartedAt, "First snapshot started")
+                val libraryRows = try {
+                    engine.loadLibraryRows()
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (error: Exception) {
+                    android.util.Log.w("InkShelf2", "Shared library snapshot unavailable", error)
+                    null
+                }
+                val rowsFinished = SystemClock.elapsedRealtime()
+                val refreshedDiscover = try {
+                    engine.loadDiscover(enabledSourceIds, libraryRows)
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (error: Exception) {
+                    android.util.Log.w("InkShelf2", "Discover refresh failed", error)
+                    null
+                }
+                val discoverFinished = SystemClock.elapsedRealtime()
                 val refreshedHome = try {
-                    engine.loadHome(enabledSourceIds)
+                    engine.loadHome(enabledSourceIds, refreshedDiscover, libraryRows)
                 } catch (cancel: CancellationException) {
                     throw cancel
                 } catch (error: Exception) {
                     android.util.Log.w("InkShelf2", "Home refresh failed", error)
                     null
                 }
+                val homeFinished = SystemClock.elapsedRealtime()
                 val refreshedLibrary = try {
-                    engine.loadLibrary()
+                    engine.loadLibrary(libraryRows)
                 } catch (cancel: CancellationException) {
                     throw cancel
                 } catch (error: Exception) {
                     android.util.Log.w("InkShelf2", "Library refresh failed", error)
                     null
                 }
-                val refreshedDiscover = try {
-                    engine.loadDiscover(enabledSourceIds)
-                } catch (cancel: CancellationException) {
-                    throw cancel
-                } catch (error: Exception) {
-                    android.util.Log.w("InkShelf2", "Discover refresh failed", error)
-                    null
+                val snapshotFinished = SystemClock.elapsedRealtime()
+                ArcPerformance.recordSnapshot(activityStartedAt, ArcPerformance.Snapshot(
+                    totalMs = snapshotFinished - snapshotStarted,
+                    libraryQueryMs = rowsFinished - snapshotStarted,
+                    discoverMs = discoverFinished - rowsFinished,
+                    homeMs = homeFinished - discoverFinished,
+                    libraryMs = snapshotFinished - homeFinished,
+                    complete = libraryRows != null && refreshedDiscover != null &&
+                        refreshedHome != null && refreshedLibrary != null,
+                ))
+                if (BuildConfig.DEBUG) {
+                    android.util.Log.d("ArcPerformance", "Local shell snapshot: ${snapshotFinished - snapshotStarted}ms")
                 }
 
                 if (refreshedHome != null) home = refreshedHome
@@ -826,28 +895,13 @@ class InkShelf2Activity : AppCompatActivity() {
                 if (refreshedDiscover != null) discover = refreshedDiscover
 
                 if (!initialShellReady) {
-                    // Warm today's first visible artwork so we don't replace
-                    // an empty hero with a cover moments after the splash.
-                    // Cached images return quickly; network loads have a short
-                    // timeout and must never delay entry indefinitely.
-                    val todaysHeroUrl = refreshedHome?.days?.firstOrNull {
-                        it.calendarDay == java.util.Calendar.getInstance()
-                            .get(java.util.Calendar.DAY_OF_WEEK)
-                    }?.artwork?.imageUrl
-                    if (!todaysHeroUrl.isNullOrBlank() && InkShelfDataSaver.allowsAutomaticNetwork(applicationContext)) {
-                        withTimeoutOrNull(2_500L) {
-                            withContext(Dispatchers.IO) {
-                                applicationContext.imageLoader.execute(
-                                    ImageRequest.Builder(applicationContext)
-                                        .data(todaysHeroUrl)
-                                        .build(),
-                                )
-                            }
-                        }
-                    }
+                    ArcPerformance.mark(activityStartedAt, "Snapshot published")
+                    // The visible Coil image request loads artwork on demand.
+                    // Never delay entry for a network image or decode it twice.
                     // Give the static first frame a chance to compose.
                     withFrameNanos { }
                     initialShellReady = true
+                    ArcPerformance.recordReady(activityStartedAt)
                     // A plain readiness flag does not recompose on its own.
                     // Schedule the frame that releases the pre-draw gate.
                     window.decorView.postInvalidateOnAnimation()
@@ -870,8 +924,9 @@ class InkShelf2Activity : AppCompatActivity() {
                             InkShelf2RecommendationRecovery.refresh(applicationContext, missing)
                             // The network can fail independently per source; use
                             // whatever successful cache entries were recovered.
-                            discover = engine.loadDiscover(enabledSourceIds)
-                            home = engine.loadHome(enabledSourceIds)
+                            val updated = engine.loadDiscover(enabledSourceIds)
+                            discover = updated
+                            home = engine.loadHome(enabledSourceIds, updated)
                         } catch (cancel: CancellationException) {
                             throw cancel
                         } catch (error: Exception) {
@@ -886,8 +941,9 @@ class InkShelf2Activity : AppCompatActivity() {
                     !InkShelfDataSaver.allowsAutomaticNetwork(applicationContext)) return@LaunchedEffect
                 try {
                     if (engine.refreshCuratedPicks(enabledSourceIds)) {
-                        home = engine.loadHome(enabledSourceIds)
-                        discover = engine.loadDiscover(enabledSourceIds)
+                        val updated = engine.loadDiscover(enabledSourceIds)
+                        home = engine.loadHome(enabledSourceIds, updated)
+                        discover = updated
                     }
                 } catch (cancel: CancellationException) {
                     throw cancel
@@ -1255,11 +1311,6 @@ class InkShelf2Activity : AppCompatActivity() {
                 notificationCount = extensionUpdates.size + if (BuildConfig.INCLUDE_UPDATER && availableAppUpdate != null) 1 else 0,
             ) { padding ->
                 val comic = selected
-                val curatedShelves = remember(discover, library, enabledSourceIds) {
-                    // All curated cards reuse real J2K Manga entries from
-                    // installed sources. No separate Details/reader flow.
-                    InkShelf2DiscoverCuration.build(discover, library, enabledSourceIds)
-                }
                 val trendingRank = remember(discover, enabledSourceIds) {
                     discover?.trending.orEmpty()
                         .filter { it.source in enabledSourceIds }
@@ -1513,6 +1564,8 @@ class InkShelf2Activity : AppCompatActivity() {
                             }?.reasons.orEmpty()
                         },
                         trendingRanks = trendingRank,
+                        loading = curatedLoading && selectedDiscoverShelf !in
+                            setOf("New This Week", "Recommended for You", "Trending Right Now"),
                         padding = padding,
                         onBack = { selectedDiscoverShelf = null },
                         onOpen = openComicDetails,
@@ -1626,6 +1679,7 @@ class InkShelf2Activity : AppCompatActivity() {
                         onReleaseRadar = { radarOpen = true },
                         discover = discover,
                         curatedShelves = curatedShelves,
+                        curatedLoading = curatedLoading,
                         padding = padding,
                         onOpen = openComicDetails,
                         sources = enabledSources,
@@ -1702,8 +1756,9 @@ class InkShelf2Activity : AppCompatActivity() {
                         },
                         onSeeAll = { selectedDiscoverShelf = it },
                         onRecommendationsUpdated = {
-                            discover = engine.loadDiscover(enabledSourceIds)
-                            home = engine.loadHome(enabledSourceIds)
+                            val updated = engine.loadDiscover(enabledSourceIds)
+                            discover = updated
+                            home = engine.loadHome(enabledSourceIds, updated)
                         },
                     )
                     }
@@ -1718,6 +1773,7 @@ class InkShelf2Activity : AppCompatActivity() {
                         readingError = guideReadError,
                         refreshEpoch = refreshEpoch,
                         prefetchedEventCovers = eventCoverUpdates,
+                        onCatalogueVisibleChange = { eventCatalogueVisible = it },
                         initialGuideId = libraryGuideId,
                         onCloseInitialGuide = {
                             pageState.removeState("events:$libraryGuideId")

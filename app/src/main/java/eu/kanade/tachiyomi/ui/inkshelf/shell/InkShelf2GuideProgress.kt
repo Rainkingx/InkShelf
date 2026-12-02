@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.ui.inkshelf.shell
 
 import android.content.Context
+import eu.kanade.tachiyomi.data.cache.ArcIssueCoverStore
 import eu.kanade.tachiyomi.data.database.DatabaseHelper
 import eu.kanade.tachiyomi.data.database.models.Chapter
 import eu.kanade.tachiyomi.data.database.models.Manga
@@ -103,7 +104,11 @@ internal object InkShelf2GuideProgress {
                     if (valid.isEmpty() && bound == null) null else issue.id to IssueState(
                         read = status.first,
                         partial = status.second,
-                        coverUrl = valid.firstNotNullOfOrNull { InkShelfIssueMetadata.from(it).coverUrl },
+                        coverUrl = valid.firstNotNullOfOrNull { chapter ->
+                            chapter.manga_id?.let(knownManga::get)?.let { manga ->
+                                ArcIssueCoverStore.coverUrl(context, manga, chapter)
+                            }
+                        } ?: valid.firstNotNullOfOrNull { InkShelfIssueMetadata.from(it).coverUrl },
                         boundTarget = bound,
                         targets = valid.mapNotNull { chapter ->
                             val manga = chapter.manga_id?.let(knownManga::get) ?: return@mapNotNull null

@@ -127,9 +127,11 @@ internal fun InkShelf2HomeScreen(
     val initial = slides.indexOfFirst { it.calendarDay == currentDay }.coerceAtLeast(0)
     val pager = rememberPagerState(initialPage = initial, pageCount = { slides.size.coerceAtLeast(1) })
     val scope = rememberCoroutineScope()
-    val unreadIssues = library.asSequence()
-        .filter { it.state == InkShelf2ReadingState.READING }
-        .sumOf { (it.totalChapters - it.readChapters).coerceAtLeast(0) }
+    val unreadIssues = remember(library) {
+        library.asSequence()
+            .filter { it.state == InkShelf2ReadingState.READING }
+            .sumOf { (it.totalChapters - it.readChapters).coerceAtLeast(0) }
+    }
     // Pulse replaces the Home recommendation shelf; Discover still owns the
     // complete personalised recommendation feed and remains unchanged.
     val context = LocalContext.current
@@ -406,13 +408,12 @@ internal fun InkShelf2HomeScreen(
             Spacer(Modifier.height(12.dp))
             // These are ACTUAL unread chapters from the original J2K
             // Library database. Do not label them newly published.
-            val waiting = library
-                .filter {
+            val waiting = remember(library) {
+                library.filter {
                     it.state == InkShelf2ReadingState.READING &&
                         it.totalChapters > it.readChapters
-                }
-                .sortedByDescending { it.manga.last_update }
-                .take(12)
+                }.sortedByDescending { it.manga.last_update }.take(12)
+            }
             if (waiting.isEmpty()) {
                 InkShelf2EmptyShelf("Unread issues from comics you're reading will appear here.")
             } else {
@@ -440,7 +441,7 @@ internal fun InkShelf2HomeScreen(
         item(key = "recently-saved") {
             InkShelf2SectionHeading("Recently Added", onClick = onLibrary, showSeeAll = true)
             Spacer(Modifier.height(12.dp))
-            val recent = library.sortedByDescending { it.manga.date_added }.take(12)
+            val recent = remember(library) { library.sortedByDescending { it.manga.date_added }.take(12) }
             if (recent.isEmpty()) {
                 InkShelf2EmptyShelf("Save a comic to start your personal collection.")
             } else {
@@ -763,8 +764,6 @@ internal fun InkShelf2DetailsScreen(
     // issues via read and in-progress issues via last_page_read.
     val hasReadingProgress = chapters.any { it.read || it.last_page_read > 0 }
     val compactLayout = true
-    var issuesExpanded by rememberSaveable(manga.source, manga.url) { mutableStateOf(false) }
-    val showIssues = !compactLayout || issuesExpanded
     // Use the highest actual issue number shown by this source to identify
     // the correct Metron volume when multiple series share the same title.
     val seriesAnchorIssue = remember(manga.source, manga.url, chapters) {
@@ -818,7 +817,8 @@ internal fun InkShelf2DetailsScreen(
     }
     // Show just three issues at first to keep long comic details compact.
     // More issues expand in groups of three without changing source order.
-    var visibleIssueCount by rememberSaveable(manga.source, manga.url) {
+    // Expansion belongs to this visit, not the saved navigation state.
+    var visibleIssueCount by remember(manga.source, manga.url) {
         mutableStateOf(3)
     }
     val visibleChapters = orderedChapters.take(visibleIssueCount)
@@ -1161,22 +1161,11 @@ internal fun InkShelf2DetailsScreen(
                     }
                 }
                 if (compactLayout) {
-                    TextButton(
-                        onClick = { issuesExpanded = !issuesExpanded },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("•••", color = InkShelf2Colors.AccentLight, fontSize = 19.sp, letterSpacing = 4.sp)
-                            Text(if (issuesExpanded) "Hide issues" else "View ${chapters.size} issues",
-                                color = InkShelf2Colors.Text, fontSize = 12.sp)
-                        }
-                    }
                     HorizontalDivider(color = InkShelf2Colors.Border.copy(alpha = 0.35f))
                 } else {
                     InkShelf2RelatedPulse(comicTitle = manga.title)
                     Spacer(Modifier.height(16.dp))
                 }
-                if (showIssues) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1243,14 +1232,13 @@ internal fun InkShelf2DetailsScreen(
                         )
                     }
                 }
-                if (chapters.size > 3 && !(compactLayout && showIssueGrid)) {
+                if (chapters.size > 3) {
                     Spacer(Modifier.height(4.dp))
                     Text(
                         "Showing ${visibleChapters.size} of ${chapters.size} issues",
                         color = InkShelf2Colors.Muted,
                         fontSize = 11.sp,
                     )
-                }
                 }
             }
         }
@@ -1264,7 +1252,6 @@ internal fun InkShelf2DetailsScreen(
                 )
             }
         }
-        if (showIssues || chapters.isEmpty()) {
         if (chapters.isEmpty()) {
             item {
                 if (isLoadingIssues) {
@@ -1285,7 +1272,7 @@ internal fun InkShelf2DetailsScreen(
         } else if (compactLayout && showIssueGrid) {
             item(key = "compact-issue-carousel") {
                 ArcIssueCarousel(
-                    chapters = orderedChapters,
+                    chapters = visibleChapters,
                     newestFirst = newestIssuesFirst,
                 ) { chapter, modifier ->
                     InkShelf2IssueGridCard(
@@ -1353,7 +1340,7 @@ internal fun InkShelf2DetailsScreen(
                 )
             }
         }
-        if (moreIssuesRemaining > 0 && !(compactLayout && showIssueGrid)) {
+        if (moreIssuesRemaining > 0) {
             item(key = "load-more-issues") {
                 InkShelf2ActionButton(
                     label = "See More Issues",
@@ -1367,6 +1354,16 @@ internal fun InkShelf2DetailsScreen(
                 )
             }
         }
+        item(key = "comic-beyond-panels") {
+            val issueNumbers = remember(chapters) {
+                chapters.mapNotNull(InkShelf2IssueNumbers::fromChapter).toSet()
+            }
+            ArcBeyondPanelsShelf(manga.title, ArcVideoSubject.SERIES,
+                modifier = Modifier.padding(horizontal = 16.dp),
+                issues = issueNumbers,
+                contextText = manga.description.orEmpty(),
+                creators = listOfNotNull(manga.author, manga.artist),
+                relatedTitles = similarComics.filter { it.reason == "Related series" }.map { it.manga.title })
         }
         if (similarComics.isNotEmpty()) {
             item(key = "more-like-this") {
@@ -1468,6 +1465,7 @@ internal fun InkShelf2CoverCard(
                 contentDescription = "Open $title",
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,
+                arcFallback = true,
             )
             if (badgeText == "NEW") {
                 Box(Modifier.align(Alignment.TopEnd).padding(7.dp).size(8.dp)

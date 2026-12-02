@@ -5,6 +5,8 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +28,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import eu.kanade.tachiyomi.R
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -56,6 +61,19 @@ private fun inkShelf2SkeletonPaint(): Modifier {
     }
 }
 
+/** Offline, scale-independent fallback for missing comic covers. */
+@Composable
+internal fun ArcCoverPlaceholder(modifier: Modifier = Modifier) {
+    Box(modifier.background(Color(0xFF15111C)), contentAlignment = Alignment.Center) {
+        Image(
+            painter = painterResource(R.drawable.arc_emblem),
+            contentDescription = "Cover unavailable",
+            modifier = Modifier.fillMaxWidth(0.64f),
+            contentScale = ContentScale.Fit,
+        )
+    }
+}
+
 @Composable
 internal fun InkShelf2LoadingArtwork(
     model: Any?,
@@ -63,8 +81,14 @@ internal fun InkShelf2LoadingArtwork(
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop,
     onError: (() -> Unit)? = null,
+    arcFallback: Boolean = false,
 ) {
+    var failed by remember(model) { mutableStateOf(model == null) }
     var loading by remember(model) { mutableStateOf(model != null) }
+    if (arcFallback && failed) {
+        ArcCoverPlaceholder(modifier)
+        return
+    }
     // Preserve Coil's existing request, size, cache and error handling.
     AsyncImage(
         model = model,
@@ -73,7 +97,7 @@ internal fun InkShelf2LoadingArtwork(
         contentScale = contentScale,
         onLoading = { loading = true },
         onSuccess = { loading = false },
-        onError = { loading = false; onError?.invoke() },
+        onError = { loading = false; failed = true; onError?.invoke() },
     )
 }
 

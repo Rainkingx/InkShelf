@@ -27,6 +27,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import eu.kanade.tachiyomi.data.cache.ArcIssueCoverStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -83,23 +88,36 @@ private fun IssueArtwork(
     val issue = remember(chapter.name, chapter.chapter_number) {
         InkShelf2IssueNumbers.fromChapter(chapter)
     }
-    var cover by remember(manga.source, manga.url, chapter.name, issue) {
+    val sourceCover = remember(chapter.memo) { InkShelfIssueMetadata.from(chapter).coverUrl }
+    val coverRevision by ArcIssueCoverStore.revision.collectAsState()
+    var manualCover by remember(manga.source, manga.url, chapter.url, coverRevision) { mutableStateOf<String?>(null) }
+    var manualChecked by remember(manga.source, manga.url, chapter.url, coverRevision) { mutableStateOf(false) }
+    LaunchedEffect(manga.source, manga.url, chapter.url, coverRevision) {
+        manualCover = withContext(Dispatchers.IO) { ArcIssueCoverStore.coverUrl(context, manga, chapter) }
+        manualChecked = true
+    }
+    var manualFailed by remember(manualCover) { mutableStateOf(false) }
+    var cover by remember(manga.source, manga.url, manga.title, chapter.name, issue, anchorIssueNumber) {
         mutableStateOf<String?>(null)
     }
-    // InkShelf 1 already supports exact source-supplied per-issue artwork.
-    // Use that first; only ask Metron to fill genuine cover gaps.
-    val sourceCover = InkShelfIssueMetadata.from(chapter).coverUrl
-    val imageUrl = sourceCover ?: cover
-    DisposableEffect(context, manga.source, manga.url, chapter.name, issue, anchorIssueNumber, sourceCover) {
+    var sourceFailed by remember(manga.source, manga.url, chapter.name, sourceCover) { mutableStateOf(false) }
+    // User-selected issue art wins, then source metadata, then Metron.
+    val manual = manualCover?.takeUnless { manualFailed }
+    val primary = manual ?: sourceCover?.takeUnless { sourceFailed }
+    val imageUrl = primary ?: cover
+    DisposableEffect(context, manga.source, manga.url, manga.title, chapter.name, issue, anchorIssueNumber, primary, manualChecked) {
         var active = true
-        if (sourceCover == null && issue != null) {
+        val cancelRequest = if (manualChecked && primary == null && issue != null) {
             InkShelfMetronCovers.requestIssueCover(
                 context, manga, issue,
                 onFound = { url -> if (active) cover = url },
                 anchorIssueNumber = anchorIssueNumber,
             )
+        } else null
+        onDispose {
+            active = false
+            cancelRequest?.invoke()
         }
-        onDispose { active = false }
     }
 
     InkShelf2IssueArtworkFrame(
@@ -108,6 +126,10 @@ private fun IssueArtwork(
         fallbackLabel = issue?.let { "ISSUE #$it" } ?: "ISSUE",
         read = chapter.read,
         modifier = modifier,
+        onArtworkError = {
+            if (manual != null) manualFailed = true
+            else if (primary != null) sourceFailed = true
+        },
     )
 }
 
@@ -119,6 +141,7 @@ internal fun InkShelf2IssueArtworkFrame(
     fallbackLabel: String,
     read: Boolean,
     modifier: Modifier = Modifier,
+    onArtworkError: () -> Unit = {},
 ) {
     var failed by remember(imageUrl) { mutableStateOf(false) }
     val shape = RoundedCornerShape(9.dp)
@@ -136,23 +159,8 @@ internal fun InkShelf2IssueArtworkFrame(
             .border(1.dp, InkShelf2Colors.Border.copy(alpha = 0.55f), shape),
         contentAlignment = Alignment.Center,
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Icon(
-                Icons.Outlined.AutoStories,
-                contentDescription = null,
-                modifier = Modifier.size(28.dp),
-                tint = InkShelf2Colors.AccentLight,
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                fallbackLabel,
-                color = InkShelf2Colors.Text,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-            )
+        if (imageUrl == null || failed) {
+            ArcCoverPlaceholder(Modifier.fillMaxSize())
         }
         if (imageUrl != null && !failed) {
             InkShelf2LoadingArtwork(
@@ -160,7 +168,7 @@ internal fun InkShelf2IssueArtworkFrame(
                 contentDescription = "Cover for $title",
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,
-                onError = { failed = true },
+                onError = { failed = true; onArtworkError() },
             )
         }
         if (read) {

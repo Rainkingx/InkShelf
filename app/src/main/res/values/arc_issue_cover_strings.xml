@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="arc_set_series_cover">Set as Series Cover</string>
+    <string name="arc_set_first_series_cover">Set first page as Series Cover</string>
+    <string name="arc_set_second_series_cover">Set second page as Series Cover</string>
+    <string name="arc_set_issue_cover">Set as Issue Cover</string>
+    <string name="arc_set_first_issue_cover">Set first page as Issue Cover</string>
+    <string name="arc_set_second_issue_cover">Set second page as Issue Cover</string>
+    <string name="arc_issue_cover_prompt">Use this page as the cover for this issue only?</string>
+    <string name="arc_issue_cover_saved">Issue cover updated</string>
+    <string name="arc_issue_cover_failed">Could not update issue cover</string>
+</resources>

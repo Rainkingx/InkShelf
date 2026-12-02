@@ -56,6 +56,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
@@ -93,6 +95,8 @@ internal object InkShelf2PulseFeed {
     private const val CACHE_LIFETIME_MS = 48 * 60 * 60 * 1000L
     // A single in-flight refresh serves Home and Comic Details alike.
     private val refreshMutex = Mutex()
+    private val videoChanges = MutableStateFlow(0L)
+    val videoRevision = videoChanges.asStateFlow()
 
     private data class Publisher(
         val name: String,
@@ -141,7 +145,29 @@ internal object InkShelf2PulseFeed {
         VideoChannel("ComicPop", "UCEqBMWd6aeCVLAUMEO5WqIw"),
         VideoChannel("Casually Comics", "UCjKC1V-BWoFRVLAmYeoPCWw"),
         VideoChannel("Variant Comics", "UC4kjDjhexSVuC8JWk4ZanFw"),
+        VideoChannel("Comics Explained", "UCKxQmKgrkUv4S7P5w0pLayw"),
+        VideoChannel("Comicstorian", "UCmA-0j6DRVQWo4skl8Otkiw"),
+        VideoChannel("Comicstorian Full Story", "UCT6rTggBPRg0jY3LdkM1_iA"),
+        VideoChannel("Caped Joel", "UCRp-mJRQBZyA_1w7D-UiqZg"),
+        VideoChannel("Comic Book Corner 2.0", "UCiqLQ11vYZOWn_JVDcL6YuA"),
     )
+
+    internal fun isVideoPublisher(name: String) = videoChannels.any { it.name == name }
+
+    /** Explicitly user-initiated external search, not scraping search results. */
+    fun openVideoSearch(context: Context, query: String) {
+        if (query.isBlank()) return
+        val url = Uri.Builder().scheme("https").authority("www.youtube.com")
+            .appendPath("results").appendQueryParameter("search_query", query).build()
+        try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, url).apply {
+                addCategory(Intent.CATEGORY_BROWSABLE)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            })
+        } catch (_: Exception) {
+            Toast.makeText(context, "No app available to open YouTube", Toast.LENGTH_SHORT).show()
+        }
+    }
 
     suspend fun cached(context: Context): List<InkShelf2PulseArticle> = withContext(Dispatchers.IO) {
         readCached(context)
@@ -154,7 +180,7 @@ internal object InkShelf2PulseFeed {
         val existing = readCached(context)
         val checkedAt = prefs.getLong("checked_at", 0L)
         // Refresh on first launch after adding the official Marvel news feed.
-        if (now - checkedAt in 0L until TTL_MS && prefs.getInt("feed_version", 0) >= 7)
+        if (now - checkedAt in 0L until TTL_MS && prefs.getInt("feed_version", 0) >= 10)
             return@withLock existing
 
         // Pull each independent feed concurrently so a slow/blocked source
@@ -193,7 +219,7 @@ internal object InkShelf2PulseFeed {
             (if (videos.isNotEmpty()) videos else existing.filter { it.isVideo })
         ).distinctBy { it.url }
 
-        prefs.edit().putLong("checked_at", now).putInt("feed_version", 7).apply()
+        prefs.edit().putLong("checked_at", now).putInt("feed_version", 10).apply()
         if (entries.isNotEmpty()) {
             val output = JSONArray()
             entries.forEach { article ->
@@ -209,7 +235,9 @@ internal object InkShelf2PulseFeed {
             }
             prefs.edit().putString("articles", output.toString()).putLong("saved_at", now).apply()
         }
-        if (entries.isNotEmpty()) InkShelf2PulseArchive.record(context, entries)
+        // Archive all bounded RSS video results, not just the 12 Pulse previews.
+        if (entries.isNotEmpty()) InkShelf2PulseArchive.record(context, entries + videosByChannel.flatten())
+        videoChanges.value += 1
         entries
         }
     }
@@ -760,7 +788,7 @@ internal fun InkShelf2PulsePreview(
 }
 
 @Composable
-private fun InkShelf2PulseArtwork(article: InkShelf2PulseArticle, height: Int) {
+internal fun InkShelf2PulseArtwork(article: InkShelf2PulseArticle, height: Int) {
     var failed by remember(article.imageUrl) { mutableStateOf(false) }
     Box(
         modifier = Modifier.fillMaxWidth().height(height.dp)
@@ -1116,7 +1144,7 @@ internal fun InkShelf2RelatedPulse(comicTitle: String) {
             // An optional article lookup must never block Comic Details.
         }
     }
-    val related = remember(comicTitle, feed) { InkShelf2PulseMatcher.related(comicTitle, feed) }
+    val related = remember(comicTitle, feed) { InkShelf2PulseMatcher.related(comicTitle, feed.filterNot { it.isVideo }) }
     if (related.isEmpty()) return
 
     Spacer(Modifier.height(20.dp))
@@ -1128,7 +1156,7 @@ internal fun InkShelf2RelatedPulse(comicTitle: String) {
     )
     Spacer(Modifier.height(5.dp))
     Text(
-        "Related comic news & video reviews",
+        "Related comic news",
         color = InkShelf2Colors.Muted,
         fontSize = 12.sp,
     )
