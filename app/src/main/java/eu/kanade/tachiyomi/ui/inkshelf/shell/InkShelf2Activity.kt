@@ -593,8 +593,10 @@ class InkShelf2Activity : AppCompatActivity() {
                 // destination untouched so Back returns to exactly that page.
                 pulseStartsWithVideos = videos
                 pulseExpanded = true
-                InkShelf2PulseStatus.markViewed(applicationContext)
-                pulseHasNewStories = false
+                if (!videos) {
+                    InkShelf2PulseStatus.markViewed(applicationContext)
+                    pulseHasNewStories = false
+                }
             }
             fun closePulse() {
                 pulseExpanded = false
@@ -1344,7 +1346,7 @@ class InkShelf2Activity : AppCompatActivity() {
                 onPulse = { openPulse() },
                 onGuides = { openTab(InkShelf2Tab.GUIDES) },
                 guidesActive = tab == InkShelf2Tab.GUIDES,
-                pulseActive = pulseExpanded,
+                pulseActive = pulseExpanded && !pulseStartsWithVideos,
                 pulseHasNewStories = pulseHasNewStories,
                 notificationCount = extensionUpdates.size + if (BuildConfig.INCLUDE_UPDATER && availableAppUpdate != null) 1 else 0,
             ) { padding ->
@@ -1525,7 +1527,7 @@ class InkShelf2Activity : AppCompatActivity() {
                             initialPulseVideos = pulseStartsWithVideos,
                             onPulseExpandedChange = { expanded -> if (!expanded) closePulse() },
                             onPulseArticlesUpdated = { articles ->
-                                pulseHasNewStories = !pulseExpanded &&
+                                pulseHasNewStories = (!pulseExpanded || pulseStartsWithVideos) &&
                                     InkShelf2PulseStatus.hasUnread(applicationContext, articles)
                             },
                             onOpen = openComicDetails,

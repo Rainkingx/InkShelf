@@ -614,53 +614,6 @@ internal object InkShelf2PulseFeed {
  * Category selector on the full Pulse destination only.
  * Home remains a simpler news preview with a single large See all action.
  */
-@Composable
-private fun InkShelf2PulseTabs(
-    showVideos: Boolean,
-    onShowVideos: (Boolean) -> Unit,
-) {
-    val containerShape = RoundedCornerShape(13.dp)
-    Row(
-        modifier = Modifier.fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .clip(containerShape)
-            .background(InkShelf2Colors.SurfaceRaised)
-            .border(1.dp, InkShelf2Colors.Border, containerShape)
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        listOf(false to "Articles", true to "Videos").forEach { (isVideo, label) ->
-            val selected = showVideos == isVideo
-            val pillShape = RoundedCornerShape(10.dp)
-            Box(
-                modifier = Modifier.weight(1f).height(38.dp)
-                    .clip(pillShape)
-                    .background(
-                        if (selected) InkShelf2Colors.AccentLight.copy(alpha = 0.19f)
-                        else Color.Transparent,
-                    )
-                    .border(
-                        1.dp,
-                        if (selected) InkShelf2Colors.AccentLight.copy(alpha = 0.76f)
-                        else Color.Transparent,
-                        pillShape,
-                    )
-                    .clickable { if (!selected) onShowVideos(isVideo) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    label,
-                    color = if (selected) InkShelf2Colors.AccentLight else InkShelf2Colors.Text,
-                    fontSize = 13.sp,
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                    maxLines = 1,
-                )
-            }
-        }
-    }
-}
-
-
 /** Readable topic filters beneath Articles; Industry stays in All News. */
 @Composable
 private fun InkShelf2PulseTopicTabs(
@@ -780,7 +733,7 @@ internal fun InkShelf2PulsePreview(
     }
     Spacer(Modifier.height(15.dp))
     InkShelf2ActionButton(
-        label = "See All News & Videos",
+        label = "See All News",
         onClick = onSeeAll,
         leadingIcon = Icons.Outlined.AutoStories,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -921,17 +874,15 @@ internal fun InkShelf2PulseScreen(
     padding: PaddingValues,
     articles: List<InkShelf2PulseArticle>,
     loading: Boolean,
-    showVideos: Boolean,
-    onShowVideos: (Boolean) -> Unit,
     topicFilter: InkShelf2PulseTopic?,
     onTopicFilterChange: (InkShelf2PulseTopic?) -> Unit,
     onBack: () -> Unit,
     onOpenArticle: (String) -> Unit,
 ) {
     val filtered = articles.filter {
-        it.isVideo == showVideos && (showVideos || topicFilter == null || it.topic == topicFilter)
+        !it.isVideo && (topicFilter == null || it.topic == topicFilter)
     }
-    val selected = if (showVideos) filtered else InkShelf2PulseTopics.promoteOfficialNews(filtered)
+    val selected = InkShelf2PulseTopics.promoteOfficialNews(filtered)
     LazyColumn(
         modifier = Modifier.fillMaxSize().inkShelf2Atmosphere(),
         contentPadding = PaddingValues(
@@ -943,20 +894,14 @@ internal fun InkShelf2PulseScreen(
         item(key = "pulse-front-page") {
             InkShelf2PulseNewsHero(onBack = onBack)
         }
-        item(key = "pulse-tabs") {
-            InkShelf2PulseTabs(showVideos, onShowVideos)
-        }
-        if (!showVideos) {
-            item(key = "pulse-topic-tabs") {
-                InkShelf2PulseTopicTabs(topicFilter, onTopicFilterChange)
-            }
+        item(key = "pulse-topic-tabs") {
+            InkShelf2PulseTopicTabs(topicFilter, onTopicFilterChange)
         }
         if (selected.isEmpty()) {
             item {
                 Text(
                     when {
-                        loading -> if (showVideos) "Loading comic-book videos…" else "Loading comic-book news…"
-                        showVideos -> "No videos available right now. Check your connection and try again."
+                        loading -> "Loading comic-book news…"
                         topicFilter != null -> "No " + InkShelf2PulseTopics.label(topicFilter) +
                             " stories available. Try All News."
                         else -> "No articles available right now. Check your connection and try again."
@@ -971,9 +916,7 @@ internal fun InkShelf2PulseScreen(
             }
             item {
                 Text(
-                    if (showVideos)
-                        "YouTube news and reviews from selected comic channels. Videos open in YouTube."
-                    else {
+                    run {
                         val activePublishers = articles.filterNot { it.isVideo }
                             .map { it.publisher }.distinct()
                         val current = if (activePublishers.isEmpty()) {

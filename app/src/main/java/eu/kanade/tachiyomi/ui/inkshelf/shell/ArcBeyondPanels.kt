@@ -89,6 +89,8 @@ internal object ArcBeyondPanels {
         Pick("4rYF8UxAkK0", "Absolute Year One | Absolute Batman #4", "Caped Joel",
             series = setOf("absolute batman 2024")),
     )
+    fun featuredVideos(): List<InkShelf2PulseArticle> = picks.map { it.article() }
+
     private val punctuation = Regex("""[^\p{L}\p{N}]+""")
     private fun normalise(value: String) = value.lowercase(Locale.ROOT)
         .replace(punctuation, " ").trim().removePrefix("the ").removePrefix("marvel s ").removePrefix("dc s ")

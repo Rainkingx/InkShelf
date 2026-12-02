@@ -138,7 +138,6 @@ internal fun InkShelf2HomeScreen(
     val context = LocalContext.current
     var pulseArticles by remember { mutableStateOf<List<InkShelf2PulseArticle>>(emptyList()) }
     var pulseLoading by remember { mutableStateOf(true) }
-    var pulseShowVideos by rememberSaveable(initialPulseVideos) { mutableStateOf(initialPulseVideos) }
     var pulseTopicFilter by rememberSaveable { mutableStateOf("") }
     BackHandler(enabled = pulseExpanded) { onPulseExpandedChange(false) }
     LaunchedEffect(Unit) {
@@ -157,13 +156,16 @@ internal fun InkShelf2HomeScreen(
             pulseLoading = false
         }
     }
+    if (pulseExpanded && initialPulseVideos) {
+        ArcBeyondPanelsScreen(padding, library.map { it.manga.title }, pulseArticles, pulseLoading,
+            onBack = { onPulseExpandedChange(false) })
+        return
+    }
     if (pulseExpanded) {
         InkShelf2PulseScreen(
             padding = padding,
             articles = pulseArticles,
             loading = pulseLoading,
-            showVideos = pulseShowVideos,
-            onShowVideos = { pulseShowVideos = it },
             topicFilter = InkShelf2PulseTopic.entries.firstOrNull { it.name == pulseTopicFilter },
             onTopicFilterChange = { pulseTopicFilter = it?.name.orEmpty() },
             onBack = { onPulseExpandedChange(false) },
@@ -390,7 +392,6 @@ internal fun InkShelf2HomeScreen(
                 loading = pulseLoading,
                 onSeeAll = {
                     // Open the complete Pulse on its default Articles tab.
-                    pulseShowVideos = false
                     onPulseExpandedChange(true)
                 },
                 onOpenArticle = { url -> InkShelf2PulseFeed.openArticle(context, url) },
