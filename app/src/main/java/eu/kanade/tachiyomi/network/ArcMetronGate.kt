@@ -1,7 +1,6 @@
 package eu.kanade.tachiyomi.network
 
 import android.content.Context
-import eu.kanade.tachiyomi.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -77,7 +76,7 @@ internal class ArcMetronException(val status: Int, message: String) : IOExceptio
 internal object ArcMetronGate {
     private const val PREFS = "arc_metron_safety_v1"
     private val mutex = Mutex()
-    private val interval = if (BuildConfig.DEBUG) 12_000L else 8_000L
+    private const val interval = 4_000L
     private const val budget = 500
     @Volatile private var volatileBlock = 0L
     private val foregroundState = MutableStateFlow(false)
