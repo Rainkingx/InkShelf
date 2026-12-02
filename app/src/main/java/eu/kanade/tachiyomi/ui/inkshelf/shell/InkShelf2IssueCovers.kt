@@ -42,6 +42,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import eu.kanade.tachiyomi.network.ArcMetronGate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -105,9 +108,11 @@ private fun IssueArtwork(
     val manual = manualCover?.takeUnless { manualFailed }
     val primary = manual ?: sourceCover?.takeUnless { sourceFailed }
     val imageUrl = primary ?: cover
-    DisposableEffect(context, manga.source, manga.url, manga.title, chapter.name, issue, anchorIssueNumber, primary, manualChecked) {
+    val foreground by ArcMetronGate.foreground.collectAsState()
+    var visible by remember(manga.source, manga.url, chapter.url) { mutableStateOf(false) }
+    DisposableEffect(context, manga.source, manga.url, manga.title, chapter.name, issue, anchorIssueNumber, primary, manualChecked, foreground, visible) {
         var active = true
-        val cancelRequest = if (manualChecked && primary == null && issue != null) {
+        val cancelRequest = if (foreground && visible && manualChecked && primary == null && issue != null) {
             InkShelfMetronCovers.requestIssueCover(
                 context, manga, issue,
                 onFound = { url -> if (active) cover = url },
@@ -125,7 +130,10 @@ private fun IssueArtwork(
         title = chapter.name,
         fallbackLabel = issue?.let { "ISSUE #$it" } ?: "ISSUE",
         read = chapter.read,
-        modifier = modifier,
+        modifier = modifier.onGloballyPositioned { coordinates ->
+            val bounds = coordinates.boundsInWindow()
+            visible = bounds.width > 0f && bounds.height > 0f
+        },
         onArtworkError = {
             if (manual != null) manualFailed = true
             else if (primary != null) sourceFailed = true

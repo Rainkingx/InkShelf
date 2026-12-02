@@ -6,6 +6,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -78,6 +80,18 @@ internal object ArcMetronGate {
     private val interval = if (BuildConfig.DEBUG) 12_000L else 8_000L
     private val budget = if (BuildConfig.DEBUG) 30 else 120
     @Volatile private var volatileBlock = 0L
+    private val foregroundState = MutableStateFlow(false)
+    val foreground = foregroundState.asStateFlow()
+    @Volatile private var foregroundEpoch = 0L
+
+    // Called on the main thread by the shell lifecycle. A reader or background worker
+    // cannot acquire metadata merely because its token is configured.
+    fun setForeground(value: Boolean) {
+        if (foregroundState.value != value) {
+            foregroundEpoch++
+            foregroundState.value = value
+        }
+    }
     private val client by lazy {
         OkHttpClient.Builder()
             .connectTimeout(8, TimeUnit.SECONDS)
@@ -109,7 +123,7 @@ internal object ArcMetronGate {
 
     fun canRequest(context: Context): Boolean {
         val now = System.currentTimeMillis()
-        return enabled(context) && blockedUntil(context) <= now && history(context, now).size < budget
+        return foregroundState.value && enabled(context) && blockedUntil(context) <= now && history(context, now).size < budget
     }
 
     fun statusText(context: Context): String {
@@ -125,7 +139,8 @@ internal object ArcMetronGate {
         }
     }
 
-    private fun check(context: Context, now: Long) {
+    private fun check(context: Context, now: Long, epoch: Long) {
+        if (!foregroundState.value || epoch != foregroundEpoch) throw ArcMetronException(0, "Metron requests paused outside the active ARC screen.")
         if (!enabled(context)) throw ArcMetronException(0, "Metron network access is off.")
         if (blockedUntil(context) > now) throw ArcMetronException(429, "Metron is paused until its rate limit resets.")
         if (history(context, now).size >= budget) throw ArcMetronException(429, "ARC's local Metron safety budget is exhausted.")
@@ -140,13 +155,14 @@ internal object ArcMetronGate {
 
     suspend fun get(context: Context, rawUrl: String, token: String, maxBytes: Int = 1_500_000): String =
         withContext(Dispatchers.IO) {
+            val epoch = foregroundEpoch
             val app = context.applicationContext
             val url = rawUrl.toHttpUrl()
             require(url.isHttps && url.host == "metron.cloud" && url.port == 443 &&
                 url.username.isEmpty() && url.password.isEmpty() && url.encodedPath.startsWith("/api/"))
             mutex.withLock {
                 var now = System.currentTimeMillis()
-                check(app, now)
+                check(app, now, epoch)
                 val stamps = history(app, now)
                 val last = stamps.lastOrNull() ?: 0L
                 // Handle clock changes conservatively, without queuing a multi-hour delay.
@@ -158,7 +174,7 @@ internal object ArcMetronGate {
                 if (wait > 0) delay(wait)
                 currentCoroutineContext().ensureActive()
                 now = System.currentTimeMillis()
-                check(app, now)
+                check(app, now, epoch)
                 val current = history(app, now)
                 // Persist reservation BEFORE sending. A crash cannot reset the budget.
                 if (!prefs(app).edit().putString("requests", (current + now).joinToString(",")).commit()) {
@@ -169,6 +185,8 @@ internal object ArcMetronGate {
                     .header("Accept", "application/json")
                     .header("User-Agent", "ARC/2 (comic metadata; rate-limited)")
                     .build()
+                currentCoroutineContext().ensureActive()
+                check(app, System.currentTimeMillis(), epoch)
                 try {
                     client.newCall(request).execute().use { response ->
                         pause(app, ArcMetronPolicy.blockUntil(System.currentTimeMillis(), response.code) { response.header(it) })

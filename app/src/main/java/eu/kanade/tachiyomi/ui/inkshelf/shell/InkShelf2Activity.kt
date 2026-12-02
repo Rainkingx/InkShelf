@@ -1984,6 +1984,7 @@ class InkShelf2Activity : AppCompatActivity() {
     }
 
     override fun onPause() {
+        eu.kanade.tachiyomi.network.ArcMetronGate.setForeground(false)
         shellForeground = false
         super.onPause()
     }
@@ -1991,6 +1992,7 @@ class InkShelf2Activity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         shellForeground = true
+        eu.kanade.tachiyomi.network.ArcMetronGate.setForeground(true)
         InkShelf2Themes.refreshScheduledEvent(this)
         SecureActivityDelegate.promptLockIfNeeded(this)
         refreshEpoch += 1

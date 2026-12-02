@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.inkshelf.shell
 
+import androidx.compose.runtime.collectAsState
 import eu.kanade.tachiyomi.network.ArcMetronGate
 import eu.kanade.tachiyomi.network.ArcMetronException
 
@@ -540,7 +541,9 @@ internal fun ArcCharacterProfile(
     var pendingIssue by remember { mutableStateOf<ArcCharacters.Appearance?>(null) }
     val popularPicks = remember(sources.map { it.id }) { mutableStateListOf<ArcCharacters.VerifiedPick>() }
     var popularLoading by remember(sources.map { it.id }) { mutableStateOf(true) }
-    LaunchedEffect(Unit) {
+    val foreground by ArcMetronGate.foreground.collectAsState()
+    LaunchedEffect(character.id, foreground) {
+        if (!foreground) return@LaunchedEffect
         try {
             profile = ArcCharacters.profile(context, character)
             appearances = profile?.let { ArcCharacters.appearances(context, it.id) }.orEmpty()

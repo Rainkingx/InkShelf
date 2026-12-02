@@ -220,10 +220,21 @@ internal object InkShelfMetronCovers {
         val result = try {
             val token = configuredToken(context)
             if (token.isNullOrBlank()) null else
-                lookupSeriesIssues(context, cleanTitle, year, token, anchor) { partial ->
+                lookupSeriesIssues(context, cleanTitle, year, token, anchor) { partial, uniqueEdition ->
                     val listeners = synchronized(lock) {
                         if (pending[key] !== batch) emptyList() else {
                             batch.covers = partial
+                            if (partial.isNotEmpty()) {
+                                val now = System.currentTimeMillis()
+                                fun retain(cacheKey: String) {
+                                    val old = (cache[cacheKey] ?: loadCache(context, cacheKey))?.takeIf { it.expiresAt > now }
+                                    val entry = Entry(now + CACHE_OK_MS, old?.covers.orEmpty() + partial, 0L)
+                                    cache[cacheKey] = entry
+                                    runCatching { saveCache(context, cacheKey, entry) }
+                                }
+                                retain(key)
+                                if (uniqueEdition && sharedKey != null) retain(sharedKey)
+                            }
                             batch.listeners.toList()
                         }
                     }
@@ -231,6 +242,9 @@ internal object InkShelfMetronCovers {
                         listeners.forEach { listener ->
                             partial[listener.number]?.let(listener::found)
                         }
+                    }
+                    synchronized(lock) {
+                        pending[key] === batch && batch.listeners.any { it.active && it.number !in partial }
                     }
                 }
         } catch (cancel: CancellationException) {
@@ -242,7 +256,7 @@ internal object InkShelfMetronCovers {
         val entry = result?.let { lookup ->
             val now = System.currentTimeMillis()
             Entry(now + if (lookup.covers.isEmpty()) CACHE_MISS_MS else CACHE_OK_MS,
-                lookup.covers, now + CACHE_MISS_MS)
+                lookup.covers, if (lookup.stoppedEarly) 0L else now + CACHE_MISS_MS)
         }
         val share = result?.uniqueEdition == true && entry != null &&
             entry.covers.isNotEmpty() && sharedKey != null
@@ -251,13 +265,19 @@ internal object InkShelfMetronCovers {
             // for the same title or overwrite its cache.
             if (pending[key] !== batch) return
             if (entry != null) {
-                cache[key] = entry
-                failedUntil.remove(key)
-                runCatching { saveCache(context, key, entry) }
-                if (share && sharedKey != null) {
-                    cache[sharedKey] = entry
-                    runCatching { saveCache(context, sharedKey, entry) }
+                val now = System.currentTimeMillis()
+                fun retain(cacheKey: String) {
+                    val old = (cache[cacheKey] ?: loadCache(context, cacheKey))?.takeIf { it.expiresAt > now }
+                    val merged = entry.copy(
+                        expiresAt = maxOf(entry.expiresAt, old?.expiresAt ?: 0L),
+                        covers = old?.covers.orEmpty() + entry.covers,
+                    )
+                    cache[cacheKey] = merged
+                    runCatching { saveCache(context, cacheKey, merged) }
                 }
+                retain(key)
+                failedUntil.remove(key)
+                if (share && sharedKey != null) retain(sharedKey)
             } else {
                 failedUntil[key] = System.currentTimeMillis() + FAILURE_COOLDOWN_MS
             }
@@ -337,7 +357,7 @@ internal object InkShelfMetronCovers {
      * that the installed source actually lists. This avoids guessing which
      * Invincible, Batman or X-Men volume corresponds to the reader chapters.
      */
-    private data class SeriesLookup(val covers: Map<Int, String>, val uniqueEdition: Boolean = false)
+    private data class SeriesLookup(val covers: Map<Int, String>, val uniqueEdition: Boolean = false, val stoppedEarly: Boolean = false)
 
     private suspend fun lookupSeriesIssues(
         context: Context,
@@ -345,7 +365,7 @@ internal object InkShelfMetronCovers {
         year: Int?,
         token: String,
         anchorNumber: Int?,
-        onPartialCovers: suspend (Map<Int, String>) -> Unit,
+        onPartialCovers: suspend (Map<Int, String>, Boolean) -> Boolean,
     ): SeriesLookup {
         val searchUrl = endpoint("series").newBuilder()
             .addQueryParameter("name", title)
@@ -408,7 +428,6 @@ internal object InkShelfMetronCovers {
         while (nextUrl != null && pages < 3) {
             val body = getJson(context, nextUrl, token) ?: break
             val issues = body.optJSONArray("results") ?: break
-            var foundOnThisPage = false
             for (i in 0 until issues.length()) {
                 val issue = issues.optJSONObject(i) ?: continue
                 val number = issue.optString("number")
@@ -419,9 +438,9 @@ internal object InkShelfMetronCovers {
                 val image = issue.optString("image")
                 if (!validImageUrl(image)) continue
                 // Standard cover only, never a guessed variant.
-                if (covers.putIfAbsent(number, image) == null) foundOnThisPage = true
+                covers.putIfAbsent(number, image)
             }
-            if (foundOnThisPage) onPartialCovers(covers.toMap())
+            if (!onPartialCovers(covers.toMap(), uniqueEdition)) return SeriesLookup(covers, uniqueEdition, stoppedEarly = true)
             pages++
             val next = body.optString("next").takeIf { it.startsWith("https://metron.cloud/api/") }
             nextUrl = next?.toHttpUrlOrNull()

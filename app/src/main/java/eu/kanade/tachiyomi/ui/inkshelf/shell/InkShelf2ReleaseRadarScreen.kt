@@ -1,5 +1,7 @@
 package eu.kanade.tachiyomi.ui.inkshelf.shell
 
+import eu.kanade.tachiyomi.network.ArcMetronGate
+import androidx.compose.runtime.collectAsState
 import android.Manifest
 import android.content.Intent
 import android.os.Build
@@ -153,8 +155,9 @@ internal fun InkShelf2ReleaseRadarScreen(
         opening = null
         if (match != null) onOpen(match) else onSearch(issue)
     }
-    LaunchedEffect(epoch, configured) {
-        if (!configured) return@LaunchedEffect
+    val foreground by ArcMetronGate.foreground.collectAsState()
+    LaunchedEffect(epoch, configured, foreground) {
+        if (!configured || !foreground) return@LaunchedEffect
         loading = true
         error = false
         try {

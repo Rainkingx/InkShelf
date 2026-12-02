@@ -1,5 +1,9 @@
 package eu.kanade.tachiyomi.ui.inkshelf.shell
 
+import eu.kanade.tachiyomi.network.ArcMetronGate
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -1039,9 +1043,12 @@ private fun InkShelf2GuideIssueArtwork(
         mutableStateOf(sourceCover ?: key?.let { InkShelf2GuidesData.cachedIssueCover(context, it) })
     }
     var batchFinished by remember(issue, sourceCover, batch) { mutableStateOf(!batch) }
-    DisposableEffect(issue, sourceCover, batch, allowArtwork, allowLookup) {
+    val foreground by ArcMetronGate.foreground.collectAsState()
+    var visible by remember(issue.id) { mutableStateOf(false) }
+    val mayLookup = foreground && visible && allowArtwork && allowLookup
+    DisposableEffect(issue, sourceCover, batch, mayLookup) {
         var active = true
-        val cancelRequest = if (allowArtwork && allowLookup && cover == null && batch && key != null) {
+        val cancelRequest = if (mayLookup && cover == null && batch && key != null) {
             batchFinished = false
             InkShelfMetronCovers.requestIssueCover(
                 context = context,
@@ -1062,8 +1069,8 @@ private fun InkShelf2GuideIssueArtwork(
             cancelRequest?.invoke()
         }
     }
-    LaunchedEffect(issue, sourceCover, batchFinished, allowArtwork, allowLookup) {
-        if (allowArtwork && allowLookup && batchFinished && cover == null && key != null) {
+    LaunchedEffect(issue, sourceCover, batchFinished, mayLookup) {
+        if (mayLookup && batchFinished && cover == null && key != null) {
             cover = InkShelf2GuidesData.issueCover(context, issue)
         }
     }
@@ -1072,7 +1079,10 @@ private fun InkShelf2GuideIssueArtwork(
         title = issue.displayName,
         fallbackLabel = if (issue.number.equals("Full", true)) "ISSUE" else "#" + issue.number,
         read = read,
-        modifier = Modifier.size(52.dp, 76.dp),
+        modifier = Modifier.size(52.dp, 76.dp).onGloballyPositioned { coordinates ->
+            val bounds = coordinates.boundsInWindow()
+            visible = bounds.width > 0f && bounds.height > 0f
+        },
     )
 }
 

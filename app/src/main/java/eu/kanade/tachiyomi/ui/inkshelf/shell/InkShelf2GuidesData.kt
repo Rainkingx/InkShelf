@@ -491,6 +491,7 @@ internal object InkShelf2GuidesData {
             val ttl = if (cached.isNullOrBlank()) COVER_MISS_CACHE_MS else COVER_CACHE_MS
             if (cached != null && System.currentTimeMillis() - prefs.getLong(key.cacheKey + "_time", 0L) in 0L until ttl)
                 return@withContext imageUrl(cached)
+            if (!ArcMetronGate.canRequest(context)) return@withContext imageUrl(cached)
             try {
                 val found = imageUrl(InkShelfMetronCovers.exactIssueCover(context, key.title, key.year, key.number))
                 val retained = found ?: imageUrl(cached)
