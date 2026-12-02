@@ -111,7 +111,7 @@ private fun IssueArtwork(
     }
     LaunchedEffect(edition, issue, primary, manualChecked) {
         if (manualChecked && primary == null && edition != null && issue != null && verseCover == null)
-            ArcVerseCovers.load(context, edition.first, edition.second, issue)
+            ArcVerseCovers.load(context, edition.first, edition.second, issue, awaitSlot = true)
     }
     val imageUrl = primary ?: verseCover ?: cover
     DisposableEffect(context, manga.source, manga.url, manga.title, chapter.name, issue, anchorIssueNumber, primary, manualChecked) {

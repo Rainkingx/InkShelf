@@ -200,7 +200,7 @@ internal object ArcCharacters {
                         if (source != null && cached.optString("url").isNotBlank()) {
                             val manga = Manga.create(cached.optString("url"), cached.optString("title"), source.id)
                             val saved = check(manga, false)
-                            if (saved != null) return@withContext VerifiedPick(pick, saved, suppliedCovers[pick.id] ?: withTimeoutOrNull(8000L) { InkShelf2GuidesData.issueCover(context, requested) })
+                            if (saved != null) return@withContext VerifiedPick(pick, saved, suppliedCovers[pick.id] ?: if (ArcVerseCovers.enabled(context)) { pick.number.toIntOrNull()?.let { ArcVerseCovers.cached(context, pick.series, pick.year, it) } } else withTimeoutOrNull(8000L) { InkShelf2GuidesData.issueCover(context, requested) })
                         }
                     }
                     val queries = (listOf(pick.series + " (" + pick.year + ")", pick.series) + pick.aliases).distinct()
@@ -212,7 +212,7 @@ internal object ArcCharacters {
                         for (candidate in matches) {
                             if (!seen.add(candidate.manga.source to candidate.manga.url)) continue
                             val resolved = check(candidate.manga, true) ?: continue
-                            val cover = suppliedCovers[pick.id] ?: withTimeoutOrNull(8000L) { InkShelf2GuidesData.issueCover(context, requested) }
+                            val cover = suppliedCovers[pick.id] ?: if (ArcVerseCovers.enabled(context)) { pick.number.toIntOrNull()?.let { ArcVerseCovers.cached(context, pick.series, pick.year, it) } } else withTimeoutOrNull(8000L) { InkShelf2GuidesData.issueCover(context, requested) }
                             prefs.edit().putString(pick.id, JSONObject().apply {
                                 put("source", resolved.manga.source)
                                 put("url", resolved.manga.url)

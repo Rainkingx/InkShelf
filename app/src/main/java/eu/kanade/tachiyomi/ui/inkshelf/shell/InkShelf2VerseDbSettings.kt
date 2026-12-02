@@ -184,7 +184,7 @@ internal fun InkShelf2VerseDbSettings() {
         Text("VerseDB Test Centre", color = InkShelf2Colors.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         Text(usage, color = InkShelf2Colors.Muted, fontSize = 12.sp)
         Text(testStatus, color = InkShelf2Colors.AccentLight, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-        Text("Manual tests plus on-demand issue artwork for visible comics. Repeat responses are cached for one hour; verified cover links for 24 hours.",
+        Text("On-demand artwork for visible comics. 60 requests/hour, 300/day; 10 hourly and 30 daily slots reserved for manual tests. Verified cover links and completed batch lookups are cached for 24 hours.",
             color = InkShelf2Colors.Muted, fontSize = 12.sp)
         OutlinedTextField(
             value = query,

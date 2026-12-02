@@ -18,9 +18,11 @@ import java.util.Date
 internal object InkShelf2VerseDbApi {
     private const val HOUR = 3_600_000L
     private const val DAY = 24 * HOUR
-    private const val GAP = 12_000L
-    private const val HOURLY = 30
-    private const val DAILY = 100
+    private const val GAP = 6_000L
+    private const val HOURLY = 60
+    private const val DAILY = 300
+    private const val ART_HOURLY = 50
+    private const val ART_DAILY = 270
     private val lock = Mutex()
     private val cache = android.util.LruCache<String, Pair<Long, String>>(24)
     private val client = OkHttpClient.Builder()
@@ -46,7 +48,7 @@ internal object InkShelf2VerseDbApi {
             (if (pause > now) " · Paused until " + DateFormat.getDateTimeInstance().format(Date(pause)) else "")
     }
 
-    suspend fun get(context: Context, path: String, waitForGap: Boolean = false): Reply = withContext(Dispatchers.IO) {
+    suspend fun get(context: Context, path: String, waitForGap: Boolean = false, artwork: Boolean = false): Reply = withContext(Dispatchers.IO) {
         lock.withLock {
             val app = context.applicationContext
             if (!app.getSharedPreferences("arc_versedb_settings", Context.MODE_PRIVATE).getBoolean("enabled", false))
@@ -65,12 +67,18 @@ internal object InkShelf2VerseDbApi {
             val pause = p.getLong("pause_until", 0L)
             if (pause > now) return@withLock Reply("VerseDB is paused. " + usage(app))
             val h = history(app, now)
-            if (h.size >= DAILY || h.count { it > now - HOUR } >= HOURLY)
-                return@withLock Reply("ARC local safety budget reached. Try later.")
+            val hourly = h.count { it > now - HOUR }
+            if (h.size >= DAILY || hourly >= HOURLY) {
+                val next = maxOf(if (h.size >= DAILY) h.sorted()[h.size - DAILY] + DAY else now,
+                    if (hourly >= HOURLY) h.filter { it > now - HOUR }.sorted()[hourly - HOURLY] + HOUR else now)
+                return@withLock Reply("ARC safety budget reached. Next slot: " + DateFormat.getDateTimeInstance().format(Date(next)))
+            }
+            if (artwork && (h.size >= ART_DAILY || hourly >= ART_HOURLY))
+                return@withLock Reply("Artwork budget paused to reserve requests for manual lookups.")
             val last = h.maxOrNull() ?: 0L
             if (now < last + GAP) {
                 val wait = last + GAP - now
-                if (!waitForGap || wait > GAP) return@withLock Reply("Safety interval: wait at least 12 seconds between live requests.")
+                if (!waitForGap || wait > GAP) return@withLock Reply("Safety interval: wait at least 6 seconds between live requests.")
                 kotlinx.coroutines.delay(wait)
                 now = System.currentTimeMillis()
                 if (!app.getSharedPreferences("arc_versedb_settings", Context.MODE_PRIVATE).getBoolean("enabled", false) || InkShelfVerseDbCredentials.get(app) != token) return@withLock Reply("VerseDB access or token changed.")
@@ -87,9 +95,14 @@ internal object InkShelf2VerseDbApi {
                     val edit = p.edit()
                     if (remaining != null) edit.putString("remaining", remaining.toString())
                     if (limit != null) edit.putString("limit", limit.toString())
-                    if (res.code == 429 || remaining == 0L) {
+                    if (res.code == 429 || (remaining != null && remaining <= 2L) || res.code == 401 || res.code == 403 || res.code >= 500) {
                         val seconds = res.header("Retry-After")?.toLongOrNull()?.takeIf { it in 0..604800 }
-                        val until = System.currentTimeMillis() + (seconds?.times(1000) ?: DAY) + 2000
+                        val fallback = when {
+                            res.code == 401 || res.code == 403 -> HOUR
+                            res.code >= 500 -> 5 * 60_000L
+                            else -> DAY
+                        }
+                        val until = System.currentTimeMillis() + (seconds?.times(1000)?.coerceAtLeast(60_000L) ?: fallback) + 2000
                         edit.putLong("pause_until", until)
                     }
                     edit.commit()
@@ -117,7 +130,8 @@ internal object InkShelf2VerseDbApi {
             } catch (cancel: CancellationException) {
                 throw cancel
             } catch (_: Exception) {
-                Reply("Request failed. No automatic retry.")
+                p.edit().putLong("pause_until", System.currentTimeMillis() + 60_000L).commit()
+                Reply("Request failed. Live requests paused for one minute; no automatic retry.")
             }
         }
     }

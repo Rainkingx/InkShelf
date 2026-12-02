@@ -28,6 +28,7 @@ internal object ArcVerseCovers {
     private val changes = MutableStateFlow(0L)
     val revision = changes.asStateFlow()
     private val attempted = android.util.LruCache<String, Long>(64)
+    private const val MISS = "no-match"
     private fun prefs(context: Context) = context.getSharedPreferences("arc_verse_cover_cache_v1", Context.MODE_PRIVATE)
     fun enabled(context: Context): Boolean = BuildConfig.FLAVOR == "dev" &&
         context.getSharedPreferences("arc_versedb_settings", Context.MODE_PRIVATE).getBoolean("enabled", false) &&
@@ -87,39 +88,73 @@ internal object ArcVerseCovers {
             cached(context, title, year, number)?.let { return@withContext it }
             val sk = seriesKey(title, year)
             // A short numbered query can return nearby issues in a single request.
-            val group = if (number <= 100) "" else number.toString()
-            val attemptKey = sk + "|" + group
             val now = System.currentTimeMillis()
-            if (attempted.get(attemptKey)?.let { now - it in 0L until 5 * 60_000L } == true) return@withContext null
-            val stored = read(context, "series:" + sk)?.toIntOrNull()
+            val attemptKey = sk + "|" + number
+            if (attempted.get(attemptKey)?.let { now - it in 0L until 5 * 60_000L } == true ||
+                read(context, "miss:" + attemptKey) == MISS) return@withContext null
+            val seriesEntry = read(context, "series:" + sk)
+            if (seriesEntry == MISS) return@withContext null
+            val stored = seriesEntry?.toIntOrNull()
             val id = stored ?: run {
                 val reply = InkShelf2VerseDbApi.get(context, path("series", listOf("q" to title,
-                    "start_year" to year.toString(), "medium" to "comic", "languages" to "en", "limit" to "50")), true)
+                    "start_year" to year.toString(), "medium" to "comic", "languages" to "en", "limit" to "50")), waitForGap = true, artwork = true)
                 val body = reply.body ?: return@withContext null
-                if (body.optJSONObject("meta")?.optInt("last_page", 1) != 1) return@withContext null
+                if (body.optJSONObject("meta")?.optInt("last_page", 1) != 1) {
+                    save(context, mapOf("series:" + sk to MISS))
+                    return@withContext null
+                }
                 val exact = rows(body).filter {
                     normalize(it.str("name")) == normalize(title) && it.optInt("start_year") == year &&
                         it.str("medium") == "comic" && it.optInt("id") > 0 &&
                         it.str("language").equals("en", true)
                 }
-                val matched = exact.singleOrNull()?.optInt("id") ?: return@withContext null
+                val matched = exact.singleOrNull()?.optInt("id") ?: run {
+                    save(context, mapOf("series:" + sk to MISS))
+                    return@withContext null
+                }
                 save(context, mapOf("series:" + sk to matched.toString()))
                 matched
             }
-            val args = mutableListOf("limit" to "100", "sort" to "issue_number", "direction" to "asc")
-            if (group.isNotEmpty()) args.add("q" to group)
-            val reply = InkShelf2VerseDbApi.get(context, path("series/" + id + "/issues", args), true)
-            val body = reply.body ?: return@withContext null
+            // Fetch the first page at most once per series per day. This covers short runs
+            // and runs whose issue numbering starts above #100. Never crawl subsequent pages.
+            val batchKey = "batch:" + sk
+            suspend fun fetch(query: String?): JSONObject? {
+                val args = mutableListOf("limit" to "100", "sort" to "issue_number", "direction" to "asc")
+                if (query != null) args.add("q" to query)
+                return InkShelf2VerseDbApi.get(context, path("series/" + id + "/issues", args),
+                    waitForGap = true, artwork = true).body
+            }
+            fun store(body: JSONObject, exactNumber: Int? = null) {
+                val found = rows(body).filter { it.optInt("series_id", -1) == id && !it.optBoolean("is_reprint") && !it.optBoolean("is_unreleased") }
+                    .groupBy { it.str("issue_number").toIntOrNull() }
+                    .mapNotNull { (n, matches) ->
+                        val item = matches.singleOrNull() ?: return@mapNotNull null
+                        if (n == null || n !in 1..999 || (exactNumber != null && n != exactNumber)) return@mapNotNull null
+                        val images = item.optJSONObject("images")
+                        val url = safe(images?.str("cover_sm").orEmpty()) ?: safe(images?.str("thumb").orEmpty()) ?: safe(item.str("cover_url"))
+                        url?.let { coverKey(title, year, n) to it }
+                    }.toMap()
+                save(context, found)
+            }
+            if (read(context, batchKey) == null) {
+                val body = fetch(null) ?: return@withContext null
+                store(body)
+                val complete = body.optJSONObject("meta")?.optInt("last_page", 0) == 1
+                save(context, mapOf(batchKey to if (complete) "complete" else "partial"))
+            }
+            cached(context, title, year, number)?.let { return@withContext it }
+            if (read(context, batchKey) == "complete") {
+                save(context, mapOf("miss:" + attemptKey to MISS))
+                return@withContext null
+            }
+            // For long runs query only the particular visible issue, with exact number checks.
+            val exactBody = fetch(number.toString()) ?: return@withContext null
             attempted.put(attemptKey, System.currentTimeMillis())
-            val found = rows(body).filter { it.optInt("series_id", -1) == id && !it.optBoolean("is_reprint") && !it.optBoolean("is_unreleased") }
-                .groupBy { it.str("issue_number").toIntOrNull() }
-                .mapNotNull { (n, matches) ->
-                    val item = matches.singleOrNull() ?: return@mapNotNull null
-                    if (n == null || n !in 1..999) return@mapNotNull null
-                    val url = safe(item.optJSONObject("images")?.str("cover_sm").orEmpty()) ?: safe(item.str("cover_url"))
-                    url?.let { coverKey(title, year, n) to it }
-                }.toMap()
-            save(context, found)
+            if (exactBody.optJSONObject("meta")?.optInt("last_page", 0) == 1) {
+                store(exactBody, number)
+                if (cached(context, title, year, number) == null)
+                    save(context, mapOf("miss:" + attemptKey to MISS))
+            }
             cached(context, title, year, number)
         } finally { mutex.unlock() }
     }
