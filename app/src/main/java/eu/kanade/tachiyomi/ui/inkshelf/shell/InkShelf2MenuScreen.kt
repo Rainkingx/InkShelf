@@ -1,7 +1,5 @@
 package eu.kanade.tachiyomi.ui.inkshelf.shell
 
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -117,7 +115,7 @@ internal fun InkShelf2MenuScreen(
                 MenuEntry("Browse Sources", "Explore installed comic sources", Icons.Outlined.AutoStories, onBrowseSources)
                 MenuEntry("Manage Sources", "Install or update source add-ons", Icons.Outlined.Extension, onExtensions)
                 MenuEntry("Import Comics", "Read comic files from your device", Icons.Outlined.FileUpload, onImportComics)
-                MenuEntry(if (eu.kanade.tachiyomi.BuildConfig.FLAVOR == "dev") "Metron & VerseDB" else "Metron", "Optional comic information services", Icons.Outlined.Key, onMetron)
+                MenuEntry("Metron", "Optional comic information service", Icons.Outlined.Key, onMetron)
                 MenuEntry("Source Repositories", "Advanced: manage source lists", Icons.Outlined.Storage, onRepositories)
             }
         }
@@ -160,12 +158,15 @@ internal fun InkShelf2MenuMetronScreen(
     padding: PaddingValues,
     onBack: () -> Unit,
 ) {
-    Column(
-        modifier = Modifier.fillMaxSize().inkShelf2Atmosphere().verticalScroll(rememberScrollState())
-            .padding(top = padding.calculateTopPadding() + 3.dp, bottom = padding.calculateBottomPadding() + 18.dp),
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().inkShelf2Atmosphere(),
+        contentPadding = PaddingValues(
+            top = padding.calculateTopPadding() + 3.dp,
+            bottom = padding.calculateBottomPadding() + 18.dp,
+        ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        run {
+        item {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(start = 7.dp, end = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -173,19 +174,12 @@ internal fun InkShelf2MenuMetronScreen(
                 IconButton(onClick = onBack) {
                     Icon(Icons.Outlined.ArrowBack, contentDescription = "Back to Menu", tint = InkShelf2Colors.Text)
                 }
-                InkShelf2PageHeading(if (eu.kanade.tachiyomi.BuildConfig.FLAVOR == "dev") "Comic Metadata" else "Metron", modifier = Modifier.weight(1f))
+                InkShelf2PageHeading("Metron", modifier = Modifier.weight(1f))
             }
         }
-        run {
+        item {
             Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
                 InkShelf2MetronSettings()
-            }
-        }
-        if (eu.kanade.tachiyomi.BuildConfig.FLAVOR == "dev") {
-            run {
-                Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
-                    InkShelf2VerseDbSettings()
-                }
             }
         }
     }

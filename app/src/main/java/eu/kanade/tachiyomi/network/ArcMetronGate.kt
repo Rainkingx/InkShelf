@@ -92,10 +92,7 @@ internal object ArcMetronGate {
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    private fun verseSelected(context: Context): Boolean = BuildConfig.FLAVOR == "dev" &&
-        context.getSharedPreferences("arc_versedb_settings", Context.MODE_PRIVATE).getBoolean("enabled", false)
-
-    fun enabled(context: Context): Boolean = prefs(context).getBoolean("enabled", false) && !verseSelected(context)
+    fun enabled(context: Context): Boolean = prefs(context).getBoolean("enabled", false)
 
     fun setEnabled(context: Context, value: Boolean) {
         // This does not clear the budget or a server-requested pause.
@@ -122,7 +119,6 @@ internal object ArcMetronGate {
         val usage = "$count / $budget requests in the last 24 hours on this installation."
         return when {
             until > now -> "Metron paused until " + DateFormat.getDateTimeInstance().format(Date(until)) + ". " + usage
-            verseSelected(context) -> "Metron live requests are off while VerseDB is selected. Cached information remains available."
             !enabled(context) -> "Metron network access is off. Cached information remains available."
             count >= budget -> "Local safety budget reached. Requests resume as the 24-hour window clears. " + usage
             else -> usage

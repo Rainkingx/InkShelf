@@ -57,7 +57,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -1241,15 +1240,6 @@ internal fun InkShelf2DetailsScreen(
                         fontSize = 11.sp,
                     )
                 }
-            }
-        }
-        if (ArcVerseCovers.enabled(context)) item(key = "verse-cover-credit") {
-            val revision by ArcVerseCovers.revision.collectAsState()
-            val diagnostic = remember(manga.title, revision) { ArcVerseCovers.diagnostic(InkShelf2GuideAutoMatch.seriesName(manga.title)) }
-            Column(Modifier.padding(horizontal = 16.dp)) {
-                ArcVerseCoverCredit()
-                Text("Artwork match: " + manga.title, color = InkShelf2Colors.Muted, fontSize = 11.sp)
-                if (diagnostic != null) Text(diagnostic, color = InkShelf2Colors.Muted, fontSize = 11.sp)
             }
         }
         if (!isLoadingIssues && issuesError != null && sourceLinkError == null) {

@@ -7,11 +7,6 @@ import android.content.Context
 import android.net.Uri
 import eu.kanade.tachiyomi.data.database.models.Manga
 import eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2MetronTokenStore
-import eu.kanade.tachiyomi.ui.inkshelf.shell.ArcVerseCovers
-import eu.kanade.tachiyomi.ui.inkshelf.shell.ArcVerseArtworkSupplier
-import eu.kanade.tachiyomi.data.preference.InkShelfDataSaver
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlin.coroutines.resume
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -148,9 +143,8 @@ internal object InkShelfMetronCovers {
     ) {
         if (!listener.active) return
         val issueNumber = listener.number
-        val verse = ArcVerseCovers.enabled(context)
         if (issueNumber !in 1..999 ||
-            (!verse && !InkShelf2MetronTokenStore(context).hasToken() &&
+            (!InkShelf2MetronTokenStore(context).hasToken() &&
                 !InkShelfMetronCredentials.isConfigured(context))) {
             withContext(Dispatchers.Main) { listener.finished() }
             return
@@ -162,9 +156,8 @@ internal object InkShelfMetronCovers {
         }
         val year = publicationYear(title)
         val anchor = anchorIssueNumber?.takeIf { it in 1..999 }
-        val prefix = if (verse) "verse-v1|" else ""
-        val key = prefix + "${normalized(cleanTitle)}|${year ?: "unknown"}|${anchor ?: "unanchored"}"
-        val sharedKey = year?.let { prefix + "${normalized(cleanTitle)}|$it|verified-unique" }
+        val key = "${normalized(cleanTitle)}|${year ?: "unknown"}|${anchor ?: "unanchored"}"
+        val sharedKey = year?.let { "${normalized(cleanTitle)}|$it|verified-unique" }
         var cachedUrl: String? = null
         var inFlightUrl: String? = null
         var startJob: Job? = null
@@ -182,7 +175,7 @@ internal object InkShelfMetronCovers {
             failedUntil.entries.removeAll { it.value <= now }
             if ((entry != null && entry.expiresAt > now &&
                     (known != null || entry.missingExpiresAt > now)) ||
-                (failedUntil[key] ?: 0L) > now || (if (verse) !InkShelfDataSaver.allowsAutomaticNetwork(context) else !ArcMetronGate.canRequest(context))) {
+                (failedUntil[key] ?: 0L) > now || !ArcMetronGate.canRequest(context)) {
                 hadCache = true
                 cachedUrl = known
             } else {
@@ -198,7 +191,7 @@ internal object InkShelfMetronCovers {
                     // Assign the job before releasing the lock, so disposal
                     // can cancel even a lookup that has not started.
                     created.job = scope.launch(start = CoroutineStart.LAZY) {
-                        fetchBatch(context, key, sharedKey, cleanTitle, year, anchor, created, verse)
+                        fetchBatch(context, key, sharedKey, cleanTitle, year, anchor, created)
                     }
                     startJob = created.job
                 }
@@ -223,10 +216,11 @@ internal object InkShelfMetronCovers {
         year: Int?,
         anchor: Int?,
         batch: Batch,
-        verse: Boolean,
     ) {
         val result = try {
-            val publish: suspend (Map<Int, String>) -> Unit = { partial ->
+            val token = configuredToken(context)
+            if (token.isNullOrBlank()) null else
+                lookupSeriesIssues(context, cleanTitle, year, token, anchor) { partial ->
                     val listeners = synchronized(lock) {
                         if (pending[key] !== batch) emptyList() else {
                             batch.covers = partial
@@ -239,13 +233,6 @@ internal object InkShelfMetronCovers {
                         }
                     }
                 }
-            if (verse) {
-                val found = ArcVerseArtworkSupplier.lookup(context, cleanTitle, year, anchor, publish)
-                SeriesLookup(found.covers, found.uniqueEdition)
-            } else {
-                val token = configuredToken(context)
-                if (token.isNullOrBlank()) null else lookupSeriesIssues(context, cleanTitle, year, token, anchor, publish)
-            }
         } catch (cancel: CancellationException) {
             // Navigation is not an API failure or a missing cover.
             throw cancel
@@ -445,9 +432,6 @@ internal object InkShelfMetronCovers {
     /** Strict, single-issue fallback for long or ambiguous series; same API throttle. */
     suspend fun exactIssueCover(context: Context, title: String, year: Int, number: Int): String? =
         withContext(Dispatchers.IO) {
-            if (ArcVerseCovers.enabled(context)) {
-                return@withContext awaitVerseCover(context, title, year, number)
-            }
             val token = configuredToken(context.applicationContext) ?: return@withContext null
             val url = endpoint("issue").newBuilder()
                 .addQueryParameter("series_name", title)
@@ -473,18 +457,6 @@ internal object InkShelfMetronCovers {
             }.distinct()
             matches.singleOrNull()?.second
         }
-
-    suspend fun awaitVerseCover(context: Context, title: String, year: Int, number: Int): String? {
-        if (!ArcVerseCovers.enabled(context)) return null
-        ArcVerseCovers.cached(context, title, year, number)?.let { return it }
-        return suspendCancellableCoroutine { continuation ->
-            var found: String? = null
-            val cancel = requestIssueCover(context, title + " (" + year + ")", number,
-                onFound = { found = it },
-                onFinished = { if (continuation.isActive) continuation.resume(found) })
-            continuation.invokeOnCancellation { cancel() }
-        }
-    }
 
     private suspend fun getJson(context: Context, url: HttpUrl, token: String): JSONObject? =
         JSONObject(ArcMetronGate.get(context, url.toString(), token))
