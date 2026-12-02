@@ -104,21 +104,10 @@ private fun IssueArtwork(
     // User-selected issue art wins, then source metadata, then Metron.
     val manual = manualCover?.takeUnless { manualFailed }
     val primary = manual ?: sourceCover?.takeUnless { sourceFailed }
-    val verseRevision by ArcVerseCovers.revision.collectAsState()
-    val edition = remember(manga.title, verseRevision) { ArcVerseCovers.edition(context, manga.title) }
-    val verseCover = remember(edition, issue, verseRevision) {
-        if (edition != null && issue != null) ArcVerseCovers.cached(context, edition.first, edition.second, issue) else null
-    }
-    LaunchedEffect(manga.title, issue, primary, manualChecked) {
-        if (manualChecked && primary == null && issue != null && verseCover == null && ArcVerseCovers.enabled(context)) {
-            val resolved = ArcVerseCovers.resolveEdition(context, manga.title)
-            if (resolved != null) ArcVerseCovers.load(context, resolved.first, resolved.second, issue, awaitSlot = true)
-        }
-    }
-    val imageUrl = primary ?: verseCover ?: cover
+    val imageUrl = primary ?: cover
     DisposableEffect(context, manga.source, manga.url, manga.title, chapter.name, issue, anchorIssueNumber, primary, manualChecked) {
         var active = true
-        val cancelRequest = if (manualChecked && primary == null && issue != null && !ArcVerseCovers.enabled(context)) {
+        val cancelRequest = if (manualChecked && primary == null && issue != null) {
             InkShelfMetronCovers.requestIssueCover(
                 context, manga, issue,
                 onFound = { url -> if (active) cover = url },

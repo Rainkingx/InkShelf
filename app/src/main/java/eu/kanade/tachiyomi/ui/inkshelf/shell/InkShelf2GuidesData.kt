@@ -488,8 +488,8 @@ internal object InkShelf2GuidesData {
             val key = issueArtworkKey(issue) ?: return@withContext null
             ArcVerseCovers.cached(context, key.title, key.year, key.number)?.let { return@withContext it }
             if (ArcVerseCovers.enabled(context)) {
-                ArcVerseCovers.load(context, key.title, key.year, key.number)?.let { return@withContext it }
-                return@withContext cachedIssueCover(context, key)
+                return@withContext InkShelfMetronCovers.exactIssueCover(context, key.title, key.year, key.number)
+                    ?: cachedIssueCover(context, key)
             }
             val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val cached = prefs.getString(key.cacheKey, null)

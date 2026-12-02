@@ -1245,11 +1245,10 @@ internal fun InkShelf2DetailsScreen(
         }
         if (ArcVerseCovers.enabled(context)) item(key = "verse-cover-credit") {
             val revision by ArcVerseCovers.revision.collectAsState()
-            val edition = remember(manga.title, revision) { ArcVerseCovers.edition(context, manga.title) }
-            val diagnostic = remember(manga.title, revision) { ArcVerseCovers.diagnostic(manga.title) ?: edition?.let { ArcVerseCovers.diagnostic(it.first) } }
+            val diagnostic = remember(manga.title, revision) { ArcVerseCovers.diagnostic(InkShelf2GuideAutoMatch.seriesName(manga.title)) }
             Column(Modifier.padding(horizontal = 16.dp)) {
                 ArcVerseCoverCredit()
-                Text("Artwork match: " + (edition?.let { it.first + " (" + it.second + ")" } ?: manga.title), color = InkShelf2Colors.Muted, fontSize = 11.sp)
+                Text("Artwork match: " + manga.title, color = InkShelf2Colors.Muted, fontSize = 11.sp)
                 if (diagnostic != null) Text(diagnostic, color = InkShelf2Colors.Muted, fontSize = 11.sp)
             }
         }

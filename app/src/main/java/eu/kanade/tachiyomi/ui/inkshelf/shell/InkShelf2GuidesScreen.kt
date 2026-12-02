@@ -1047,7 +1047,7 @@ private fun InkShelf2GuideIssueArtwork(
     var batchFinished by remember(issue, sourceCover, batch) { mutableStateOf(!batch) }
     DisposableEffect(issue, sourceCover, batch, allowArtwork, allowLookup) {
         var active = true
-        val cancelRequest = if (allowArtwork && allowLookup && cover == null && batch && key != null && !ArcVerseCovers.enabled(context)) {
+        val cancelRequest = if (allowArtwork && allowLookup && cover == null && batch && key != null) {
             batchFinished = false
             InkShelfMetronCovers.requestIssueCover(
                 context = context,
