@@ -4,6 +4,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import java.time.LocalDate
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,52 +33,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.kanade.tachiyomi.ui.manga.InkShelfVerseDbCredentials
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import org.json.JSONObject
-import java.util.concurrent.TimeUnit
-
-/** Personal, explicitly initiated API connectivity test; no background requests. */
-internal object InkShelf2VerseDbApi {
-    private val client = OkHttpClient.Builder()
-        .followRedirects(false)
-        .followSslRedirects(false)
-        .retryOnConnectionFailure(false)
-        .callTimeout(20, TimeUnit.SECONDS)
-        .build()
-
-    suspend fun testConnection(token: String): String = withContext(Dispatchers.IO) {
-        try {
-            val request = Request.Builder()
-                .url("https://versedb.com/api/v1/publishers")
-                .header("Authorization", "Bearer " + token)
-                .header("Accept", "application/json")
-                .build()
-            client.newCall(request).execute().use { response ->
-                when (response.code) {
-                    200 -> if (JSONObject(response.body?.string().orEmpty()).optJSONArray("data") != null) {
-                        "Connected to VerseDB. Public catalogue access verified."
-                    } else {
-                        "Unexpected API response."
-                    }
-                    401 -> "Token invalid or revoked. Check or replace it."
-                    403 -> "Token lacks access. Check the read:public scope."
-                    402 -> "This endpoint requires a paid account."
-                    429 -> "Rate limit reached. Try again later."
-                    else -> "VerseDB returned HTTP " + response.code + "."
-                }
-            }
-        } catch (cancel: CancellationException) {
-            throw cancel
-        } catch (_: Exception) {
-            "Unable to verify VerseDB. Check your internet connection."
-        }
-    }
-}
 
 @Composable
 internal fun InkShelf2VerseDbSettings() {
@@ -86,6 +49,23 @@ internal fun InkShelf2VerseDbSettings() {
     var testing by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
+    var query by remember { mutableStateOf("") }
+    var results by remember { mutableStateOf(emptyList<VerseDbEntry>()) }
+    var usage by remember { mutableStateOf(InkShelf2VerseDbApi.usage(context)) }
+    fun runTest(path: String, kind: String) {
+        if (testing || !enabled) return
+        testing = true
+        scope.launch {
+            try {
+                val reply = InkShelf2VerseDbApi.get(context, path)
+                status = reply.message
+                if (kind != "connection") results = reply.body?.let { verseDbEntries(it, kind) }.orEmpty()
+                usage = InkShelf2VerseDbApi.usage(context)
+            } finally {
+                testing = false
+            }
+        }
+    }
 
     if (removing) {
         AlertDialog(
@@ -99,6 +79,8 @@ internal fun InkShelf2VerseDbSettings() {
                     hasToken = false
                     enabled = false
                     tokenInput = ""
+                    results = emptyList()
+                    InkShelf2VerseDbApi.clearCache()
                     status = "Token removed."
                     removing = false
                 }) { Text("Remove") }
@@ -152,6 +134,8 @@ internal fun InkShelf2VerseDbSettings() {
                 if (InkShelfVerseDbCredentials.save(context, tokenInput)) {
                     tokenInput = ""
                     hasToken = true
+                    results = emptyList()
+                    InkShelf2VerseDbApi.clearCache()
                     status = "Token encrypted and saved. Enable access to test."
                 } else {
                     status = "Could not save the token securely. Check the token format."
@@ -174,19 +158,7 @@ internal fun InkShelf2VerseDbSettings() {
             enabled = hasToken && enabled && !testing,
             modifier = Modifier.fillMaxWidth(),
             onClick = {
-                val token = InkShelfVerseDbCredentials.get(context)
-                if (token.isNullOrBlank()) {
-                    status = "Token could not be unlocked. Save a fresh token."
-                } else {
-                    testing = true
-                    scope.launch {
-                        try {
-                            status = InkShelf2VerseDbApi.testConnection(token)
-                        } finally {
-                            testing = false
-                        }
-                    }
-                }
+                runTest("publishers?limit=1", "connection")
             },
         )
         if (hasToken) {
@@ -194,7 +166,73 @@ internal fun InkShelf2VerseDbSettings() {
                 Text("Remove Saved Token", color = InkShelf2Colors.Muted, fontSize = 12.sp)
             }
         }
+        Text("VerseDB Test Centre", color = InkShelf2Colors.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text(usage, color = InkShelf2Colors.Muted, fontSize = 12.sp)
+        Text("Manual tests only. No automatic catalogue requests. Repeat results are cached for one hour in this session.",
+            color = InkShelf2Colors.Muted, fontSize = 12.sp)
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it.take(120) },
+            label = { Text("Comic title, character or barcode") },
+            enabled = !testing,
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        val ready = hasToken && enabled && !testing
+        val term = query.trim()
+        fun searchPath(path: String): String {
+            val url = ("https://versedb.com/api/v1/" + path).toHttpUrl().newBuilder()
+                .addQueryParameter("q", term).addQueryParameter("limit", "10").build()
+            return url.encodedPath.removePrefix("/api/v1/") + "?" + url.encodedQuery.orEmpty()
+        }
+        InkShelf2ActionButton(label = "Search Comics", enabled = ready && term.isNotBlank(),
+            modifier = Modifier.fillMaxWidth(), onClick = {
+                runTest(searchPath("issues") + "&include=series&medium=comic", "issue")
+            })
+        InkShelf2ActionButton(label = "Search Characters", enabled = ready && term.isNotBlank(),
+            modifier = Modifier.fillMaxWidth(), onClick = {
+                runTest(searchPath("characters"), "character")
+            })
+        InkShelf2ActionButton(label = "Upcoming Releases (14 days)", enabled = ready,
+            modifier = Modifier.fillMaxWidth(), onClick = {
+                val now = LocalDate.now()
+                runTest("issues?release_date_from=" + now + "&release_date_to=" + now.plusDays(14) +
+                    "&sort=release_date&direction=asc&limit=10&medium=comic&include=series", "issue")
+            })
+        val digits = term.filter { it in '0'..'9' }
+        InkShelf2ActionButton(label = "Look Up Barcode", enabled = ready && digits.length in 10..18 &&
+            term.all { it in '0'..'9' || it == ' ' || it == '-' },
+            modifier = Modifier.fillMaxWidth(), onClick = { runTest("lookup/upc/" + digits, "detail") })
         status?.let { Text(it, color = InkShelf2Colors.AccentLight, fontSize = 12.sp) }
+        results.forEach { entry ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.Top) {
+                if (entry.image.isNotBlank()) {
+                    AsyncImage(model = entry.image, contentDescription = entry.name,
+                        modifier = Modifier.size(66.dp, 92.dp), contentScale = ContentScale.Fit)
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(entry.name, color = InkShelf2Colors.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text(entry.detail, color = InkShelf2Colors.Muted, fontSize = 12.sp)
+                    Text(if (entry.image.isNotBlank()) "Artwork URL supplied" else "No artwork supplied",
+                        color = InkShelf2Colors.Muted, fontSize = 11.sp)
+                    if (entry.id > 0 && entry.kind == "character") {
+                        TextButton(enabled = ready, onClick = {
+                            runTest("issues?character_ids=" + entry.id +
+                                "&sort=release_date&direction=asc&limit=3&medium=comic&include=series", "issue")
+                        }) { Text("Earliest 3 recorded issues") }
+                        TextButton(enabled = ready, onClick = {
+                            runTest("issues?character_ids=" + entry.id +
+                                "&key_issues_only=true&limit=10&medium=comic&include=series", "issue")
+                        }) { Text("Key issues") }
+                    } else if (entry.id > 0 && entry.kind == "issue") {
+                        TextButton(enabled = ready, onClick = {
+                            runTest("issues/" + entry.id, "detail")
+                        }) { Text("View credits and details") }
+                    }
+                }
+            }
+        }
         TextButton(onClick = {
             try { uriHandler.openUri("https://versedb.com/") } catch (_: Exception) { }
         }) { Text("Comic book data from VerseDB", color = InkShelf2Colors.Muted, fontSize = 11.sp) }
