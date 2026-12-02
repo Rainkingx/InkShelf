@@ -115,7 +115,7 @@ internal fun InkShelf2MenuScreen(
                 MenuEntry("Browse Sources", "Explore installed comic sources", Icons.Outlined.AutoStories, onBrowseSources)
                 MenuEntry("Manage Sources", "Install or update source add-ons", Icons.Outlined.Extension, onExtensions)
                 MenuEntry("Import Comics", "Read comic files from your device", Icons.Outlined.FileUpload, onImportComics)
-                MenuEntry("Metron", "Optional comic information service", Icons.Outlined.Key, onMetron)
+                MenuEntry(if (eu.kanade.tachiyomi.BuildConfig.FLAVOR == "dev") "Metron & VerseDB" else "Metron", "Optional comic information services", Icons.Outlined.Key, onMetron)
                 MenuEntry("Source Repositories", "Advanced: manage source lists", Icons.Outlined.Storage, onRepositories)
             }
         }
@@ -174,12 +174,19 @@ internal fun InkShelf2MenuMetronScreen(
                 IconButton(onClick = onBack) {
                     Icon(Icons.Outlined.ArrowBack, contentDescription = "Back to Menu", tint = InkShelf2Colors.Text)
                 }
-                InkShelf2PageHeading("Metron", modifier = Modifier.weight(1f))
+                InkShelf2PageHeading(if (eu.kanade.tachiyomi.BuildConfig.FLAVOR == "dev") "Comic Metadata" else "Metron", modifier = Modifier.weight(1f))
             }
         }
         item {
             Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
                 InkShelf2MetronSettings()
+            }
+        }
+        if (eu.kanade.tachiyomi.BuildConfig.FLAVOR == "dev") {
+            item(key = "versedb") {
+                Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
+                    InkShelf2VerseDbSettings()
+                }
             }
         }
     }
