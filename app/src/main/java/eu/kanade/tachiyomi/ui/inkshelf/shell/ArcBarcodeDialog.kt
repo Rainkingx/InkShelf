@@ -48,12 +48,20 @@ private object ArcBarcodeLookup {
             cache.get(key)?.let { if (now - it.first in 0L until 3_600_000L) return@withLock it.second }
             // Reuse the archived guard's persisted history and cooldown, never reset on token change.
             val prefs = context.applicationContext.getSharedPreferences("arc_versedb_guard", Context.MODE_PRIVATE)
-            if (prefs.getLong("pause_until", 0L) > now) return@withLock Result("VerseDB is paused. Try again after the safety cooldown.")
+            val pausedUntil = prefs.getLong("pause_until", 0L)
+            if (pausedUntil > now) return@withLock Result("VerseDB paused until " + java.text.DateFormat.getDateTimeInstance().format(java.util.Date(pausedUntil)) + ".")
             val history = prefs.getString("history", "").orEmpty().split(',').mapNotNull { it.toLongOrNull() }.filter { it > now - 86_400_000L }
-            if (history.size >= 30 || history.count { it > now - 3_600_000L } >= 10)
-                return@withLock Result("Local barcode safety budget reached (10/hour, 30/day).")
+            // Preserve all prior metadata usage against the original aggregate cap,
+            // but track new manual barcode actions in their own smaller allowance.
+            val barcodeHistory = prefs.getString("barcode_history", "").orEmpty().split(',')
+                .mapNotNull { it.toLongOrNull() }.filter { it > now - 86_400_000L }
+            if (history.size >= 300 || history.count { it > now - 3_600_000L } >= 60)
+                return@withLock Result("Combined VerseDB safety budget reached (60/hour, 300/day).")
+            if (barcodeHistory.size >= 30 || barcodeHistory.count { it > now - 3_600_000L } >= 10)
+                return@withLock Result("Manual barcode safety budget reached (10/hour, 30/day).")
             if ((history.maxOrNull() ?: 0L) + 6_000L > now) return@withLock Result("Wait at least six seconds between lookups.")
-            if (!prefs.edit().putString("history", (history + now).joinToString(",")).commit())
+            if (!prefs.edit().putString("history", (history + now).joinToString(","))
+                    .putString("barcode_history", (barcodeHistory + now).joinToString(",")).commit())
                 return@withLock Result("Could not save safety state. Request not sent.")
             try {
                 val request = Request.Builder().url("https://versedb.com/api/v1/lookup/" + key)
@@ -74,10 +82,10 @@ private object ArcBarcodeLookup {
                     val bytes = response.peekBody(1_000_001L).bytes()
                     if (bytes.size > 1_000_000) return@use Result("Response too large.")
                     val json = JSONObject(String(bytes, Charsets.UTF_8))
-                    val array = json.optJSONArray("candidates") ?: json.optJSONArray("data") ?: json.optJSONObject("data")?.optJSONArray("candidates")
+                    val array = json.optJSONArray("matches") ?: json.optJSONArray("candidates") ?: json.optJSONArray("data") ?: json.optJSONObject("data")?.optJSONArray("matches") ?: json.optJSONObject("data")?.optJSONArray("candidates")
                     val records = if (array != null) (0 until minOf(array.length(), 25)).mapNotNull { array.optJSONObject(it) }
                         else if (response.code == 200) listOfNotNull(json.optJSONObject("data")) else emptyList()
-                    val result = Result(if (response.code == 409) "Multiple matches. Check the full printed barcode." else if (records.isEmpty()) "No readable issue returned." else "Comic identified.", records)
+                    val result = Result(if (response.code == 409) "Multiple issues match this series barcode. Compare the covers or append the printed five-digit suffix." else if (records.isEmpty()) "No readable issue returned." else "Comic identified.", records)
                     if (records.isNotEmpty()) cache.put(key, System.currentTimeMillis() to result)
                     result
                 }
@@ -167,16 +175,16 @@ internal fun ArcBarcodeDialog(onDismiss: () -> Unit) {
                 if (status.isNotBlank()) Text(status, fontSize = 12.sp)
                 matches.forEach { issue ->
                     val series = issue.optJSONObject("series")
-                    val name = series?.field("name").orEmpty().ifBlank { issue.field("name").ifBlank { "Unknown title" } }
-                    val year = series?.field("start_year").orEmpty()
+                    val name = series?.field("name").orEmpty().ifBlank { issue.field("series_name") }.ifBlank { issue.optJSONObject("title")?.field("name").orEmpty() }.ifBlank { issue.field("name").ifBlank { "Unknown title" } }
+                    val year = series?.field("start_year").orEmpty().ifBlank { issue.field("start_year") }
                     val number = issue.field("issue_number")
                     val image = issue.optJSONObject("images")?.field("cover_sm").orEmpty().ifBlank { issue.field("cover_url") }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (image.startsWith("https://")) AsyncImage(model = image, contentDescription = name, modifier = Modifier.size(64.dp, 92.dp))
                         Column(Modifier.weight(1f)) {
                             Text(listOf(name, year, number.takeIf { it.isNotBlank() }?.let { "#" + it }.orEmpty()).filter { it.isNotBlank() }.joinToString(" · "))
-                            Text(issue.field("name"), fontSize = 12.sp)
-                            Text(issue.field("upc"), fontSize = 11.sp)
+                            val detail = listOf(issue.field("name").takeUnless { it == name }.orEmpty(), issue.field("publisher_name"), issue.field("release_date"), issue.field("variant_name"), issue.field("upc")).filter { it.isNotBlank() }.joinToString(" · ")
+                            if (detail.isNotBlank()) Text(detail, fontSize = 12.sp)
                         }
                     }
                 }
