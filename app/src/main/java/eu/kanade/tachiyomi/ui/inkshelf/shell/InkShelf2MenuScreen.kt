@@ -1,6 +1,8 @@
 package eu.kanade.tachiyomi.ui.inkshelf.shell
 
 import androidx.compose.foundation.background
+import androidx.activity.compose.BackHandler
+import androidx.compose.material.icons.outlined.PlayCircleOutline
 import eu.kanade.tachiyomi.data.database.models.Manga
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -85,6 +87,12 @@ internal fun InkShelf2MenuScreen(
 ) {
     var expanded by rememberSaveable { mutableStateOf("") }
     var barcodeOpen by rememberSaveable { mutableStateOf(false) }
+    var videoSettingsOpen by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = videoSettingsOpen) { videoSettingsOpen = false }
+    if (videoSettingsOpen) {
+        ArcBeyondPanelsSettings(padding, onBack = { videoSettingsOpen = false })
+        return
+    }
     if (barcodeOpen) ArcBarcodeDialog(
         onDismiss = { barcodeOpen = false },
         resolveSeries = resolveBarcodeSeries,
@@ -136,6 +144,7 @@ internal fun InkShelf2MenuScreen(
             ArcMenuGroup("Settings", "Reading preferences, backups and updates", Icons.Outlined.Settings,
                 expanded == "settings", { expanded = if (expanded == "settings") "" else "settings" }) {
                 MenuEntry("Reading & App Settings", "Reader, library and downloads", Icons.Outlined.Settings, onSettings)
+                MenuEntry("Beyond the Panel", "Video preferences", Icons.Outlined.PlayCircleOutline, { videoSettingsOpen = true })
                 MenuEntry("Backup & Restore", "Protect your library and progress", Icons.Outlined.Backup, onBackupTools)
                 if (appUpdateEnabled) {
                     MenuEntry(if (checkingAppUpdate) "Checking for updates…" else "Check for Updates",

@@ -118,7 +118,7 @@ internal fun ArcBeyondPanelsScreen(
                     Text("DISCOVER", color = InkShelf2Colors.Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
                 Text("Beyond the Panel", color = InkShelf2Colors.Text, fontWeight = FontWeight.Bold, fontSize = 28.sp)
-                Text("Go deeper into the comics you love.", color = InkShelf2Colors.Muted, fontSize = 13.sp)
+                Text("Watch the story or explore its history. Videos may contain spoilers.", color = InkShelf2Colors.Muted, fontSize = 13.sp)
             }
         }
         featured?.let { video ->
@@ -195,10 +195,7 @@ internal fun ArcBeyondPanelsScreen(
                 }
             }
         }
-        item(key = "video-footer") {
-            Text("Videos open on YouTube · May contain spoilers", Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                color = InkShelf2Colors.Muted, fontSize = 11.sp)
-        }
+
     }
 }
 

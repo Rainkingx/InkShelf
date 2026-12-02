@@ -5,17 +5,13 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.AlertDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.runtime.Composable
@@ -216,8 +212,7 @@ internal fun ArcBeyondPanelsShelf(
     val revision by InkShelf2PulseFeed.videoRevision.collectAsState()
     var cached by remember { mutableStateOf<List<InkShelf2PulseArticle>>(emptyList()) }
     var cacheReady by remember { mutableStateOf(false) }
-    var catalogueEnabled by remember { mutableStateOf(ArcYouTubeCatalogue.enabled(context)) }
-    var consentOpen by remember { mutableStateOf(false) }
+    val catalogueEnabled = ArcYouTubeCatalogue.enabled(context)
     LaunchedEffect(revision) {
         cached = (InkShelf2PulseFeed.cached(context) + InkShelf2PulseArchive.cached(context))
             .distinctBy { it.url }
@@ -225,7 +220,6 @@ internal fun ArcBeyondPanelsShelf(
     }
     var videos by remember(title, subject, subjectId) { mutableStateOf<List<ArcMatchedVideo>>(emptyList()) }
     var catalogueVideos by remember(title, subject, subjectId) { mutableStateOf<List<ArcMatchedVideo>>(emptyList()) }
-    var catalogueStatus by remember(title, subject, subjectId) { mutableStateOf<ArcYouTubeCatalogue.Status?>(null) }
     var catalogueLoading by remember(title, subject, subjectId) { mutableStateOf(false) }
     LaunchedEffect(title, subject, subjectId, cached, issues, contextText, creators, relatedTitles) {
         videos = withContext(Dispatchers.Default) {
@@ -234,13 +228,11 @@ internal fun ArcBeyondPanelsShelf(
     }
     LaunchedEffect(title, subject, subjectId, catalogueEnabled, cacheReady, issues, contextText, creators, relatedTitles) {
         catalogueVideos = emptyList()
-        catalogueStatus = null
         catalogueLoading = false
         if (!catalogueEnabled || !cacheReady) return@LaunchedEffect
         catalogueLoading = true
         try {
             val snapshot = ArcYouTubeCatalogue.load(context)
-            catalogueStatus = snapshot.status
             catalogueVideos = withContext(Dispatchers.Default) {
                 ArcBeyondPanels.ranked(title, subject, subjectId, snapshot.videos, issues,
                     contextText, creators, relatedTitles, catalogueOnly = true)
@@ -249,74 +241,28 @@ internal fun ArcBeyondPanelsShelf(
             catalogueLoading = false
         }
     }
-    if (consentOpen) {
-        AlertDialog(
-            onDismissRequest = { consentOpen = false },
-            title = { Text("Historical YouTube videos") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("ARC downloads a small, regularly refreshed catalogue of public YouTube video links from GitHub and matches them on your device. Comic titles, library and reading progress are not sent. Thumbnails and playback use YouTube. You can turn this off at any time.")
-                    Text("By enabling this service, you agree to the YouTube Terms of Service.")
-                    TextButton(onClick = { ArcYouTubeCatalogue.openPolicy(context, false) }) { Text("YouTube Terms of Service") }
-                    TextButton(onClick = { ArcYouTubeCatalogue.openPolicy(context, true) }) { Text("Google Privacy Policy") }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    ArcYouTubeCatalogue.setEnabled(context, true)
-                    catalogueEnabled = true
-                    consentOpen = false
-                }) { Text("Enable") }
-            },
-            dismissButton = { TextButton(onClick = { consentOpen = false }) { Text("Cancel") } },
-        )
+    // Keep both sources in one shelf, with stronger matches first.
+    // A related-only result is never presented as a verified edition.
+    val combined = remember(videos, catalogueVideos) {
+        (videos + catalogueVideos)
+            .sortedBy { it.match.priority }
+            .distinctBy { it.article.url }
+            .let { merged ->
+                val direct = merged.filter { it.match != ArcVideoMatch.RELATED }
+                if (direct.isNotEmpty()) direct else merged
+            }
     }
+    if (combined.isEmpty() && (!cacheReady || catalogueLoading)) return
+    if (combined.isEmpty()) return
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Beyond the Panels", color = InkShelf2Colors.Text,
+        Text("Beyond the Panel", color = InkShelf2Colors.Text,
             fontWeight = FontWeight.Bold, fontSize = 22.sp)
         Text("Watch the story or explore its history. Videos may contain spoilers.",
             color = InkShelf2Colors.Muted, fontSize = 12.sp)
-        if (videos.isEmpty() && catalogueVideos.isEmpty() && !catalogueLoading) {
-            Text("No matching videos in the cached catalogue yet.",
-                color = InkShelf2Colors.Muted, fontSize = 12.sp)
-        } else if (videos.isNotEmpty()) ArcVideoRow(videos)
-        if (catalogueEnabled) {
-            val additional = catalogueVideos.filterNot { item -> videos.any { it.article.url == item.article.url } }
-            if (additional.isNotEmpty()) {
-                Text("From the historical YouTube catalogue", color = InkShelf2Colors.Text,
-                    fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                ArcVideoRow(additional)
-            } else if (catalogueLoading) {
-                Text("Checking historical YouTube catalogue…", color = InkShelf2Colors.Muted, fontSize = 12.sp)
-            } else {
-                val message = when (catalogueStatus) {
-                    ArcYouTubeCatalogue.Status.NOT_READY -> "Historical catalogue is not published yet."
-                    ArcYouTubeCatalogue.Status.WAITING_WIFI -> "Historical catalogue paused by Data Saver."
-                    ArcYouTubeCatalogue.Status.EXPIRED -> "Historical catalogue needs refreshing."
-                    ArcYouTubeCatalogue.Status.FAILED -> "Historical catalogue temporarily unavailable."
-                    ArcYouTubeCatalogue.Status.OK -> "No additional matching videos found."
-                    null -> null
-                }
-                if (message != null) Text(message, color = InkShelf2Colors.Muted, fontSize = 12.sp)
-            }
+        if (combined.all { it.match == ArcVideoMatch.RELATED }) {
+            Text("Related videos", color = InkShelf2Colors.Muted, fontSize = 11.sp)
         }
-        TextButton(onClick = {
-            if (catalogueEnabled) {
-                ArcYouTubeCatalogue.setEnabled(context, false)
-                catalogueEnabled = false
-            } else consentOpen = true
-        }) {
-            Text(if (catalogueEnabled) "Turn off historical videos" else "Enable historical videos",
-                color = InkShelf2Colors.AccentLight, fontSize = 12.sp)
-        }
-        TextButton(onClick = {
-            InkShelf2PulseFeed.openVideoSearch(context, ArcBeyondPanels.searchQuery(title, subject, issues))
-        }) {
-            Text("Search YouTube for more", color = InkShelf2Colors.AccentLight, fontSize = 13.sp)
-        }
-        Text("Opens in YouTube · captions where available",
-            color = InkShelf2Colors.Muted, fontSize = 11.sp)
-        Spacer(Modifier.height(4.dp))
+        ArcVideoRow(combined)
     }
 }
 
@@ -336,8 +282,6 @@ private fun ArcVideoRow(videos: List<ArcMatchedVideo>) {
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     InkShelf2PulseArtwork(video, height = 107)
-                    Text(result.match.label, color = InkShelf2Colors.AccentLight,
-                        fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 2)
                     Text(video.title, color = InkShelf2Colors.Text, fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold, minLines = 2, maxLines = 3,
                         overflow = TextOverflow.Ellipsis)
