@@ -47,6 +47,18 @@ internal object ArcVerseCovers {
     private fun seriesKey(title: String, year: Int) = normalize(title) + "|" + year
     private fun coverKey(title: String, year: Int, number: Int) = "cover:" + seriesKey(title, year) + "|" + number
     private fun JSONObject.str(key: String): String = opt(key).let { if (it is String) it.trim() else "" }
+
+    // The API's languages filter matches the published edition. original_language
+    // is not the same field as language; do not require a nonexistent property.
+    private fun isSingleIssueRun(row: JSONObject): Boolean =
+        row.str("medium").equals("comic", true) &&
+            row.str("publication_type").lowercase(Locale.ROOT) in setOf("regular_series", "limited_series", "one_shot") &&
+            row.str("format").let { it.isEmpty() || it.equals("Standard", true) }
+
+    private fun pageCount(body: JSONObject): Int =
+        body.optJSONObject("meta")?.optInt("last_page", -1)?.takeIf { it > 0 }
+            ?: body.optInt("last_page", -1)
+
     private fun safe(value: String): String? = value.toHttpUrlOrNull()
         ?.takeIf { it.isHttps && it.username.isEmpty() && it.password.isEmpty() && value.length < 2048 }?.toString()
     private fun rows(body: JSONObject?): List<JSONObject> {
@@ -85,7 +97,7 @@ internal object ArcVerseCovers {
         val year = match.groupValues[1].toIntOrNull() ?: return null
         return InkShelf2GuideAutoMatch.seriesName(raw.trim().removeRange(match.range)) to year
     }
-    private fun bindingKey(raw: String) = "edition-v2:" + diagnosticKey(raw)
+    private fun bindingKey(raw: String) = "edition-v3:" + diagnosticKey(raw)
     fun edition(context: Context, raw: String): Pair<String, Int>? {
         fromTitle(raw)?.let { return it }
         val stored = read(context, bindingKey(raw)) ?: return null
@@ -99,7 +111,7 @@ internal object ArcVerseCovers {
         try {
             edition(context, raw)?.let { return@withContext it }
             if (read(context, bindingKey(raw)) == MISS) {
-                report(raw, "No unique edition match. Artwork remains unchanged.")
+                if (diagnostic(raw) == null) report(raw, "No unique single-issue edition match. Artwork remains unchanged.")
                 return@withContext null
             }
             val title = InkShelf2GuideAutoMatch.seriesName(raw)
@@ -112,13 +124,13 @@ internal object ArcVerseCovers {
             val body = reply.body ?: run { report(raw, reply.message); return@withContext null }
             val candidates = rows(body).filter {
                 normalize(it.str("name")) == normalize(title) &&
-                    it.optInt("start_year") in 1900..2100 && it.optInt("id") > 0 &&
+                    it.optInt("start_year") in 1900..2100 && it.optInt("id") > 0 && isSingleIssueRun(it) &&
                     (volume == null || it.optInt("number", -1) == volume)
             }
-            val record = candidates.singleOrNull()?.takeIf { body.optJSONObject("meta")?.optInt("last_page", 0) == 1 }
+            val record = candidates.distinctBy { it.optInt("id") }.singleOrNull()?.takeIf { pageCount(body) == 1 }
             if (record == null) {
                 save(context, mapOf(bindingKey(raw) to MISS))
-                report(raw, "No unique edition match (" + candidates.size + " candidates on first page).")
+                report(raw, "No unique single-issue edition: " + candidates.size + " eligible of " + rows(body).size + " returned; pages " + pageCount(body) + ". " + candidates.take(3).joinToString("; ") { it.str("name") + " (" + it.optInt("start_year") + ") " + it.str("publisher_name") })
                 return@withContext null
             }
             val year = record.optInt("start_year")
@@ -146,26 +158,25 @@ internal object ArcVerseCovers {
             val now = System.currentTimeMillis()
             val attemptKey = sk + "|" + number
             if (attempted.get(attemptKey)?.let { now - it in 0L until 5 * 60_000L } == true ||
-                read(context, "miss-v2:" + attemptKey) == MISS) return@withContext null
+                read(context, "miss-v3:" + attemptKey) == MISS) return@withContext null
             val seriesEntry = read(context, "series:" + sk)
-            if (read(context, "series-miss-v2:" + sk) == MISS) { report(title, "No unique VerseDB series match for " + year + "."); return@withContext null }
+            if (seriesEntry?.toIntOrNull() == null && read(context, "series-miss-v3:" + sk) == MISS) { report(title, "No unique single-issue VerseDB series match for " + year + "."); return@withContext null }
             val stored = seriesEntry?.toIntOrNull()
             val id = stored ?: run {
                 val reply = InkShelf2VerseDbApi.get(context, path("series", listOf("q" to title,
                     "start_year" to year.toString(), "medium" to "comic", "languages" to "en", "limit" to "50")), waitForGap = true, artwork = true)
                 val body = reply.body ?: run { report(title, reply.message); return@withContext null }
-                if (body.optJSONObject("meta")?.optInt("last_page", 1) != 1) {
-                    save(context, mapOf("series-miss-v2:" + sk to MISS))
+                if (pageCount(body) != 1) {
+                    save(context, mapOf("series-miss-v3:" + sk to MISS))
                     report(title, "No unique VerseDB series match for " + year + ".")
                     return@withContext null
                 }
                 val exact = rows(body).filter {
                     normalize(it.str("name")) == normalize(title) && it.optInt("start_year") == year &&
-                        it.str("medium") == "comic" && it.optInt("id") > 0 &&
-                        it.str("language").equals("en", true)
+                        isSingleIssueRun(it) && it.optInt("id") > 0
                 }
-                val matched = exact.singleOrNull()?.optInt("id") ?: run {
-                    save(context, mapOf("series-miss-v2:" + sk to MISS))
+                val matched = exact.distinctBy { it.optInt("id") }.singleOrNull()?.optInt("id") ?: run {
+                    save(context, mapOf("series-miss-v3:" + sk to MISS))
                     report(title, "No unique VerseDB series match for " + year + ".")
                     return@withContext null
                 }
@@ -174,7 +185,7 @@ internal object ArcVerseCovers {
             }
             // Fetch the first page at most once per series per day. This covers short runs
             // and runs whose issue numbering starts above #100. Never crawl subsequent pages.
-            val batchKey = "batch-v2:" + sk
+            val batchKey = "batch-v3:" + sk
             suspend fun fetch(query: String?): JSONObject? {
                 val args = mutableListOf("limit" to "100", "sort" to "issue_number", "direction" to "asc")
                 if (query != null) args.add("q" to query)
@@ -199,21 +210,21 @@ internal object ArcVerseCovers {
             if (read(context, batchKey) == null) {
                 val body = fetch(null) ?: return@withContext null
                 store(body)
-                val complete = body.optJSONObject("meta")?.optInt("last_page", 0) == 1
+                val complete = pageCount(body) == 1
                 save(context, mapOf(batchKey to if (complete) "complete" else "partial"))
             }
             cached(context, title, year, number)?.let { return@withContext it }
             if (read(context, batchKey) == "complete") {
-                save(context, mapOf("miss-v2:" + attemptKey to MISS))
+                save(context, mapOf("miss-v3:" + attemptKey to MISS))
                 return@withContext null
             }
             // For long runs query only the particular visible issue, with exact number checks.
             val exactBody = fetch(number.toString()) ?: return@withContext null
             attempted.put(attemptKey, System.currentTimeMillis())
-            if (exactBody.optJSONObject("meta")?.optInt("last_page", 0) == 1) {
+            if (pageCount(exactBody) == 1) {
                 store(exactBody, number)
                 if (cached(context, title, year, number) == null)
-                    save(context, mapOf("miss-v2:" + attemptKey to MISS))
+                    save(context, mapOf("miss-v3:" + attemptKey to MISS))
             }
             cached(context, title, year, number)
         } finally { mutex.unlock() }
