@@ -152,7 +152,12 @@ internal fun InkShelf2MetronSettings() {
                     store.save(tokenInput)
                     tokenInput = ""
                     hasToken = true
-                    status = "Token encrypted and saved. Test the connection below."
+                    networkEnabled = ArcMetronGate.enabled(context)
+                    status = if (networkEnabled) {
+                        "Token encrypted and saved. Test the connection below."
+                    } else {
+                        "Token encrypted and saved. Enable Metron network access to connect."
+                    }
                 } catch (_: Exception) {
                     status = "Could not save the token securely on this device."
                 }
