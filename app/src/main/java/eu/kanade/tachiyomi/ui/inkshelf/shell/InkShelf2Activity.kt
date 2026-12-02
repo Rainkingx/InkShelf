@@ -437,6 +437,8 @@ class InkShelf2Activity : AppCompatActivity() {
             // Owned by the shell so reselecting the already-active Home tab
             // closes The Pulse instead of being ignored by bottom navigation.
             var pulseExpanded by rememberSaveable { mutableStateOf(false) }
+            var pulseStartsWithVideos by rememberSaveable { mutableStateOf(false) }
+            var discoverBarcodeOpen by rememberSaveable { mutableStateOf(false) }
             var pulseReturnToTab by rememberSaveable { mutableStateOf("") }
             var pulseHasNewStories by remember { mutableStateOf(false) }
             LaunchedEffect(Unit) {
@@ -469,6 +471,7 @@ class InkShelf2Activity : AppCompatActivity() {
                 val saved_selectedDiscoverShelf = selectedDiscoverShelf
                 val saved_selectedDay = selectedDay
                 val saved_pulseExpanded = pulseExpanded
+                val saved_pulseStartsWithVideos = pulseStartsWithVideos
                 val saved_notificationsOpen = notificationsOpen
                 val saved_radarOpen = radarOpen
                 val saved_sourceHubOpen = sourceHubOpen
@@ -497,6 +500,7 @@ class InkShelf2Activity : AppCompatActivity() {
                     selectedDiscoverShelf = saved_selectedDiscoverShelf
                     selectedDay = saved_selectedDay
                     pulseExpanded = saved_pulseExpanded
+                    pulseStartsWithVideos = saved_pulseStartsWithVideos
                     notificationsOpen = saved_notificationsOpen
                     radarOpen = saved_radarOpen
                     sourceHubOpen = saved_sourceHubOpen
@@ -582,11 +586,12 @@ class InkShelf2Activity : AppCompatActivity() {
                 searchFocusEpoch += 1
             }
 
-            fun openPulse() {
+            fun openPulse(videos: Boolean = false) {
                 // The shortcut is a route to the existing full Pulse screen,
                 // not a fifth tab or a second/duplicated feed.
                 // Pulse is an overlay route: leave the current tab and child
                 // destination untouched so Back returns to exactly that page.
+                pulseStartsWithVideos = videos
                 pulseExpanded = true
                 InkShelf2PulseStatus.markViewed(applicationContext)
                 pulseHasNewStories = false
@@ -1294,6 +1299,39 @@ class InkShelf2Activity : AppCompatActivity() {
                 loadingIssues = false
             }
 
+            // Share the same verified resolution and search fallback across both scanner entry points.
+            val resolveBarcodeSeries: suspend (String, Int?) -> Manga? = { title, suppliedYear ->
+                            val expected = suppliedYear ?: InkShelf2GuideEdition.year(title)
+                            val name = InkShelf2GuideEdition.titleKey(title)
+                            val enabledIds = enabledSources.map { it.id }.toSet()
+                            fun exact(pool: List<Manga>): Manga? {
+                                if (expected == null) return null
+                                val matches = pool.filter {
+                                    it.source in enabledIds && it.url.isNotBlank() &&
+                                        InkShelf2GuideEdition.titleKey(it.title) == name &&
+                                        InkShelf2GuideEdition.year(it.title) == expected
+                                }.distinctBy { it.source to it.url }
+                                if (matches.groupBy { it.source }.any { it.value.size > 1 }) return null
+                                return matches.firstOrNull()
+                            }
+                            exact(library.map { it.manga } + readingHistory.map { it.manga }) ?: if (expected != null) {
+                                val query = title.replace(Regex("""\s*\((?:19|20)\d{2}[^)]*\)\s*$"""), "").trim()
+                                exact(sourcesEngine.searchAcross(enabledSources, query).results.map { it.manga })
+                            } else null
+                        }
+            val searchBarcodeComic: (String, Int?) -> Unit = { title, year ->
+                            openComicSearch(title.replace(Regex("""\s*\((?:19|20)\d{2}[^)]*\)\s*$"""), "").trim())
+                            Toast.makeText(this@InkShelf2Activity, "Choose the correct series edition" + (year?.let { " ($it)" } ?: ""), Toast.LENGTH_LONG).show()
+                        }
+            if (discoverBarcodeOpen) {
+                ArcBarcodeDialog(
+                    onDismiss = { discoverBarcodeOpen = false },
+                    resolveSeries = resolveBarcodeSeries,
+                    onOpenComic = openComicDetails,
+                    onSearchComic = searchBarcodeComic,
+                )
+            }
+
             InkShelf2Shell(
                 currentTab = tab,
                 showHeader = !welcomeOpen,
@@ -1477,13 +1515,14 @@ class InkShelf2Activity : AppCompatActivity() {
                         },
                     )
                     }
-                    pulseExpanded -> pageState.SaveableStateProvider("pulse") {
+                    pulseExpanded -> pageState.SaveableStateProvider("pulse:$pulseStartsWithVideos") {
                         InkShelf2HomeScreen(
                             home = home,
                             library = library,
                             profileName = profileName,
                             padding = padding,
                             pulseExpanded = true,
+                            initialPulseVideos = pulseStartsWithVideos,
                             onPulseExpandedChange = { expanded -> if (!expanded) closePulse() },
                             onPulseArticlesUpdated = { articles ->
                                 pulseHasNewStories = !pulseExpanded &&
@@ -1546,7 +1585,7 @@ class InkShelf2Activity : AppCompatActivity() {
                         comics = when (selectedDiscoverShelf) {
                             "New This Week" -> discover?.newest.orEmpty()
                                 .filter { it.source in enabledSourceIds }
-                            "Recommended for You" -> discover?.recommendationDetails.orEmpty()
+                            "Picks for You" -> discover?.recommendationDetails.orEmpty()
                                 .map { it.manga }.filter { it.source in enabledSourceIds }
                             "Trending Right Now" -> discover?.trending.orEmpty()
                                 .filter { it.source in enabledSourceIds }
@@ -1555,7 +1594,7 @@ class InkShelf2Activity : AppCompatActivity() {
                             }?.comics.orEmpty()
                         },
                         recommendationReasons = when (selectedDiscoverShelf) {
-                            "Recommended for You" ->
+                            "Picks for You" ->
                                 discover?.recommendationDetails.orEmpty().associate {
                                     "${it.manga.source}:${it.manga.url}" to it.reason
                                 }
@@ -1565,7 +1604,7 @@ class InkShelf2Activity : AppCompatActivity() {
                         },
                         trendingRanks = trendingRank,
                         loading = curatedLoading && selectedDiscoverShelf !in
-                            setOf("New This Week", "Recommended for You", "Trending Right Now"),
+                            setOf("New This Week", "Picks for You", "Trending Right Now"),
                         padding = padding,
                         onBack = { selectedDiscoverShelf = null },
                         onOpen = openComicDetails,
@@ -1677,6 +1716,9 @@ class InkShelf2Activity : AppCompatActivity() {
                         InkShelf2DiscoverScreen(
                         searchSession = discoverSearchSession,
                         onReleaseRadar = { radarOpen = true },
+                        onPulse = { openPulse() },
+                        onComicScan = { discoverBarcodeOpen = true },
+                        onBeyondPanels = { openPulse(videos = true) },
                         discover = discover,
                         curatedShelves = curatedShelves,
                         curatedLoading = curatedLoading,
@@ -1943,30 +1985,9 @@ class InkShelf2Activity : AppCompatActivity() {
                             activeSourceId = null
                         },
                         onMetron = { metronOpen = true },
-                        resolveBarcodeSeries = { title, suppliedYear ->
-                            val expected = suppliedYear ?: InkShelf2GuideEdition.year(title)
-                            val name = InkShelf2GuideEdition.titleKey(title)
-                            val enabledIds = enabledSources.map { it.id }.toSet()
-                            fun exact(pool: List<Manga>): Manga? {
-                                if (expected == null) return null
-                                val matches = pool.filter {
-                                    it.source in enabledIds && it.url.isNotBlank() &&
-                                        InkShelf2GuideEdition.titleKey(it.title) == name &&
-                                        InkShelf2GuideEdition.year(it.title) == expected
-                                }.distinctBy { it.source to it.url }
-                                if (matches.groupBy { it.source }.any { it.value.size > 1 }) return null
-                                return matches.firstOrNull()
-                            }
-                            exact(library.map { it.manga } + readingHistory.map { it.manga }) ?: if (expected != null) {
-                                val query = title.replace(Regex("""\s*\((?:19|20)\d{2}[^)]*\)\s*$"""), "").trim()
-                                exact(sourcesEngine.searchAcross(enabledSources, query).results.map { it.manga })
-                            } else null
-                        },
+                        resolveBarcodeSeries = resolveBarcodeSeries,
                         onOpenBarcodeComic = openComicDetails,
-                        onSearchBarcodeComic = { title, year ->
-                            openComicSearch(title.replace(Regex("""\s*\((?:19|20)\d{2}[^)]*\)\s*$"""), "").trim())
-                            Toast.makeText(this@InkShelf2Activity, "Choose the correct series edition" + (year?.let { " ($it)" } ?: ""), Toast.LENGTH_LONG).show()
-                        },
+                        onSearchBarcodeComic = searchBarcodeComic,
                         onThemes = { themesOpen = true },
                         extensionUpdateCount = extensionUpdates.size,
                         onNotifications = { notificationsOpen = true },

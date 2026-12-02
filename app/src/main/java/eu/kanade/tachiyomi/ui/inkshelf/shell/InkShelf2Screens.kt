@@ -121,6 +121,7 @@ internal fun InkShelf2HomeScreen(
     onTrendingSeeAll: () -> Unit,
     onCharacterOpen: (String) -> Unit = {},
     onCharactersSeeAll: () -> Unit = {},
+    initialPulseVideos: Boolean = false,
 ) {
     val slides = home?.days.orEmpty()
     val currentDay = Calendar.getInstance().get(Calendar.DAY_OF_WEEK)
@@ -137,7 +138,7 @@ internal fun InkShelf2HomeScreen(
     val context = LocalContext.current
     var pulseArticles by remember { mutableStateOf<List<InkShelf2PulseArticle>>(emptyList()) }
     var pulseLoading by remember { mutableStateOf(true) }
-    var pulseShowVideos by rememberSaveable { mutableStateOf(false) }
+    var pulseShowVideos by rememberSaveable(initialPulseVideos) { mutableStateOf(initialPulseVideos) }
     var pulseTopicFilter by rememberSaveable { mutableStateOf("") }
     BackHandler(enabled = pulseExpanded) { onPulseExpandedChange(false) }
     LaunchedEffect(Unit) {

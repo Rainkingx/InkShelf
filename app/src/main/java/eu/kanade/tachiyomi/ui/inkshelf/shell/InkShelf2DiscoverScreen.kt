@@ -29,13 +29,14 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Extension
-import androidx.compose.material.icons.outlined.LocalFireDepartment
-import androidx.compose.material.icons.outlined.NewReleases
+import androidx.compose.material.icons.outlined.ShowChart
+import androidx.compose.material.icons.outlined.QrCodeScanner
+import androidx.compose.material.icons.outlined.PlayCircleOutline
+import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Settings
@@ -116,6 +117,9 @@ internal fun InkShelf2DiscoverScreen(
     onClearGuideTarget: () -> Unit = {},
     onAutoOpenGuideMatch: (Manga, InkShelf2GuideIssue) -> Unit,
     onReleaseRadar: () -> Unit,
+    onPulse: () -> Unit,
+    onComicScan: () -> Unit,
+    onBeyondPanels: () -> Unit,
     curatedLoading: Boolean = false,
 ) {
     val engine = remember { InkShelf2SourcesEngine() }
@@ -378,7 +382,7 @@ internal fun InkShelf2DiscoverScreen(
                 picksMessage = if (force) {
                     "No different picks available from your enabled sources right now. Your current recommendations remain."
                 } else {
-                    "Personal picks are unavailable right now. Check your extensions or try Refresh Picks."
+                    "Personal picks are unavailable right now. Check your extensions or refresh Discover."
                 }
             }
         } catch (cancel: CancellationException) {
@@ -472,7 +476,7 @@ internal fun InkShelf2DiscoverScreen(
         ),
         // A little more vertical rhythm between editorial sections makes
         // Discover easier to scan without shrinking art or removing shelves.
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item(key = "discover-header") {
             Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)) {
@@ -483,10 +487,10 @@ internal fun InkShelf2DiscoverScreen(
                     )
                     if (query.isBlank() && guideIssueTarget == null) {
                         IconButton(
-                            enabled = !refreshingSpotlight && !refreshingDiscover,
-                            onClick = { scope.launch { refreshSpotlight(manual = true) } },
+                            enabled = !refreshingSpotlight && !refreshingDiscover && !refreshingPicks,
+                            onClick = { scope.launch { refreshDiscover() } },
                         ) {
-                            Icon(Icons.Outlined.Refresh, contentDescription = "Refresh Spotlights",
+                            Icon(Icons.Outlined.Refresh, contentDescription = "Refresh Discover",
                                 tint = InkShelf2Colors.AccentLight, modifier = Modifier.size(23.dp))
                         }
                     }
@@ -857,16 +861,14 @@ internal fun InkShelf2DiscoverScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     val shortcuts = listOf(
-                        Triple("Trending", Icons.Outlined.LocalFireDepartment, 6 + (if (acclaimed != null) 1 else 0) + (if (hiddenGems != null) 1 else 0)),
-                        Triple("New This Week", Icons.Outlined.NewReleases, 4),
-                        Triple("Top Picks", Icons.Outlined.AutoAwesome, 5),
-                        Triple("Collections", Icons.Outlined.AutoStories, 3),
+                        Triple("Pulse", Icons.Outlined.ShowChart, onPulse),
+                        Triple("Comic Scan", Icons.Outlined.QrCodeScanner, onComicScan),
+                        Triple("Beyond the Panel", Icons.Outlined.PlayCircleOutline, onBeyondPanels),
+                        Triple("Release Radar", Icons.Outlined.DateRange, onReleaseRadar),
                     )
-                    shortcuts.forEach { (label, image, index) ->
+                    shortcuts.forEach { (label, image, action) ->
                         Column(
-                            modifier = Modifier.weight(1f).clickable {
-                                scope.launch { scroll.animateScrollToItem(index) }
-                            },
+                            modifier = Modifier.weight(1f).clickable(onClick = action).padding(horizontal = 2.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Box(
@@ -885,21 +887,14 @@ internal fun InkShelf2DiscoverScreen(
                             }
                             Spacer(Modifier.height(5.dp))
                             Text(label, color = InkShelf2Colors.Text, fontSize = 10.sp,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
             }
-            item(key = "release-radar") {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    InkShelf2SectionHeading("Release Radar", onClick = onReleaseRadar)
-                    Text("Upcoming releases for your library and beyond", color = InkShelf2Colors.Muted, fontSize = 12.sp)
-                    InkShelf2ActionButton(label = "Explore Release Radar", onClick = onReleaseRadar, modifier = Modifier.fillMaxWidth())
-                }
-            }
             item(key = "collections") {
-                InkShelf2SectionHeading("Curated Collections", onClick = if (curatedLoading && curatedShelves.isEmpty()) null else { { onSeeAll("Browse All") } })
+                InkShelf2SectionHeading("Collections", onClick = if (curatedLoading && curatedShelves.isEmpty()) null else { { onSeeAll("Browse All") } })
                 Spacer(Modifier.height(8.dp))
                 if (curated.isEmpty()) {
                     if (curatedLoading) InkShelf2SkeletonShelf("Preparing collections…")
@@ -946,33 +941,8 @@ internal fun InkShelf2DiscoverScreen(
                 else DiscoverShelf(newestPreview, onOpen)
             }
             item(key = "recommended") {
-                DiscoverSeeAllHeading("Recommended for You", onClick = { onSeeAll("Recommended for You") })
-                Row(
-                    modifier = Modifier.fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        "Based on your reading",
-                        modifier = Modifier.weight(1f),
-                        color = InkShelf2Colors.Muted,
-                        fontSize = 11.sp,
-                    )
-                    TextButton(
-                        enabled = !refreshingPicks && !refreshingDiscover && enabledSourceIds.isNotEmpty(),
-                        onClick = { scope.launch { loadPersonalPicks(force = true) } },
-                    ) {
-                        Icon(Icons.Outlined.Refresh, null,
-                            modifier = Modifier.size(16.dp),
-                            tint = InkShelf2Colors.AccentLight)
-                        Spacer(Modifier.width(3.dp))
-                        Text(
-                            if (refreshingPicks) "Finding picks…" else "Refresh Picks",
-                            color = InkShelf2Colors.AccentLight,
-                            fontSize = 11.sp,
-                        )
-                    }
-                }
+                DiscoverSeeAllHeading("Picks for You", onClick = { onSeeAll("Picks for You") })
+                Spacer(Modifier.height(7.dp))
                 picksMessage?.let { message ->
                     Text(
                         message,
@@ -987,7 +957,7 @@ internal fun InkShelf2DiscoverScreen(
                     } else {
                         InkShelf2EmptyShelf(
                             if (enabledSourceIds.isEmpty()) "Enable a comic extension to get personal recommendations."
-                            else "No personal picks yet. Tap Refresh Picks to find some.",
+                            else "No personal picks yet. Refresh Discover to find some.",
                         )
                     }
                 } else {
@@ -997,29 +967,19 @@ internal fun InkShelf2DiscoverScreen(
             if (acclaimed != null) {
                 item(key = "critically-acclaimed") {
                     DiscoverSeeAllHeading("Critically Acclaimed", onClick = { onSeeAll("Critically Acclaimed") })
-                    Text(
-                        acclaimed.description,
-                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 8.dp),
-                        color = InkShelf2Colors.Muted,
-                        fontSize = 11.sp,
-                    )
+                    Spacer(Modifier.height(7.dp))
                     DiscoverShelf(acclaimedPreview, onOpen)
                 }
             }
             if (hiddenGems != null) {
                 item(key = "hidden-gems") {
                     DiscoverSeeAllHeading("Hidden Gems", onClick = { onSeeAll("Hidden Gems") })
-                    Text(
-                        hiddenGems.description,
-                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 8.dp),
-                        color = InkShelf2Colors.Muted,
-                        fontSize = 11.sp,
-                    )
+                    Spacer(Modifier.height(7.dp))
                     DiscoverShelf(hiddenPreview, onOpen)
                 }
             }
             item(key = "trending-shelf") {
-                DiscoverSeeAllHeading("Popular in Your Sources", onClick = { onSeeAll("Trending Right Now") })
+                DiscoverSeeAllHeading("Trending Now", onClick = { onSeeAll("Trending Right Now") })
                 Spacer(Modifier.height(7.dp))
                 if (trendingPreview.isEmpty() && refreshingDiscover) InkShelf2SkeletonShelf()
                 else DiscoverShelf(trendingPreview, onOpen)
