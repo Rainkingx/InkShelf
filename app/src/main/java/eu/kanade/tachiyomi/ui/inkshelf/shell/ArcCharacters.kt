@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.ui.inkshelf.shell
 
 import androidx.compose.runtime.collectAsState
 import eu.kanade.tachiyomi.network.ArcMetronGate
+import eu.kanade.tachiyomi.data.cache.ArcSharedArtwork
 import eu.kanade.tachiyomi.network.ArcMetronException
 
 import android.content.Context
@@ -316,6 +317,7 @@ internal object ArcCharacters {
             val rows = request(context, "character/" + id + "/issue_list/")?.optJSONArray("results")
             val fresh = parse(rows)
             if (fresh.isNotEmpty() && rows != null) {
+                ArcSharedArtwork.rememberRows(context, rows, now)
                 // Retain only the small, validated list used by the UI.
                 val saved = org.json.JSONArray()
                 fresh.forEach { issue ->

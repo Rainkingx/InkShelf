@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.ui.inkshelf.shell
 
 import android.content.Context
 import android.net.Uri
+import eu.kanade.tachiyomi.ui.manga.InkShelfMetronCovers
 import eu.kanade.tachiyomi.data.database.models.Manga
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -54,6 +55,7 @@ internal object InkShelf2HeroArtwork {
         val name = titleWithoutYear(seriesTitle)
         if (name.length < 3) return@withContext null
         val startYear = publicationYear(seriesTitle)
+        if (startYear != null) InkShelfMetronCovers.cachedExactCover(context, name, startYear, 1)?.let { return@withContext it }
         val key = normalized(name) + "|" + (startYear?.toString() ?: "?")
         val appContext = context.applicationContext
         val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

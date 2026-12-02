@@ -473,7 +473,7 @@ internal object InkShelf2GuidesData {
 
     /** Reuse exact covers already retrieved by Phase 2A without waiting for a network call. */
     fun cachedIssueCover(context: Context, key: IssueArtworkKey): String? =
-        imageUrl(context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        InkShelfMetronCovers.cachedExactCover(context, key.title, key.year, key.number) ?: imageUrl(context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getString(key.cacheKey, null))
 
     fun rememberIssueCover(context: Context, key: IssueArtworkKey, url: String) {
@@ -487,6 +487,7 @@ internal object InkShelf2GuidesData {
     suspend fun issueCover(context: Context, issue: InkShelf2GuideIssue): String? =
         withContext(Dispatchers.IO) {
             val key = issueArtworkKey(issue) ?: return@withContext null
+            InkShelfMetronCovers.cachedExactCover(context, key.title, key.year, key.number)?.let { return@withContext it }
             val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val cached = prefs.getString(key.cacheKey, null)
             val ttl = if (cached.isNullOrBlank()) COVER_MISS_CACHE_MS else COVER_CACHE_MS

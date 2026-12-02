@@ -6,6 +6,8 @@ import eu.kanade.tachiyomi.network.interceptor.CloudflareInterceptor
 import eu.kanade.tachiyomi.network.interceptor.UncaughtExceptionInterceptor
 import eu.kanade.tachiyomi.network.interceptor.UserAgentInterceptor
 import okhttp3.Cache
+import okhttp3.CacheControl
+import java.io.IOException
 import okhttp3.OkHttpClient
 import uy.kohesive.injekt.injectLazy
 import java.io.File
@@ -64,6 +66,28 @@ class NetworkHelper(
     val client by lazy {
         baseClientBuilder
             .cache(Cache(cacheDir, cacheSize))
+            .addInterceptor { chain ->
+                val request = chain.request()
+                val host = request.url.host
+                if ((host == "metron.cloud" || host.endsWith(".metron.cloud")) && !ArcMetronGate.enabled(context)) {
+                    ArcMetronDiagnostics.record("Metron image/cache-only requests")
+                    chain.proceed(request.newBuilder().cacheControl(CacheControl.FORCE_CACHE).build())
+                } else chain.proceed(request)
+            }
+            .addNetworkInterceptor { chain ->
+                val host = chain.request().url.host
+                if (host == "metron.cloud" || host.endsWith(".metron.cloud")) {
+                    if (!ArcMetronGate.enabled(context)) {
+                        ArcMetronDiagnostics.record("Blocked Metron network downloads")
+                        throw IOException("Metron network access is off")
+                    }
+                    if (chain.request().url.encodedPath.startsWith("/api/")) {
+                        ArcMetronDiagnostics.record("Blocked Metron API outside gate")
+                        throw IOException("Metron API must use the safety gate")
+                    }
+                }
+                chain.proceed(chain.request())
+            }
             .addInterceptor(cloudflareInterceptor)
             .apply {
                 if (eu.kanade.tachiyomi.BuildConfig.DEBUG) addNetworkInterceptor { chain ->

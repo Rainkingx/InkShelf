@@ -213,6 +213,8 @@ private fun ArcMetronDiagnosticsPanel() {
     val labels = listOf(
         "Metron API attempts", "Metron API outside gate (network attempts)",
         "Blocked API calls", "Suppressed eligibility checks",
+        "Blocked Metron API outside gate", "Metron image/cache-only requests", "Blocked Metron network downloads",
+        "Shared artwork URL cache hits",
         "Issue artwork URL cache hits", "Event artwork URL cache hits",
         "Coil result: MEMORY_CACHE", "Coil result: MEMORY",
         "Coil result: DISK", "Coil result: NETWORK", "HTTP image responses",

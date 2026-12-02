@@ -1,6 +1,9 @@
 package eu.kanade.tachiyomi.ui.manga
 
 import eu.kanade.tachiyomi.network.ArcMetronGate
+import eu.kanade.tachiyomi.data.cache.ArcSharedArtwork
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import eu.kanade.tachiyomi.network.ArcMetronDiagnostics
 import eu.kanade.tachiyomi.network.ArcMetronException
 
@@ -40,6 +43,7 @@ internal object InkShelfMetronCovers {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Any()
+    private val coverLookupMutex = Mutex()
     private val cache = mutableMapOf<String, Entry>()
     private val failedUntil = mutableMapOf<String, Long>()
     private const val FAILURE_COOLDOWN_MS = 5L * 60L * 1000L
@@ -144,9 +148,7 @@ internal object InkShelfMetronCovers {
     ) {
         if (!listener.active) return
         val issueNumber = listener.number
-        if (issueNumber !in 1..999 ||
-            (!InkShelf2MetronTokenStore(context).hasToken() &&
-                !InkShelfMetronCredentials.isConfigured(context))) {
+        if (issueNumber !in 1..999) {
             withContext(Dispatchers.Main) { listener.finished() }
             return
         }
@@ -156,6 +158,13 @@ internal object InkShelfMetronCovers {
             return
         }
         val year = publicationYear(title)
+        if (year != null) {
+            val shared = cachedExactCover(context, cleanTitle, year, issueNumber)
+            if (shared != null) {
+                withContext(Dispatchers.Main) { listener.found(shared); listener.finished() }
+                return
+            }
+        }
         val anchor = anchorIssueNumber?.takeIf { it in 1..999 }
         val key = "${normalized(cleanTitle)}|${year ?: "unknown"}|${anchor ?: "unanchored"}"
         val sharedKey = year?.let { "${normalized(cleanTitle)}|$it|verified-unique" }
@@ -176,7 +185,7 @@ internal object InkShelfMetronCovers {
             failedUntil.entries.removeAll { it.value <= now }
             if ((entry != null && entry.expiresAt > now &&
                     (known != null || entry.missingExpiresAt > now)) ||
-                (failedUntil[key] ?: 0L) > now || !ArcMetronGate.canRequest(context)) {
+                (failedUntil[key] ?: 0L) > now || !ArcMetronGate.canRequest(context) || !hasCalendarToken(context)) {
                 hadCache = true
                 cachedUrl = known
             } else {
@@ -210,6 +219,18 @@ internal object InkShelfMetronCovers {
         }
     }
 
+    internal fun cachedExactCover(context: Context, title: String, year: Int, number: Int): String? {
+        val clean = seriesTitle(title)
+        val alias = "${normalized(clean)}|$year|verified-unique"
+        val old = synchronized(lock) { cache[alias] ?: loadCache(context, alias) }
+        if (old != null && old.expiresAt > System.currentTimeMillis()) {
+            old.covers[number]?.let { url ->
+                ArcSharedArtwork.remember(context, clean, year, number, url, fetched = old.expiresAt - CACHE_OK_MS)
+            }
+        }
+        return ArcSharedArtwork.get(context, clean, year, number)
+    }
+
     private suspend fun fetchBatch(
         context: Context,
         key: String,
@@ -220,6 +241,23 @@ internal object InkShelfMetronCovers {
         batch: Batch,
     ) {
         val result = try {
+            coverLookupMutex.withLock {
+            if (year != null) {
+                val current = synchronized(lock) { batch.listeners.filter { it.active }.map { it.number }.distinct() }
+                val saved = current.mapNotNull { number -> cachedExactCover(context, cleanTitle, year, number)?.let { number to it } }.toMap()
+                if (current.isNotEmpty() && saved.size == current.size) {
+                    val listeners = synchronized(lock) {
+                        if (pending[key] !== batch) emptyList() else if (batch.listeners.all { it.number in saved }) {
+                            pending.remove(key)
+                            batch.listeners.toList()
+                        } else emptyList()
+                    }
+                    if (listeners.isNotEmpty()) {
+                        withContext(Dispatchers.Main) { listeners.forEach { saved[it.number]?.let(it::found); it.finished() } }
+                        return
+                    }
+                }
+            }
             val token = configuredToken(context)
             if (token.isNullOrBlank()) null else
                 lookupSeriesIssues(context, cleanTitle, year, token, anchor) { partial, uniqueEdition ->
@@ -249,6 +287,7 @@ internal object InkShelfMetronCovers {
                         pending[key] === batch && batch.listeners.any { it.active && it.number !in partial }
                     }
                 }
+            }
         } catch (cancel: CancellationException) {
             // Navigation is not an API failure or a missing cover.
             throw cancel
@@ -441,6 +480,7 @@ internal object InkShelfMetronCovers {
                 if (!validImageUrl(image)) continue
                 // Standard cover only, never a guessed variant.
                 covers.putIfAbsent(number, image)
+                if (uniqueEdition && year != null) ArcSharedArtwork.remember(context, title, year, number, image, issue.optInt("id"), seriesId)
             }
             if (!onPartialCovers(covers.toMap(), uniqueEdition)) return SeriesLookup(covers, uniqueEdition, stoppedEarly = true)
             pages++
@@ -453,6 +493,9 @@ internal object InkShelfMetronCovers {
     /** Strict, single-issue fallback for long or ambiguous series; same API throttle. */
     suspend fun exactIssueCover(context: Context, title: String, year: Int, number: Int): String? =
         withContext(Dispatchers.IO) {
+            coverLookupMutex.withLock {
+            cachedExactCover(context, title, year, number)?.let { return@withLock it }
+            if (!ArcMetronGate.canRequest(context)) return@withLock null
             val token = configuredToken(context.applicationContext) ?: return@withContext null
             val url = endpoint("issue").newBuilder()
                 .addQueryParameter("series_name", title)
@@ -469,14 +512,18 @@ internal object InkShelfMetronCovers {
                     val series = issue.optJSONObject("series") ?: continue
                     val suppliedYear = series.optInt("year_began", 0)
                     if (normalized(seriesTitle(series.optString("name"))) != normalized(seriesTitle(title)) ||
-                        (suppliedYear > 0 && suppliedYear != year) ||
+                        suppliedYear != year ||
                         issue.optString("number").trim().toIntOrNull() != number) continue
                     val id = issue.optInt("id", 0)
                     val image = issue.optString("image")
                     if (id > 0 && validImageUrl(image)) add(id to image)
                 }
             }.distinct()
-            matches.singleOrNull()?.second
+            matches.singleOrNull()?.let { (id, image) ->
+                ArcSharedArtwork.remember(context, seriesTitle(title), year, number, image, id)
+                image
+            }
+            }
         }
 
     private suspend fun getJson(context: Context, url: HttpUrl, token: String, feature: String = "Issue artwork lookup"): JSONObject? =

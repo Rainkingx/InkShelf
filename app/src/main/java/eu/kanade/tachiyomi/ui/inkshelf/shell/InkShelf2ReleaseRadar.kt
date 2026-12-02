@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.ui.inkshelf.shell
 
 import eu.kanade.tachiyomi.network.ArcMetronGate
+import eu.kanade.tachiyomi.data.cache.ArcSharedArtwork
 import eu.kanade.tachiyomi.network.ArcMetronException
 
 import android.Manifest
@@ -89,6 +90,7 @@ internal object InkShelf2ReleaseRadar {
             val body = JSONArray()
             rows.forEach { body.put(it) }
             val time = System.currentTimeMillis()
+            ArcSharedArtwork.rememberRows(context, body, time)
             prefs(context).edit().putString("calendar", JSONObject().put("issues", body)
                 .put("partial", partial).put("fetched", time).toString()).apply()
             Calendar(parse(body), partial, time)
