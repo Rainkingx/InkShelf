@@ -57,7 +57,12 @@ internal object InkShelfMetronCovers {
         @Volatile var active = true
         // Only accessed under lock.
         var key: String? = null
-        fun found(url: String) { if (active) onFound(url) }
+        fun found(url: String) {
+            if (active) {
+                ArcMetronDiagnostics.record("Cover lookup: URL delivered to row")
+                onFound(url)
+            }
+        }
         fun finished() { if (active) onFinished() }
     }
     private class Batch(val listeners: MutableList<Listener>) {
@@ -150,6 +155,7 @@ internal object InkShelfMetronCovers {
     ) {
         if (!listener.active) return
         val issueNumber = listener.number
+        ArcMetronDiagnostics.record("Cover lookup: row requested")
         if (issueNumber !in 1..999) {
             withContext(Dispatchers.Main) { listener.finished() }
             return
@@ -211,6 +217,7 @@ internal object InkShelfMetronCovers {
         }
         startJob?.start()
         if (hadCache) {
+            if (cachedUrl == null) ArcMetronDiagnostics.record("Cover lookup: no URL from cache or gate")
             if (cachedUrl != null) ArcMetronDiagnostics.record("Issue artwork URL cache hits")
             withContext(Dispatchers.Main) {
                 cachedUrl?.let(listener::found)
@@ -291,11 +298,14 @@ internal object InkShelfMetronCovers {
                 }
             }
         } catch (cancel: CancellationException) {
+            ArcMetronDiagnostics.record("Cover lookup: batch cancelled")
             // Navigation is not an API failure or a missing cover.
             throw cancel
         } catch (_: Exception) {
+            ArcMetronDiagnostics.record("Cover lookup: batch failed")
             null
         }
+        if (result != null && result.covers.isEmpty()) ArcMetronDiagnostics.record("Cover lookup: empty result")
         val entry = result?.let { lookup ->
             val now = System.currentTimeMillis()
             Entry(now + if (lookup.covers.isEmpty()) CACHE_MISS_MS else CACHE_OK_MS,
@@ -410,6 +420,8 @@ internal object InkShelfMetronCovers {
         anchorNumber: Int?,
         onPartialCovers: suspend (Map<Int, String>, Boolean) -> Boolean,
     ): SeriesLookup {
+        ArcMetronDiagnostics.record("Cover lookup: series lookup started")
+        if (year == null) ArcMetronDiagnostics.record("Cover lookup: source year missing")
         val savedId = ArcComicIdentity.get(context, title, year)
         var uniqueEdition = savedId != null
         val seriesId = if (savedId != null) {
@@ -425,13 +437,25 @@ internal object InkShelfMetronCovers {
         var searchPages = 0
         while (nextSeries != null && searchPages < 2) {
             val page = getJson(context, nextSeries, token) ?: return SeriesLookup(emptyMap())
-            val candidates = page.optJSONArray("results") ?: return SeriesLookup(emptyMap())
+            val candidates = page.optJSONArray("results") ?: run {
+                ArcMetronDiagnostics.record("Cover lookup: series results missing")
+                return SeriesLookup(emptyMap())
+            }
+            ArcMetronDiagnostics.record("Cover lookup: series search page")
             for (i in 0 until candidates.length()) {
                 val item = candidates.optJSONObject(i) ?: continue
+                ArcMetronDiagnostics.record("Cover lookup: series candidate")
                 val itemTitle = item.optString("series")
                     .ifBlank { item.optString("name") }
-                if (normalized(seriesTitle(itemTitle)) != normalized(title)) continue
-                if (year != null && item.optInt("year_began") != year) continue
+                if (normalized(seriesTitle(itemTitle)) != normalized(title)) {
+                    ArcMetronDiagnostics.record("Cover lookup: title rejected")
+                    continue
+                }
+                if (year != null && item.optInt("year_began") != year) {
+                    ArcMetronDiagnostics.record("Cover lookup: year rejected")
+                    continue
+                }
+                ArcMetronDiagnostics.record("Cover lookup: exact candidate")
                 val id = item.optInt("id", 0)
                 if (id > 0) matches.add(id)
             }
@@ -441,6 +465,9 @@ internal object InkShelfMetronCovers {
             if (rawNext != null && nextSeries == null) return SeriesLookup(emptyMap())
         }
 
+        if (matches.isEmpty()) ArcMetronDiagnostics.record("Cover lookup: no exact series")
+        if (matches.size > 1) ArcMetronDiagnostics.record("Cover lookup: ambiguous series")
+        if (nextSeries != null) ArcMetronDiagnostics.record("Cover lookup: series page limit reached")
         val verifiedId = ArcComicIdentityPolicy.verifiedId(matches, nextSeries == null, year)
         uniqueEdition = verifiedId != null
         val selectedId = if (matches.size == 1 && nextSeries == null) {
@@ -471,11 +498,15 @@ internal object InkShelfMetronCovers {
             matchingSeries.singleOrNull()
         } else {
             null
-        } ?: return SeriesLookup(emptyMap())
+        } ?: run {
+            ArcMetronDiagnostics.record("Cover lookup: series not selected")
+            return SeriesLookup(emptyMap())
+        }
         // Persist only after a successful issue-list response, below.
         selectedId
         }
 
+        ArcMetronDiagnostics.record("Cover lookup: series selected")
         val covers = mutableMapOf<Int, String>()
         var nextUrl: HttpUrl? = endpoint("series", seriesId.toString(), "issue_list")
         var pages = 0
@@ -488,19 +519,33 @@ internal object InkShelfMetronCovers {
                 }
                 throw error
             } ?: break
-            val issues = body.optJSONArray("results") ?: break
+            val issues = body.optJSONArray("results")
+            if (issues == null) {
+                ArcMetronDiagnostics.record("Cover lookup: issue results missing")
+                break
+            }
+            ArcMetronDiagnostics.record("Cover lookup: issue page received")
+            if (issues.length() == 0) ArcMetronDiagnostics.record("Cover lookup: empty issue page")
             if (pages == 0 && uniqueEdition && savedId == null && issues.length() > 0) {
                 ArcComicIdentity.remember(context, title, year, seriesId)
             }
             for (i in 0 until issues.length()) {
                 val issue = issues.optJSONObject(i) ?: continue
+                ArcMetronDiagnostics.record("Cover lookup: issue returned")
                 val number = issue.optString("number")
                     .trim()
                     .removePrefix("#")
-                    .toIntOrNull() ?: continue
-                if (number !in 1..999) continue
+                    .toIntOrNull()
+                if (number == null || number !in 1..999) {
+                    ArcMetronDiagnostics.record("Cover lookup: issue number rejected")
+                    continue
+                }
                 val image = issue.optString("image")
-                if (!validImageUrl(image)) continue
+                if (!validImageUrl(image)) {
+                    ArcMetronDiagnostics.record("Cover lookup: missing or invalid image URL")
+                    continue
+                }
+                ArcMetronDiagnostics.record("Cover lookup: valid image URL")
                 // Standard cover only, never a guessed variant.
                 covers.putIfAbsent(number, image)
                 if (uniqueEdition && year != null) ArcSharedArtwork.remember(context, title, year, number, image, issue.optInt("id"), seriesId)
@@ -510,6 +555,7 @@ internal object InkShelfMetronCovers {
             val next = body.optString("next").takeIf { it.startsWith("https://metron.cloud/api/") }
             nextUrl = next?.toHttpUrlOrNull()
         }
+        if (nextUrl != null) ArcMetronDiagnostics.record("Cover lookup: issue page limit reached")
         return SeriesLookup(covers, uniqueEdition)
     }
 
