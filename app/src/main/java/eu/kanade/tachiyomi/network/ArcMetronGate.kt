@@ -1,6 +1,9 @@
 package eu.kanade.tachiyomi.network
 
 import android.content.Context
+import eu.kanade.tachiyomi.BuildConfig
+import eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2MetronTokenStore
+import eu.kanade.tachiyomi.ui.manga.InkShelfMetronCredentials
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -22,8 +25,9 @@ import java.util.concurrent.TimeUnit
 /**
  * Per-install safety policy. Metron's account-wide allowance is authoritative.
  * Never reset a cooldown on token change, navigation, restart, or manual refresh.
- * The two ARC packages cannot share private Android preferences; both start
- * disabled after this migration, and each has a conservative rolling daily budget.
+ * The two ARC packages cannot share private Android preferences; each has
+ * a conservative rolling daily budget. Release defaults to enabled for connected
+ * accounts, while Dev stays opt-in. Explicit user choices are preserved.
  */
 internal object ArcMetronPolicy {
     const val MINUTE = 60_000L
@@ -105,7 +109,16 @@ internal object ArcMetronGate {
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    fun enabled(context: Context): Boolean = prefs(context).getBoolean("enabled", false)
+    fun enabled(context: Context): Boolean {
+        val settings = prefs(context)
+        if (settings.contains("enabled")) return settings.getBoolean("enabled", false)
+        // Restore existing connected Release accounts affected by the old default.
+        // Do not override an explicit pause or alter persisted cooldowns or history.
+        return !BuildConfig.DEBUG && (
+            InkShelf2MetronTokenStore(context).hasToken() ||
+                InkShelfMetronCredentials.isConfigured(context)
+            )
+    }
 
     fun setEnabled(context: Context, value: Boolean) {
         // This does not clear the budget or a server-requested pause.
