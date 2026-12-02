@@ -46,7 +46,7 @@ internal object InkShelf2VerseDbApi {
             (if (pause > now) " · Paused until " + DateFormat.getDateTimeInstance().format(Date(pause)) else "")
     }
 
-    suspend fun get(context: Context, path: String): Reply = withContext(Dispatchers.IO) {
+    suspend fun get(context: Context, path: String, waitForGap: Boolean = false): Reply = withContext(Dispatchers.IO) {
         lock.withLock {
             val app = context.applicationContext
             if (!app.getSharedPreferences("arc_versedb_settings", Context.MODE_PRIVATE).getBoolean("enabled", false))
@@ -55,7 +55,7 @@ internal object InkShelf2VerseDbApi {
                 ?: return@withLock Reply("Save a valid API token first.")
             if (!Regex("^(publishers|issues|characters|series)(/[0-9]+(/issues)?)?(\\?.*)?$|^lookup/upc/[0-9]{10,18}$").matches(path))
                 return@withLock Reply("Unsupported test endpoint.")
-            val now = System.currentTimeMillis()
+            var now = System.currentTimeMillis()
             val fingerprint = MessageDigest.getInstance("SHA-256").digest(token.toByteArray()).joinToString("") { "%02x".format(it) }
             val key = fingerprint + ":" + path
             cache.get(key)?.let { (stamp, body) ->
@@ -68,7 +68,13 @@ internal object InkShelf2VerseDbApi {
             if (h.size >= DAILY || h.count { it > now - HOUR } >= HOURLY)
                 return@withLock Reply("ARC local safety budget reached. Try later.")
             val last = h.maxOrNull() ?: 0L
-            if (now < last + GAP) return@withLock Reply("Safety interval: wait at least 12 seconds between live requests.")
+            if (now < last + GAP) {
+                val wait = last + GAP - now
+                if (!waitForGap || wait > GAP) return@withLock Reply("Safety interval: wait at least 12 seconds between live requests.")
+                kotlinx.coroutines.delay(wait)
+                now = System.currentTimeMillis()
+                if (!app.getSharedPreferences("arc_versedb_settings", Context.MODE_PRIVATE).getBoolean("enabled", false)) return@withLock Reply("VerseDB access is disabled.")
+            }
             if (!p.edit().putString("history", (h + now).joinToString(",")).commit())
                 return@withLock Reply("Could not persist request budget. Request not sent.")
             try {

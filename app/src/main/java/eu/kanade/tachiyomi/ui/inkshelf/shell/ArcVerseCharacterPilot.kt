@@ -52,7 +52,10 @@ internal object ArcVerseCharacterPilot {
             val key = "verse-" + issueId
             picks.add(ArcCharacters.PopularPick(key, title, title, year, number))
             val cover = item.optJSONObject("images")?.text("cover_sm").orEmpty()
-            (image(cover) ?: image(item.text("cover_url")))?.let { covers[key] = it }
+            (image(cover) ?: image(item.text("cover_url")))?.let { url ->
+                covers[key] = url
+                number.toIntOrNull()?.let { ArcVerseCovers.remember(context, title, year, it, url) }
+            }
             if (picks.size >= 10) break
         }
         return Keys(picks, covers, reply.message + " · " + picks.size + " eligible original Marvel issues.")

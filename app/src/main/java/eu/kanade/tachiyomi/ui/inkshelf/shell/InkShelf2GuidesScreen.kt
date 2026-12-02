@@ -47,6 +47,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
@@ -866,6 +867,9 @@ private fun InkShelf2GuideDetails(
                 }
             }
         }
+        if (ArcVerseCovers.enabled(context)) item(key = "verse-event-cover-credit") {
+            ArcVerseCoverCredit(Modifier.padding(horizontal = 16.dp))
+        }
         item(key = "reading-order-title") {
             Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                 Text(if (essential) "Essential Reading" else "Complete Reading Order",
@@ -1038,10 +1042,12 @@ private fun InkShelf2GuideIssueArtwork(
     var cover by remember(issue, sourceCover) {
         mutableStateOf(sourceCover ?: key?.let { InkShelf2GuidesData.cachedIssueCover(context, it) })
     }
+    val verseRevision by ArcVerseCovers.revision.collectAsState()
+    val verseCover = remember(key, verseRevision) { key?.let { ArcVerseCovers.cached(context, it.title, it.year, it.number) } }
     var batchFinished by remember(issue, sourceCover, batch) { mutableStateOf(!batch) }
     DisposableEffect(issue, sourceCover, batch, allowArtwork, allowLookup) {
         var active = true
-        val cancelRequest = if (allowArtwork && allowLookup && cover == null && batch && key != null) {
+        val cancelRequest = if (allowArtwork && allowLookup && cover == null && batch && key != null && !ArcVerseCovers.enabled(context)) {
             batchFinished = false
             InkShelfMetronCovers.requestIssueCover(
                 context = context,
@@ -1068,7 +1074,7 @@ private fun InkShelf2GuideIssueArtwork(
         }
     }
     InkShelf2IssueArtworkFrame(
-        imageUrl = if (allowArtwork) cover else null,
+        imageUrl = if (allowArtwork) sourceCover ?: verseCover ?: cover else null,
         title = issue.displayName,
         fallbackLabel = if (issue.number.equals("Full", true)) "ISSUE" else "#" + issue.number,
         read = read,

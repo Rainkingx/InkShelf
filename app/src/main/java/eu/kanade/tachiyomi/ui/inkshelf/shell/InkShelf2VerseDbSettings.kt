@@ -114,7 +114,7 @@ internal fun InkShelf2VerseDbSettings() {
     ) {
         Text("Connect VerseDB (experimental)", color = InkShelf2Colors.Text,
             fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Text("ARC Dev only. Test your personal token before enabling comic metadata integration. Metron is unchanged.",
+        Text("ARC Dev only. Enabling VerseDB also enables on-demand issue artwork. Metron settings are unchanged.",
             color = InkShelf2Colors.Muted, fontSize = 12.sp)
         InkShelf2ActionButton(
             label = "Create or manage API tokens",
@@ -184,7 +184,7 @@ internal fun InkShelf2VerseDbSettings() {
         Text("VerseDB Test Centre", color = InkShelf2Colors.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         Text(usage, color = InkShelf2Colors.Muted, fontSize = 12.sp)
         Text(testStatus, color = InkShelf2Colors.AccentLight, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-        Text("Manual tests only. No automatic catalogue requests. Repeat results are cached for one hour in this session.",
+        Text("Manual tests plus on-demand issue artwork for visible comics. Repeat responses are cached for one hour; verified cover links for 24 hours.",
             color = InkShelf2Colors.Muted, fontSize = 12.sp)
         OutlinedTextField(
             value = query,

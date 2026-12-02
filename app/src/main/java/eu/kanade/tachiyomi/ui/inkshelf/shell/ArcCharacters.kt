@@ -552,6 +552,7 @@ internal fun ArcCharacterProfile(
     val curatedFirst = remember(character.id) { ArcCharacters.curatedFirst(character) }
     val versePilot = eu.kanade.tachiyomi.BuildConfig.FLAVOR == "dev" && character.id == "wolverine" &&
         context.getSharedPreferences("arc_versedb_settings", Context.MODE_PRIVATE).getBoolean("enabled", false)
+    val verseCoverRevision by ArcVerseCovers.revision.collectAsState()
     var verseCharacter by remember(character.id) { mutableStateOf<ArcVerseCharacterPilot.Identity?>(null) }
     var verseBusy by remember(character.id) { mutableStateOf(false) }
     var verseStatus by remember(character.id) { mutableStateOf("") }
@@ -561,6 +562,15 @@ internal fun ArcCharacterProfile(
             profile = ArcCharacters.profile(context, character)
             appearances = if (curatedFirst.isNotEmpty()) curatedFirst else profile?.let { ArcCharacters.appearances(context, it.id) }.orEmpty()
         } finally { loading = false }
+    }
+    LaunchedEffect(character.id, versePilot) {
+        if (versePilot) {
+            for (issue in curatedFirst) {
+                val n = issue.number.toIntOrNull() ?: continue
+                if (ArcVerseCovers.cached(context, issue.series, issue.year, n) == null)
+                    ArcVerseCovers.load(context, issue.series, issue.year, n)
+            }
+        }
     }
     LaunchedEffect(sources.map { it.id }) {
         popularPicks.clear()
@@ -754,7 +764,8 @@ internal fun ArcCharacterProfile(
                 } else {
                     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(appearances.take(3), key = { it.id }) { issue ->
-                            ArcCharacterCard(issue.image, issue.series + " #" + issue.number, issue.publicationYear.toString()) { openIssue(issue) }
+                            val verseImage = remember(issue, verseCoverRevision) { issue.number.toIntOrNull()?.let { ArcVerseCovers.cached(context, issue.series, issue.year, it) } }
+                            ArcCharacterCard(verseImage ?: issue.image, issue.series + " #" + issue.number, issue.publicationYear.toString()) { openIssue(issue) }
                         }
                     }
                 }
@@ -797,14 +808,6 @@ internal fun ArcCharacterProfile(
                         },
                     )
                     if (verseStatus.isNotBlank()) Text(verseStatus, color = InkShelf2Colors.Muted, fontSize = 12.sp)
-                    if (versePicks.isNotEmpty()) {
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            items(versePicks, key = { it.pick.id }) { verified ->
-                                ArcCharacterCard(verified.cover ?: verified.resolved.manga, verified.pick.label,
-                                    verified.pick.year.toString() + " · #" + verified.pick.number) { onOpen(verified.resolved.manga) }
-                            }
-                        }
-                    }
                     val uri = androidx.compose.ui.platform.LocalUriHandler.current
                     TextButton(onClick = { try { uri.openUri("https://versedb.com/") } catch (_: Exception) { } }) {
                         Text("Comic book data from VerseDB", color = InkShelf2Colors.Muted, fontSize = 11.sp)
@@ -821,9 +824,10 @@ internal fun ArcCharacterProfile(
             Column {
                 InkShelf2SectionHeading("Popular Picks", showSeeAll = false, onClick = null)
                 Spacer(Modifier.height(8.dp))
-                if (popularPicks.isNotEmpty()) {
+                val combined = (versePicks + popularPicks).distinctBy { Triple(InkShelf2GuideAutoMatch.key(it.pick.series), it.pick.year, it.pick.number) }.take(10)
+                if (combined.isNotEmpty()) {
                     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        items(popularPicks, key = { it.pick.id }) { verified ->
+                        items(combined, key = { it.pick.id }) { verified ->
                             ArcCharacterCard(verified.cover ?: verified.resolved.manga, verified.pick.label,
                                 verified.pick.year.toString() + " · #" + verified.pick.number) {
                                 onOpen(verified.resolved.manga)
@@ -831,7 +835,7 @@ internal fun ArcCharacterProfile(
                         }
                     }
                 }
-                if (popularLoading || popularPicks.isEmpty()) {
+                if (popularLoading || combined.isEmpty()) {
                     Text(if (popularLoading) "Checking comic sources… " + popularPicks.size + "/10 verified" else "No verified picks available in your enabled sources.",
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
                         color = InkShelf2Colors.Muted, fontSize = 12.sp)

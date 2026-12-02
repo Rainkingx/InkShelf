@@ -1242,6 +1242,9 @@ internal fun InkShelf2DetailsScreen(
                 }
             }
         }
+        if (ArcVerseCovers.enabled(context)) item(key = "verse-cover-credit") {
+            ArcVerseCoverCredit(Modifier.padding(horizontal = 16.dp))
+        }
         if (!isLoadingIssues && issuesError != null && sourceLinkError == null) {
             item {
                 InkShelf2RetryCard(

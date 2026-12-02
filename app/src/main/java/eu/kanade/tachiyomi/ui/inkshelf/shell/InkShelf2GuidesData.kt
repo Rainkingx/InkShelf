@@ -486,6 +486,11 @@ internal object InkShelf2GuidesData {
     suspend fun issueCover(context: Context, issue: InkShelf2GuideIssue): String? =
         withContext(Dispatchers.IO) {
             val key = issueArtworkKey(issue) ?: return@withContext null
+            ArcVerseCovers.cached(context, key.title, key.year, key.number)?.let { return@withContext it }
+            if (ArcVerseCovers.enabled(context)) {
+                ArcVerseCovers.load(context, key.title, key.year, key.number)?.let { return@withContext it }
+                return@withContext cachedIssueCover(context, key)
+            }
             val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val cached = prefs.getString(key.cacheKey, null)
             val ttl = if (cached.isNullOrBlank()) COVER_MISS_CACHE_MS else COVER_CACHE_MS
