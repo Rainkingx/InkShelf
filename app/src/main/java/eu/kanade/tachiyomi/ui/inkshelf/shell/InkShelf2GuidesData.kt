@@ -1,19 +1,19 @@
 package eu.kanade.tachiyomi.ui.inkshelf.shell
 
+import eu.kanade.tachiyomi.network.ArcMetronGate
+import eu.kanade.tachiyomi.network.ArcMetronException
+
 import android.content.Context
 import android.net.Uri
 import eu.kanade.tachiyomi.ui.manga.InkShelfMetronCredentials
 import eu.kanade.tachiyomi.ui.manga.InkShelfMetronCovers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
 
 /** Verified Metron user reading lists, not generated story orders. */
 internal data class InkShelf2Guide(
@@ -74,7 +74,6 @@ internal object InkShelf2GuidesData {
     private const val COVER_CACHE_MS = 7L * 24 * 60 * 60 * 1000
     private const val COVER_MISS_CACHE_MS = 2L * 60 * 60 * 1000
     private const val SEARCH_CACHE_MS = 30L * 60 * 1000
-    private val networkMutex = Mutex()
     private val coverMutex = Mutex()
 
     fun configured(context: Context): Boolean =
@@ -98,7 +97,7 @@ internal object InkShelf2GuidesData {
             val fetched = listOf("marvel", "dc").flatMap { publisher ->
                 try {
                     parseLists(
-                        get(
+                        get(context,
                             "https://metron.cloud/api/reading_list/?is_private=false&list_type=EVENT&publisher=" +
                                 Uri.encode(publisher),
                             secret,
@@ -146,7 +145,7 @@ internal object InkShelf2GuidesData {
 
             val secret = token(context) ?: return@withContext parseIssues(stored ?: "{}")
             try {
-                val json = get(
+                val json = get(context,
                     "https://metron.cloud/api/reading_list/" + id + "/items/?page=" + page,
                     secret,
                 )
@@ -188,7 +187,7 @@ internal object InkShelf2GuidesData {
                 val secret = token(context) ?: return@withLock imageUrl(cached)
                 try {
                     val detail = JSONObject(
-                        get("https://metron.cloud/api/reading_list/" + guide.id + "/", secret),
+                        get(context,"https://metron.cloud/api/reading_list/" + guide.id + "/", secret),
                     )
                     var found = imageUrl(detail.optString("image"))
                     if (found == null) {
@@ -196,7 +195,7 @@ internal object InkShelf2GuidesData {
                         val first = page.firstOrNull { it.isEssential } ?: page.firstOrNull()
                         if (first != null) {
                             val issue = JSONObject(
-                                get("https://metron.cloud/api/issue/" + first.id + "/", secret),
+                                get(context,"https://metron.cloud/api/issue/" + first.id + "/", secret),
                             )
                             found = imageUrl(issue.optString("image"))
                         }
@@ -323,8 +322,7 @@ internal object InkShelf2GuidesData {
                 val years = if (slug == "king-in-black") listOf(year, 2021) else listOf(year)
                 var found: String? = null
                 for (lookupYear in years) {
-                    delay(2_650)
-                    val result = JSONObject(get(
+                    val result = JSONObject(get(context,
                         "https://metron.cloud/api/issue/?series_name=" + Uri.encode(title) +
                             "&series_year_began=" + lookupYear + "&number=" + Uri.encode(number),
                         secret,
@@ -381,7 +379,7 @@ internal object InkShelf2GuidesData {
             }
             val secret = token(context) ?: return@withContext parseLists(cached ?: "[]")
             try {
-                val json = get(
+                val json = get(context,
                     "https://metron.cloud/api/reading_list/?name=" + Uri.encode(query) +
                         "&is_private=false&list_type=EVENT" +
                         (validPublisher?.let { "&publisher=" + Uri.encode(it) } ?: ""),
@@ -442,7 +440,7 @@ internal object InkShelf2GuidesData {
         if (cached in 1900..2100) return@withContext issue.copy(yearBegan = cached)
         val secret = token(context) ?: return@withContext issue
         try {
-            val series = JSONObject(get("https://metron.cloud/api/series/" + id + "/", secret))
+            val series = JSONObject(get(context,"https://metron.cloud/api/series/" + id + "/", secret))
             val year = series.optInt("year_began", 0)
                 .takeIf { it in 1900..2100 }
                 ?: Regex("""\(((?:19|20)\d{2})\)""")
@@ -694,30 +692,6 @@ internal object InkShelf2GuidesData {
         InkShelf2GuidePage(items, !root.isNull("next") && root.optString("next").isNotBlank())
     } catch (_: Exception) { InkShelf2GuidePage(emptyList(), false) }
 
-    private suspend fun get(url: String, token: String): String = networkMutex.withLock {
-        delay(850)
-        require(url.startsWith("https://metron.cloud/api/reading_list/") ||
-            url.startsWith("https://metron.cloud/api/issue/") ||
-            url.startsWith("https://metron.cloud/api/series/"))
-        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 8_000
-            readTimeout = 10_000
-            instanceFollowRedirects = false
-            setRequestProperty("Accept", "application/json")
-            setRequestProperty("Authorization", "Bearer " + token)
-        }
-        try {
-            if (conn.responseCode != 200) throw IllegalStateException("Metron unavailable")
-            conn.inputStream.buffered().use { input ->
-                val buffer = ByteArray(4_096)
-                val output = java.io.ByteArrayOutputStream()
-                while (output.size() < MAX_BYTES) {
-                    val n = input.read(buffer, 0, minOf(buffer.size, MAX_BYTES - output.size()))
-                    if (n <= 0) break
-                    output.write(buffer, 0, n)
-                }
-                output.toString("UTF-8")
-            }
-        } finally { conn.disconnect() }
-    }
+    private suspend fun get(context: Context, url: String, token: String): String =
+        ArcMetronGate.get(context, url, token, MAX_BYTES)
 }

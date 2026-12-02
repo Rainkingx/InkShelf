@@ -733,46 +733,8 @@ class InkShelf2Activity : AppCompatActivity() {
             }
 
             var home by remember { mutableStateOf<InkShelf2Engine.Home?>(null) }
-            // Catalogue artwork belongs to the shell, not an individual event screen.
-            // Starting after Home is ready keeps the startup/splash independent.
-            var eventCoverUpdates by remember { mutableStateOf<Map<Int, String>>(emptyMap()) }
-            val eventArtworkConnected = remember(refreshEpoch) { InkShelf2GuidesData.configured(applicationContext) }
-            LaunchedEffect(home != null, welcomeOpen, eventArtworkConnected, shellForeground) {
-                if (!shellForeground || home == null || welcomeOpen || !eventArtworkConnected ||
-                    !InkShelfDataSaver.allowsAutomaticNetwork(applicationContext)) return@LaunchedEffect
-                delay(800)
-                val events = InkShelf2BatCaveGuides.verified()
-                val recent = events.sortedWith(compareByDescending<InkShelf2Guide> {
-                    InkShelf2GuidesData.publicationYear(it) ?: 0
-                }.thenBy { it.name })
-                val saved = InkShelf2GuidesData.savedGuideIds(applicationContext)
-                val started = InkShelf2GuidesData.startedGuides(applicationContext)
-                val priority = (InkShelf2EventTimeline.spotlight(events) +
-                    recent.filter { it.id in saved || it.id in started } +
-                    recent.filter { it.publisher == "Marvel" }.take(4) +
-                    recent.filter { it.publisher == "DC" }.take(4) + recent).distinctBy { it.id }
-                // One pass at a time; keep the existing authenticated API throttling.
-                // Publish each result immediately and warm the actual image disk cache.
-                while (true) {
-                    priority.forEachIndexed { index, guide ->
-                        if (!InkShelfDataSaver.allowsAutomaticNetwork(applicationContext)) return@LaunchedEffect
-                        if (eventCoverUpdates.containsKey(guide.id)) return@forEachIndexed
-                        val cached = InkShelf2GuidesData.cachedEventCover(applicationContext, guide)
-                        val url = cached ?: InkShelf2GuidesData.coverUrl(applicationContext, guide)
-                        if (url != null && eventCoverUpdates[guide.id] != url) {
-                            eventCoverUpdates = eventCoverUpdates + (guide.id to url)
-                            // Only warm priority artwork; other covers load on demand.
-                            if (index < 12) {
-                                imageLoader.enqueue(ImageRequest.Builder(this@InkShelf2Activity)
-                                    .data(url).size(480).build())
-                            }
-                        }
-                    }
-                    // Revisit missing covers after a temporary network error or negative-cache expiry.
-                    if (priority.all { eventCoverUpdates.containsKey(it.id) }) break
-                    delay(30 * 60 * 1000L)
-                }
-            }
+            val eventCoverUpdates = emptyMap<Int, String>()
+            // No bulk Metron prefetch; visible cards use cached or on-demand artwork.
             var library by remember { mutableStateOf<List<InkShelf2LibraryItem>>(emptyList()) }
             var discover by remember { mutableStateOf<InkShelf2Engine.Discover?>(null) }
             var chapters by remember { mutableStateOf<List<Chapter>>(emptyList()) }

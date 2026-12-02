@@ -1,5 +1,8 @@
 package eu.kanade.tachiyomi.ui.inkshelf.shell
 
+import eu.kanade.tachiyomi.network.ArcMetronGate
+import eu.kanade.tachiyomi.network.ArcMetronException
+
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -225,31 +228,9 @@ internal object ArcCharacters {
         InkShelf2MetronTokenStore(context).read()?.takeIf { it.isNotBlank() }
             ?: InkShelfMetronCredentials.get(context)?.takeIf { it.isNotBlank() }
 
-    private fun request(context: Context, path: String): JSONObject? {
+    private suspend fun request(context: Context, path: String): JSONObject? {
         val auth = token(context) ?: return null
-        val connection = (URL("https://metron.cloud/api/" + path).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 10000
-            readTimeout = 12000
-            instanceFollowRedirects = false
-            setRequestProperty("Accept", "application/json")
-            setRequestProperty("Authorization", "Bearer " + auth)
-        }
-        try {
-            if (connection.responseCode != 200) return null
-            return connection.inputStream.bufferedReader().use { reader ->
-                val text = StringBuilder()
-                val buffer = CharArray(4096)
-                while (true) {
-                    val count = reader.read(buffer)
-                    if (count < 0) break
-                    text.append(buffer, 0, count)
-                    if (text.length > 750000) return null
-                }
-                JSONObject(text.toString())
-            }
-        } finally {
-            connection.disconnect()
-        }
+        return JSONObject(ArcMetronGate.get(context, "https://metron.cloud/api/" + path, auth, 750_000))
     }
 
     private fun JSONObject.clean(key: String): String =

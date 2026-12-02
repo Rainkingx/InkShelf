@@ -1,5 +1,8 @@
 package eu.kanade.tachiyomi.ui.manga
 
+import eu.kanade.tachiyomi.network.ArcMetronGate
+import eu.kanade.tachiyomi.network.ArcMetronException
+
 import android.content.Context
 import android.net.Uri
 import eu.kanade.tachiyomi.data.database.models.Manga
@@ -7,17 +10,12 @@ import eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2MetronTokenStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.sync.Mutex
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-import okhttp3.OkHttpClient
-import okhttp3.Request
 import org.json.JSONObject
 import java.util.Locale
-import java.util.concurrent.TimeUnit
 
 /**
  * Optional, user-authorized issue covers from Metron.
@@ -34,20 +32,12 @@ internal object InkShelfMetronCovers {
     private const val CACHE_PREFS = "inkshelf_metron_covers_v3"
     private const val CACHE_OK_MS = 24L * 60L * 60L * 1000L
     private const val CACHE_MISS_MS = 60L * 60L * 1000L
-    private const val MIN_CALL_INTERVAL_MS = 3_500L
 
-    private class MetronApiException(val status: Int) : Exception("Metron returned HTTP $status")
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(12, TimeUnit.SECONDS)
-        .readTimeout(18, TimeUnit.SECONDS)
-        .callTimeout(25, TimeUnit.SECONDS)
-        .build()
-    private val callMutex = Mutex()
-    private var lastCallAt = 0L
     private val lock = Any()
     private val cache = mutableMapOf<String, Entry>()
+    private val failureUntil = mutableMapOf<String, Long>()
     private data class Listener(val number: Int, val onFound: (String) -> Unit, val onFinished: () -> Unit)
     private val pending = mutableMapOf<String, MutableList<Listener>>()
     // Covers discovered on an early Metron page stay available to newly
@@ -79,7 +69,7 @@ internal object InkShelfMetronCovers {
             val rows = mutableListOf<JSONObject>()
             repeat(8) {
                 val url = next ?: return@withContext rows to false
-                val body = getJson(url, token) ?: error("No Metron calendar data")
+                val body = getJson(context, url, token) ?: error("No Metron calendar data")
                 val results = body.optJSONArray("results") ?: error("Invalid Metron calendar data")
                 for (i in 0 until results.length()) results.optJSONObject(i)?.let { rows += it }
                 val raw = body.optString("next").takeIf { it.isNotBlank() && it != "null" }
@@ -144,9 +134,10 @@ internal object InkShelfMetronCovers {
                     ?.takeIf { it.expiresAt > now && it.covers.containsKey(issueNumber) }
             }
             val entry = shared ?: cache[key] ?: loadCache(appContext, key)?.also { cache[key] = it }
-            if (entry != null && entry.expiresAt > now) {
+            failureUntil.entries.removeAll { it.value <= now }
+            if ((entry != null && entry.expiresAt > now) || (failureUntil[key] ?: 0L) > now || !ArcMetronGate.canRequest(appContext)) {
                 hadCache = true
-                cachedUrl = entry.covers[issueNumber]
+                cachedUrl = entry?.covers?.get(issueNumber)
             } else {
                 val listeners = pending[key]
                 if (listeners != null) {
@@ -174,7 +165,7 @@ internal object InkShelfMetronCovers {
             // rate-limit pauses) to finish.
             val result = if (token.isNullOrBlank()) null else
                 runCatching {
-                    lookupSeriesIssues(cleanTitle, year, token, anchor) { partial ->
+                    lookupSeriesIssues(appContext, cleanTitle, year, token, anchor) { partial ->
                         synchronized(lock) {
                             if (pending.containsKey(key)) inFlightCovers[key] = partial
                         }
@@ -200,7 +191,10 @@ internal object InkShelfMetronCovers {
             val share = result?.uniqueEdition == true && entry != null && entry.covers.isNotEmpty() && sharedKey != null
             if (share && entry != null && sharedKey != null) saveCache(appContext, sharedKey, entry)
             val listeners = synchronized(lock) {
-                if (entry != null) cache[key] = entry
+                if (entry != null) {
+                    cache[key] = entry
+                    failureUntil.remove(key)
+                } else failureUntil[key] = System.currentTimeMillis() + 5 * 60_000L
                 if (share && entry != null && sharedKey != null) cache[sharedKey] = entry
                 inFlightCovers.remove(key)
                 pending.remove(key).orEmpty()
@@ -226,7 +220,7 @@ internal object InkShelfMetronCovers {
                 .addQueryParameter("name", "Absolute Wonder Woman")
                 .addQueryParameter("year_began", "2024")
                 .build()
-            val response = getJson(search, token)
+            val response = getJson(context, search, token)
                 ?: return@withContext "Connected to Metron, but received no series data."
             val results = response.optJSONArray("results")
                 ?: return@withContext "Connected to Metron, but series data was unavailable."
@@ -248,6 +242,7 @@ internal object InkShelfMetronCovers {
                 return@withContext "Metron token works, but multiple matching series need disambiguation."
             }
             val issueResponse = getJson(
+                context,
                 endpoint("series", ids.single().toString(), "issue_list"),
                 token,
             ) ?: return@withContext "Series matched, but Metron returned no issue list."
@@ -259,11 +254,12 @@ internal object InkShelfMetronCovers {
                 if (validImageUrl(issue.optString("image"))) validCovers++
             }
             "Metron connected. Absolute Wonder Woman (2024) matched: $validCovers issue covers on the first page."
-        } catch (error: MetronApiException) {
+        } catch (error: ArcMetronException) {
             when (error.status) {
                 401 -> "Metron rejected the token (HTTP 401). Check or regenerate it."
                 403 -> "Metron denied access (HTTP 403). Check API permissions."
                 429 -> "Metron rate limit reached (HTTP 429). Try again later."
+                0 -> error.message ?: "Metron network access is off."
                 else -> "Metron request failed (HTTP ${error.status})."
             }
         } catch (_: Exception) {
@@ -280,6 +276,7 @@ internal object InkShelfMetronCovers {
     private data class SeriesLookup(val covers: Map<Int, String>, val uniqueEdition: Boolean = false)
 
     private suspend fun lookupSeriesIssues(
+        context: Context,
         title: String,
         year: Int?,
         token: String,
@@ -294,7 +291,7 @@ internal object InkShelfMetronCovers {
         var nextSeries: HttpUrl? = searchUrl
         var searchPages = 0
         while (nextSeries != null && searchPages < 2) {
-            val page = getJson(nextSeries, token) ?: return SeriesLookup(emptyMap())
+            val page = getJson(context, nextSeries, token) ?: return SeriesLookup(emptyMap())
             val candidates = page.optJSONArray("results") ?: return SeriesLookup(emptyMap())
             for (i in 0 until candidates.length()) {
                 val item = candidates.optJSONObject(i) ?: continue
@@ -323,7 +320,7 @@ internal object InkShelfMetronCovers {
                 .addQueryParameter("number", anchorNumber.toString())
                 .apply { if (year != null) addQueryParameter("series_year_began", year.toString()) }
                 .build()
-            val anchorPage = getJson(anchorUrl, token) ?: return SeriesLookup(emptyMap())
+            val anchorPage = getJson(context, anchorUrl, token) ?: return SeriesLookup(emptyMap())
             val issues = anchorPage.optJSONArray("results") ?: return SeriesLookup(emptyMap())
             val matchingSeries = mutableSetOf<Int>()
             for (i in 0 until issues.length()) {
@@ -345,7 +342,7 @@ internal object InkShelfMetronCovers {
         var nextUrl: HttpUrl? = endpoint("series", seriesId.toString(), "issue_list")
         var pages = 0
         while (nextUrl != null && pages < 3) {
-            val body = getJson(nextUrl, token) ?: break
+            val body = getJson(context, nextUrl, token) ?: break
             val issues = body.optJSONArray("results") ?: break
             var foundOnThisPage = false
             for (i in 0 until issues.length()) {
@@ -377,7 +374,7 @@ internal object InkShelfMetronCovers {
                 .addQueryParameter("series_year_began", year.toString())
                 .addQueryParameter("number", number.toString())
                 .build()
-            val response = getJson(url, token) ?: return@withContext null
+            val response = getJson(context, url, token) ?: return@withContext null
             if (!response.isNull("next") && response.optString("next").isNotBlank())
                 return@withContext null
             val rows = response.optJSONArray("results") ?: return@withContext null
@@ -397,30 +394,8 @@ internal object InkShelfMetronCovers {
             matches.singleOrNull()?.second
         }
 
-    private suspend fun getJson(url: HttpUrl, token: String): JSONObject? {
-        callMutex.lock()
-        try {
-            val remaining = MIN_CALL_INTERVAL_MS - (System.currentTimeMillis() - lastCallAt)
-            if (remaining > 0) delay(remaining)
-            lastCallAt = System.currentTimeMillis()
-            val request = Request.Builder()
-                .url(url)
-                .get()
-                .header("Authorization", "Bearer $token")
-                .header("Accept", "application/json")
-                .header("User-Agent", "InkShelf/2.0 (comic metadata)")
-                .build()
-            return client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) {
-                    throw MetronApiException(response.code)
-                }
-                val text = response.body?.string() ?: return@use null
-                JSONObject(text)
-            }
-        } finally {
-            callMutex.unlock()
-        }
-    }
+    private suspend fun getJson(context: Context, url: HttpUrl, token: String): JSONObject? =
+        JSONObject(ArcMetronGate.get(context, url.toString(), token))
 
     private fun endpoint(vararg parts: String): HttpUrl {
         val builder = HttpUrl.Builder().scheme("https").host("metron.cloud")
