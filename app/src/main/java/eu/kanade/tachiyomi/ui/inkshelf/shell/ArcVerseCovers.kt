@@ -29,6 +29,16 @@ internal object ArcVerseCovers {
     val revision = changes.asStateFlow()
     private val attempted = android.util.LruCache<String, Long>(64)
     private const val MISS = "no-match"
+    private val editionLock = Mutex()
+    private val diagnostics = android.util.LruCache<String, String>(64)
+    private fun diagnosticKey(title: String) = title.trim().lowercase(Locale.ROOT)
+    fun diagnostic(title: String): String? = diagnostics.get(diagnosticKey(title))
+    private fun report(title: String, message: String) {
+        if (diagnostics.get(diagnosticKey(title)) != message) {
+            diagnostics.put(diagnosticKey(title), message)
+            changes.value += 1
+        }
+    }
     private fun prefs(context: Context) = context.getSharedPreferences("arc_verse_cover_cache_v1", Context.MODE_PRIVATE)
     fun enabled(context: Context): Boolean = BuildConfig.FLAVOR == "dev" &&
         context.getSharedPreferences("arc_versedb_settings", Context.MODE_PRIVATE).getBoolean("enabled", false) &&
@@ -68,9 +78,54 @@ internal object ArcVerseCovers {
     fun remember(context: Context, title: String, year: Int, number: Int, url: String) {
         if (enabled(context)) safe(url)?.let { save(context, mapOf(coverKey(title, year, number) to it)) }
     }
+    private val yearSuffix = Regex("""\s*[\(\[]((?:19|20)\d{2})(?:\s*[-–—]\s*(?:(?:19|20)\d{2}|ongoing|present)?)?\s*[\)\]]\s*$""", RegexOption.IGNORE_CASE)
+    private val volumeTag = Regex("""\bvol(?:ume)?\.?\s*(\d+)\b""", RegexOption.IGNORE_CASE)
     fun fromTitle(raw: String): Pair<String, Int>? {
-        val year = InkShelf2GuideAutoMatch.year(raw) ?: return null
+        val match = yearSuffix.find(raw.trim()) ?: return null
+        val year = match.groupValues[1].toIntOrNull() ?: return null
+        return InkShelf2GuideAutoMatch.seriesName(raw.trim().removeRange(match.range)) to year
+    }
+    private fun bindingKey(raw: String) = "edition-v2:" + diagnosticKey(raw)
+    fun edition(context: Context, raw: String): Pair<String, Int>? {
+        fromTitle(raw)?.let { return it }
+        val stored = read(context, bindingKey(raw)) ?: return null
+        val year = stored.toIntOrNull() ?: return null
         return InkShelf2GuideAutoMatch.seriesName(raw) to year
+    }
+    suspend fun resolveEdition(context: Context, raw: String): Pair<String, Int>? = withContext(Dispatchers.IO) {
+        edition(context, raw)?.let { return@withContext it }
+        if (!enabled(context) || !InkShelfDataSaver.allowsAutomaticNetwork(context)) return@withContext null
+        editionLock.lock()
+        try {
+            edition(context, raw)?.let { return@withContext it }
+            if (read(context, bindingKey(raw)) == MISS) {
+                report(raw, "No unique edition match. Artwork remains unchanged.")
+                return@withContext null
+            }
+            val title = InkShelf2GuideAutoMatch.seriesName(raw)
+            if (normalize(title).length < 3) return@withContext null
+            val volume = volumeTag.find(raw)?.groupValues?.getOrNull(1)?.toIntOrNull()
+            report(raw, "Matching the comic series with VerseDB…")
+            val reply = InkShelf2VerseDbApi.get(context, path("series", listOf(
+                "q" to title, "medium" to "comic", "languages" to "en", "limit" to "50")),
+                waitForGap = true, artwork = true)
+            val body = reply.body ?: run { report(raw, reply.message); return@withContext null }
+            val candidates = rows(body).filter {
+                normalize(it.str("name")) == normalize(title) &&
+                    it.optInt("start_year") in 1900..2100 && it.optInt("id") > 0 &&
+                    (volume == null || it.optInt("number", -1) == volume)
+            }
+            val record = candidates.singleOrNull()?.takeIf { body.optJSONObject("meta")?.optInt("last_page", 0) == 1 }
+            if (record == null) {
+                save(context, mapOf(bindingKey(raw) to MISS))
+                report(raw, "No unique edition match (" + candidates.size + " candidates on first page).")
+                return@withContext null
+            }
+            val year = record.optInt("start_year")
+            save(context, mapOf(bindingKey(raw) to year.toString(), "series:" + seriesKey(title, year) to record.optInt("id").toString()))
+            report(raw, "Matched " + title + " (" + year + ").")
+            title to year
+        } finally { editionLock.unlock() }
     }
     private fun path(endpoint: String, args: List<Pair<String, String>>): String {
         val url = ("https://versedb.com/api/v1/" + endpoint).toHttpUrl().newBuilder().apply {
@@ -91,16 +146,17 @@ internal object ArcVerseCovers {
             val now = System.currentTimeMillis()
             val attemptKey = sk + "|" + number
             if (attempted.get(attemptKey)?.let { now - it in 0L until 5 * 60_000L } == true ||
-                read(context, "miss:" + attemptKey) == MISS) return@withContext null
+                read(context, "miss-v2:" + attemptKey) == MISS) return@withContext null
             val seriesEntry = read(context, "series:" + sk)
-            if (seriesEntry == MISS) return@withContext null
+            if (read(context, "series-miss-v2:" + sk) == MISS) { report(title, "No unique VerseDB series match for " + year + "."); return@withContext null }
             val stored = seriesEntry?.toIntOrNull()
             val id = stored ?: run {
                 val reply = InkShelf2VerseDbApi.get(context, path("series", listOf("q" to title,
                     "start_year" to year.toString(), "medium" to "comic", "languages" to "en", "limit" to "50")), waitForGap = true, artwork = true)
-                val body = reply.body ?: return@withContext null
+                val body = reply.body ?: run { report(title, reply.message); return@withContext null }
                 if (body.optJSONObject("meta")?.optInt("last_page", 1) != 1) {
-                    save(context, mapOf("series:" + sk to MISS))
+                    save(context, mapOf("series-miss-v2:" + sk to MISS))
+                    report(title, "No unique VerseDB series match for " + year + ".")
                     return@withContext null
                 }
                 val exact = rows(body).filter {
@@ -109,7 +165,8 @@ internal object ArcVerseCovers {
                         it.str("language").equals("en", true)
                 }
                 val matched = exact.singleOrNull()?.optInt("id") ?: run {
-                    save(context, mapOf("series:" + sk to MISS))
+                    save(context, mapOf("series-miss-v2:" + sk to MISS))
+                    report(title, "No unique VerseDB series match for " + year + ".")
                     return@withContext null
                 }
                 save(context, mapOf("series:" + sk to matched.toString()))
@@ -117,12 +174,14 @@ internal object ArcVerseCovers {
             }
             // Fetch the first page at most once per series per day. This covers short runs
             // and runs whose issue numbering starts above #100. Never crawl subsequent pages.
-            val batchKey = "batch:" + sk
+            val batchKey = "batch-v2:" + sk
             suspend fun fetch(query: String?): JSONObject? {
                 val args = mutableListOf("limit" to "100", "sort" to "issue_number", "direction" to "asc")
                 if (query != null) args.add("q" to query)
-                return InkShelf2VerseDbApi.get(context, path("series/" + id + "/issues", args),
-                    waitForGap = true, artwork = true).body
+                val reply = InkShelf2VerseDbApi.get(context, path("series/" + id + "/issues", args),
+                    waitForGap = true, artwork = true)
+                if (reply.body == null) report(title, reply.message)
+                return reply.body
             }
             fun store(body: JSONObject, exactNumber: Int? = null) {
                 val found = rows(body).filter { it.optInt("series_id", -1) == id && !it.optBoolean("is_reprint") && !it.optBoolean("is_unreleased") }
@@ -135,6 +194,7 @@ internal object ArcVerseCovers {
                         url?.let { coverKey(title, year, n) to it }
                     }.toMap()
                 save(context, found)
+                report(title, "VerseDB " + year + ": " + found.size + " cover links in last result.")
             }
             if (read(context, batchKey) == null) {
                 val body = fetch(null) ?: return@withContext null
@@ -144,7 +204,7 @@ internal object ArcVerseCovers {
             }
             cached(context, title, year, number)?.let { return@withContext it }
             if (read(context, batchKey) == "complete") {
-                save(context, mapOf("miss:" + attemptKey to MISS))
+                save(context, mapOf("miss-v2:" + attemptKey to MISS))
                 return@withContext null
             }
             // For long runs query only the particular visible issue, with exact number checks.
@@ -153,7 +213,7 @@ internal object ArcVerseCovers {
             if (exactBody.optJSONObject("meta")?.optInt("last_page", 0) == 1) {
                 store(exactBody, number)
                 if (cached(context, title, year, number) == null)
-                    save(context, mapOf("miss:" + attemptKey to MISS))
+                    save(context, mapOf("miss-v2:" + attemptKey to MISS))
             }
             cached(context, title, year, number)
         } finally { mutex.unlock() }
