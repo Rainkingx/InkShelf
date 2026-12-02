@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.ui.inkshelf.shell
 
 import androidx.compose.foundation.background
+import eu.kanade.tachiyomi.data.database.models.Manga
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -64,6 +65,9 @@ internal fun InkShelf2MenuScreen(
     onExtensions: () -> Unit,
     onRepositories: () -> Unit,
     onMetron: () -> Unit,
+    resolveBarcodeSeries: suspend (String, Int?) -> Manga?,
+    onOpenBarcodeComic: (Manga) -> Unit,
+    onSearchBarcodeComic: (String, Int?) -> Unit,
     onThemes: () -> Unit,
     extensionUpdateCount: Int,
     onNotifications: () -> Unit = {},
@@ -81,7 +85,12 @@ internal fun InkShelf2MenuScreen(
 ) {
     var expanded by rememberSaveable { mutableStateOf("") }
     var barcodeOpen by rememberSaveable { mutableStateOf(false) }
-    if (barcodeOpen) ArcBarcodeDialog(onDismiss = { barcodeOpen = false })
+    if (barcodeOpen) ArcBarcodeDialog(
+        onDismiss = { barcodeOpen = false },
+        resolveSeries = resolveBarcodeSeries,
+        onOpenComic = onOpenBarcodeComic,
+        onSearchComic = onSearchBarcodeComic,
+    )
     LazyColumn(
         modifier = Modifier.fillMaxSize().inkShelf2Atmosphere(),
         contentPadding = PaddingValues(

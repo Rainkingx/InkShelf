@@ -1,6 +1,8 @@
 package eu.kanade.tachiyomi.ui.inkshelf.shell
 
 import android.content.Context
+import androidx.compose.foundation.clickable
+import eu.kanade.tachiyomi.data.database.models.Manga
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -101,7 +103,12 @@ private object ArcBarcodeLookup {
 private fun JSONObject.field(key: String): String = optString(key).takeUnless { it == "null" }.orEmpty()
 
 @Composable
-internal fun ArcBarcodeDialog(onDismiss: () -> Unit) {
+internal fun ArcBarcodeDialog(
+    onDismiss: () -> Unit,
+    resolveSeries: suspend (String, Int?) -> Manga?,
+    onOpenComic: (Manga) -> Unit,
+    onSearchComic: (String, Int?) -> Unit,
+) {
     val context = LocalContext.current
     val uri = LocalUriHandler.current
     val scope = rememberCoroutineScope()
@@ -114,6 +121,27 @@ internal fun ArcBarcodeDialog(onDismiss: () -> Unit) {
     var matches by remember { mutableStateOf(emptyList<JSONObject>()) }
     var active by remember { mutableStateOf(true) }
     DisposableEffect(Unit) { onDispose { active = false } }
+    fun openSeries(title: String, year: Int?) {
+        if (busy || scanning || title.isBlank() || title == "Unknown title") return
+        busy = true
+        status = "Finding the matching series in your sources…"
+        scope.launch {
+            try {
+                val comic = resolveSeries(title, year)
+                if (comic != null) {
+                    onDismiss()
+                    onOpenComic(comic)
+                } else {
+                    onDismiss()
+                    onSearchComic(title, year)
+                }
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                status = "Could not resolve this series. Try again."
+            } finally { busy = false }
+        }
+    }
     fun lookup(isbn: Boolean) {
         if (busy || scanning || !configured) return
         busy = true
@@ -179,12 +207,15 @@ internal fun ArcBarcodeDialog(onDismiss: () -> Unit) {
                     val year = series?.field("start_year").orEmpty().ifBlank { issue.field("start_year") }
                     val number = issue.field("issue_number")
                     val image = issue.optJSONObject("images")?.field("cover_sm").orEmpty().ifBlank { issue.field("cover_url") }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val knownYear = year.toIntOrNull()?.takeIf { it in 1900..2100 } ?: InkShelf2GuideEdition.year(name)
+                    val canOpen = !busy && !scanning && name != "Unknown title" && name.isNotBlank()
+                    Row(Modifier.fillMaxWidth().clickable(enabled = canOpen) { openSeries(name, knownYear) }.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (image.startsWith("https://")) AsyncImage(model = image, contentDescription = name, modifier = Modifier.size(64.dp, 92.dp))
                         Column(Modifier.weight(1f)) {
                             Text(listOf(name, year, number.takeIf { it.isNotBlank() }?.let { "#" + it }.orEmpty()).filter { it.isNotBlank() }.joinToString(" · "))
                             val detail = listOf(issue.field("name").takeUnless { it == name }.orEmpty(), issue.field("publisher_name"), issue.field("release_date"), issue.field("variant_name"), issue.field("upc")).filter { it.isNotBlank() }.joinToString(" · ")
                             if (detail.isNotBlank()) Text(detail, fontSize = 12.sp)
+                            TextButton(enabled = canOpen, onClick = { openSeries(name, knownYear) }) { Text("Open comic details") }
                         }
                     }
                 }

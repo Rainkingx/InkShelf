@@ -1943,6 +1943,30 @@ class InkShelf2Activity : AppCompatActivity() {
                             activeSourceId = null
                         },
                         onMetron = { metronOpen = true },
+                        resolveBarcodeSeries = { title, suppliedYear ->
+                            val expected = suppliedYear ?: InkShelf2GuideEdition.year(title)
+                            val name = InkShelf2GuideEdition.titleKey(title)
+                            val enabledIds = enabledSources.map { it.id }.toSet()
+                            fun exact(pool: List<Manga>): Manga? {
+                                if (expected == null) return null
+                                val matches = pool.filter {
+                                    it.source in enabledIds && it.url.isNotBlank() &&
+                                        InkShelf2GuideEdition.titleKey(it.title) == name &&
+                                        InkShelf2GuideEdition.year(it.title) == expected
+                                }.distinctBy { it.source to it.url }
+                                if (matches.groupBy { it.source }.any { it.value.size > 1 }) return null
+                                return matches.firstOrNull()
+                            }
+                            exact(library.map { it.manga } + readingHistory.map { it.manga }) ?: if (expected != null) {
+                                val query = title.replace(Regex("""\s*\((?:19|20)\d{2}[^)]*\)\s*$"""), "").trim()
+                                exact(sourcesEngine.searchAcross(enabledSources, query).results.map { it.manga })
+                            } else null
+                        },
+                        onOpenBarcodeComic = openComicDetails,
+                        onSearchBarcodeComic = { title, year ->
+                            openComicSearch(title.replace(Regex("""\s*\((?:19|20)\d{2}[^)]*\)\s*$"""), "").trim())
+                            Toast.makeText(this@InkShelf2Activity, "Choose the correct series edition" + (year?.let { " ($it)" } ?: ""), Toast.LENGTH_LONG).show()
+                        },
                         onThemes = { themesOpen = true },
                         extensionUpdateCount = extensionUpdates.size,
                         onNotifications = { notificationsOpen = true },
