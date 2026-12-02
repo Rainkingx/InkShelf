@@ -6,6 +6,11 @@ import android.os.Build
 import androidx.core.content.getSystemService
 import coil.Coil
 import coil.ImageLoader
+import coil.EventListener
+import coil.request.ImageRequest
+import coil.request.SuccessResult
+import eu.kanade.tachiyomi.BuildConfig
+import eu.kanade.tachiyomi.network.ArcMetronDiagnostics
 import coil.decode.GifDecoder
 import coil.decode.ImageDecoderDecoder
 import coil.disk.DiskCache
@@ -33,6 +38,15 @@ class CoilSetup(
                         add(TachiyomiImageDecoder.Factory())
                         add(MangaCoverFetcher.Factory(lazy(callFactoryInit), lazy(diskCacheInit)))
                         add(MangaCoverKeyer())
+                    }
+                    if (BuildConfig.DEBUG) {
+                        eventListenerFactory(EventListener.Factory {
+                            object : EventListener() {
+                                override fun onSuccess(request: ImageRequest, result: SuccessResult) {
+                                    ArcMetronDiagnostics.record("Coil result: " + result.dataSource.name)
+                                }
+                            }
+                        })
                     }
                     callFactory(callFactoryInit)
                     diskCache(diskCacheInit)

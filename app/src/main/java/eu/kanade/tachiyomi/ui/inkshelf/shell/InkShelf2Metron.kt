@@ -92,7 +92,7 @@ internal object InkShelf2MetronApi {
 
     suspend fun testConnection(context: Context, token: String): ConnectionResult = withContext(Dispatchers.IO) {
         try {
-            ArcMetronGate.get(context, "https://metron.cloud/api/series/?name=batman", token)
+            ArcMetronGate.get(context, "https://metron.cloud/api/series/?name=batman", token, feature = "Connection test")
             ConnectionResult.Connected
         } catch (cancel: kotlinx.coroutines.CancellationException) {
             throw cancel

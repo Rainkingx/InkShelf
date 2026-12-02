@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.ui.inkshelf.shell
 
 import eu.kanade.tachiyomi.network.ArcMetronGate
+import eu.kanade.tachiyomi.network.ArcMetronDiagnostics
 import eu.kanade.tachiyomi.network.ArcMetronException
 
 import android.content.Context
@@ -489,8 +490,10 @@ internal object InkShelf2GuidesData {
             val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val cached = prefs.getString(key.cacheKey, null)
             val ttl = if (cached.isNullOrBlank()) COVER_MISS_CACHE_MS else COVER_CACHE_MS
-            if (cached != null && System.currentTimeMillis() - prefs.getLong(key.cacheKey + "_time", 0L) in 0L until ttl)
+            if (cached != null && System.currentTimeMillis() - prefs.getLong(key.cacheKey + "_time", 0L) in 0L until ttl) {
+                if (imageUrl(cached) != null) ArcMetronDiagnostics.record("Event artwork URL cache hits")
                 return@withContext imageUrl(cached)
+            }
             if (!ArcMetronGate.canRequest(context)) return@withContext imageUrl(cached)
             try {
                 val found = imageUrl(InkShelfMetronCovers.exactIssueCover(context, key.title, key.year, key.number))
@@ -694,5 +697,5 @@ internal object InkShelf2GuidesData {
     } catch (_: Exception) { InkShelf2GuidePage(emptyList(), false) }
 
     private suspend fun get(context: Context, url: String, token: String): String =
-        ArcMetronGate.get(context, url, token, MAX_BYTES)
+        ArcMetronGate.get(context, url, token, MAX_BYTES, feature = "Events metadata")
 }

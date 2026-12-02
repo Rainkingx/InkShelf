@@ -65,6 +65,19 @@ class NetworkHelper(
         baseClientBuilder
             .cache(Cache(cacheDir, cacheSize))
             .addInterceptor(cloudflareInterceptor)
+            .apply {
+                if (eu.kanade.tachiyomi.BuildConfig.DEBUG) addNetworkInterceptor { chain ->
+                    val request = chain.request()
+                    if (request.url.host == "metron.cloud" && request.url.encodedPath.startsWith("/api/")) {
+                        ArcMetronDiagnostics.record("Metron API outside gate (network attempts)")
+                    }
+                    val response = chain.proceed(request)
+                    if (response.isSuccessful && response.header("Content-Type").orEmpty().startsWith("image/", ignoreCase = true)) {
+                        ArcMetronDiagnostics.imageResponse(request.url.host)
+                    }
+                    response
+                }
+            }
             .build()
     }
 

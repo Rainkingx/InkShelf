@@ -1,6 +1,8 @@
 package eu.kanade.tachiyomi.ui.inkshelf.shell
 
 import eu.kanade.tachiyomi.network.ArcMetronGate
+import eu.kanade.tachiyomi.network.ArcMetronDiagnostics
+import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.network.ArcMetronException
 
 import androidx.compose.foundation.background
@@ -193,6 +195,7 @@ internal fun InkShelf2MetronSettings() {
         status?.let {
             Text(it, color = InkShelf2Colors.AccentLight, fontSize = 12.sp)
         }
+        if (BuildConfig.DEBUG) ArcMetronDiagnosticsPanel()
         Text(
             "Keep your token private. ARC stores it securely on this device.",
             color = InkShelf2Colors.Muted,
@@ -200,4 +203,37 @@ internal fun InkShelf2MetronSettings() {
             lineHeight = 16.sp,
         )
     }
+}
+
+/** Snapshot on entry or button press; no polling or network work. */
+@Composable
+private fun ArcMetronDiagnosticsPanel() {
+    var snapshot by remember { mutableStateOf(ArcMetronDiagnostics.snapshot()) }
+    val counts = snapshot.second
+    val labels = listOf(
+        "Metron API attempts", "Metron API outside gate (network attempts)",
+        "Blocked API calls", "Suppressed eligibility checks",
+        "Issue artwork URL cache hits", "Event artwork URL cache hits",
+        "Coil result: MEMORY_CACHE", "Coil result: MEMORY",
+        "Coil result: DISK", "Coil result: NETWORK", "HTTP image responses",
+    )
+    Text("Metron & artwork diagnostics", color = InkShelf2Colors.Text, fontSize = 16.sp,
+        fontWeight = FontWeight.Bold)
+    Text("Since " + java.text.DateFormat.getDateTimeInstance().format(java.util.Date(snapshot.first)) +
+        " · Dev process only. API attempts and HTTP image responses are separate. Coil results count successful loads, not unique images.",
+        color = InkShelf2Colors.Muted, fontSize = 12.sp)
+    (labels + counts.keys.filterNot { it in labels }.sorted()).forEach { label ->
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(label, Modifier.weight(1f), color = InkShelf2Colors.Muted, fontSize = 12.sp)
+            Text((counts[label] ?: 0L).toString(), color = InkShelf2Colors.Text, fontSize = 13.sp)
+        }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        InkShelf2ActionButton(label = "Refresh counts", modifier = Modifier.weight(1f),
+            onClick = { snapshot = ArcMetronDiagnostics.snapshot() })
+        InkShelf2ActionButton(label = "Reset counts", modifier = Modifier.weight(1f), outlined = true,
+            onClick = { ArcMetronDiagnostics.reset(); snapshot = ArcMetronDiagnostics.snapshot() })
+    }
+    Text("Reset only clears this report, not caches or rate limits. Suppressed checks are not HTTP requests. Image hosts count successful image HTTP responses through ARC's shared client, not all app traffic.",
+        color = InkShelf2Colors.Muted, fontSize = 11.sp)
 }

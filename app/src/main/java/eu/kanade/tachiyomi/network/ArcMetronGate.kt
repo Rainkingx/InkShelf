@@ -123,7 +123,9 @@ internal object ArcMetronGate {
 
     fun canRequest(context: Context): Boolean {
         val now = System.currentTimeMillis()
-        return foregroundState.value && enabled(context) && blockedUntil(context) <= now && history(context, now).size < budget
+        val allowed = foregroundState.value && enabled(context) && blockedUntil(context) <= now && history(context, now).size < budget
+        if (!allowed) ArcMetronDiagnostics.record("Suppressed eligibility checks")
+        return allowed
     }
 
     fun statusText(context: Context): String {
@@ -140,10 +142,17 @@ internal object ArcMetronGate {
     }
 
     private fun check(context: Context, now: Long, epoch: Long) {
-        if (!foregroundState.value || epoch != foregroundEpoch) throw ArcMetronException(0, "Metron requests paused outside the active ARC screen.")
-        if (!enabled(context)) throw ArcMetronException(0, "Metron network access is off.")
-        if (blockedUntil(context) > now) throw ArcMetronException(429, "Metron is paused until its rate limit resets.")
-        if (history(context, now).size >= budget) throw ArcMetronException(429, "ARC's local Metron safety budget is exhausted.")
+        val failure = when {
+            !foregroundState.value || epoch != foregroundEpoch -> ArcMetronException(0, "Metron requests paused outside the active ARC screen.")
+            !enabled(context) -> ArcMetronException(0, "Metron network access is off.")
+            blockedUntil(context) > now -> ArcMetronException(429, "Metron is paused until its rate limit resets.")
+            history(context, now).size >= budget -> ArcMetronException(429, "ARC's local Metron safety budget is exhausted.")
+            else -> null
+        }
+        if (failure != null) {
+            ArcMetronDiagnostics.record("Blocked API calls")
+            throw failure
+        }
     }
 
     private fun pause(context: Context, until: Long) {
@@ -153,7 +162,7 @@ internal object ArcMetronGate {
         prefs(context).edit().putLong("blocked_until", next).commit()
     }
 
-    suspend fun get(context: Context, rawUrl: String, token: String, maxBytes: Int = 1_500_000): String =
+    suspend fun get(context: Context, rawUrl: String, token: String, maxBytes: Int = 1_500_000, feature: String = "Other metadata"): String =
         withContext(Dispatchers.IO) {
             val epoch = foregroundEpoch
             val app = context.applicationContext
@@ -188,7 +197,9 @@ internal object ArcMetronGate {
                 currentCoroutineContext().ensureActive()
                 check(app, System.currentTimeMillis(), epoch)
                 try {
+                    ArcMetronDiagnostics.apiAttempt(feature)
                     client.newCall(request).execute().use { response ->
+                        ArcMetronDiagnostics.record("API HTTP " + response.code)
                         pause(app, ArcMetronPolicy.blockUntil(System.currentTimeMillis(), response.code) { response.header(it) })
                         if (!response.isSuccessful) throw ArcMetronException(response.code, "Metron returned HTTP " + response.code)
                         val stream = response.body?.byteStream() ?: throw IOException("Empty Metron response")

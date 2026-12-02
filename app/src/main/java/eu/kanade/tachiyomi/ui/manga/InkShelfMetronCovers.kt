@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.ui.manga
 
 import eu.kanade.tachiyomi.network.ArcMetronGate
+import eu.kanade.tachiyomi.network.ArcMetronDiagnostics
 import eu.kanade.tachiyomi.network.ArcMetronException
 
 import android.content.Context
@@ -98,7 +99,7 @@ internal object InkShelfMetronCovers {
             val rows = mutableListOf<JSONObject>()
             repeat(8) {
                 val url = next ?: return@withContext rows to false
-                val body = getJson(context, url, token) ?: error("No Metron calendar data")
+                val body = getJson(context, url, token, "Release Radar") ?: error("No Metron calendar data")
                 val results = body.optJSONArray("results") ?: error("Invalid Metron calendar data")
                 for (i in 0 until results.length()) results.optJSONObject(i)?.let { rows += it }
                 val raw = body.optString("next").takeIf { it.isNotBlank() && it != "null" }
@@ -199,6 +200,7 @@ internal object InkShelfMetronCovers {
         }
         startJob?.start()
         if (hadCache) {
+            if (cachedUrl != null) ArcMetronDiagnostics.record("Issue artwork URL cache hits")
             withContext(Dispatchers.Main) {
                 cachedUrl?.let(listener::found)
                 listener.finished()
@@ -457,7 +459,7 @@ internal object InkShelfMetronCovers {
                 .addQueryParameter("series_year_began", year.toString())
                 .addQueryParameter("number", number.toString())
                 .build()
-            val response = getJson(context, url, token) ?: return@withContext null
+            val response = getJson(context, url, token, "Events exact issue") ?: return@withContext null
             if (!response.isNull("next") && response.optString("next").isNotBlank())
                 return@withContext null
             val rows = response.optJSONArray("results") ?: return@withContext null
@@ -477,8 +479,8 @@ internal object InkShelfMetronCovers {
             matches.singleOrNull()?.second
         }
 
-    private suspend fun getJson(context: Context, url: HttpUrl, token: String): JSONObject? =
-        JSONObject(ArcMetronGate.get(context, url.toString(), token))
+    private suspend fun getJson(context: Context, url: HttpUrl, token: String, feature: String = "Issue artwork lookup"): JSONObject? =
+        JSONObject(ArcMetronGate.get(context, url.toString(), token, feature = feature))
 
     private fun endpoint(vararg parts: String): HttpUrl {
         val builder = HttpUrl.Builder().scheme("https").host("metron.cloud")

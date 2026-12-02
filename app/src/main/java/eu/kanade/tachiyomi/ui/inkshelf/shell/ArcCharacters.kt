@@ -231,7 +231,7 @@ internal object ArcCharacters {
 
     private suspend fun request(context: Context, path: String): JSONObject? {
         val auth = token(context) ?: return null
-        return JSONObject(ArcMetronGate.get(context, "https://metron.cloud/api/" + path, auth, 750_000))
+        return JSONObject(ArcMetronGate.get(context, "https://metron.cloud/api/" + path, auth, 750_000, feature = "Characters"))
     }
 
     private fun JSONObject.clean(key: String): String =
