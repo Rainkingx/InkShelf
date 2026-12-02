@@ -77,20 +77,20 @@ internal object ArcVerseCovers {
         }.build()
         return url.encodedPath.removePrefix("/api/v1/") + "?" + url.encodedQuery.orEmpty()
     }
-    suspend fun load(context: Context, title: String, year: Int, number: Int): String? = withContext(Dispatchers.IO) {
+    suspend fun load(context: Context, title: String, year: Int, number: Int, awaitSlot: Boolean = false): String? = withContext(Dispatchers.IO) {
         cached(context, title, year, number)?.let { return@withContext it }
         if (!enabled(context) || !InkShelfDataSaver.allowsAutomaticNetwork(context) || year !in 1900..2100 ||
             number !in 1..999 || normalize(title).length < 3) return@withContext null
         // Drop unrelated simultaneous requests. The visible screen may request again when reopened.
-        if (!mutex.tryLock()) return@withContext null
+        if (awaitSlot) mutex.lock() else if (!mutex.tryLock()) return@withContext null
         try {
+            cached(context, title, year, number)?.let { return@withContext it }
             val sk = seriesKey(title, year)
             // A short numbered query can return nearby issues in a single request.
             val group = if (number <= 100) "" else number.toString()
             val attemptKey = sk + "|" + group
             val now = System.currentTimeMillis()
             if (attempted.get(attemptKey)?.let { now - it in 0L until 5 * 60_000L } == true) return@withContext null
-            attempted.put(attemptKey, now)
             val stored = read(context, "series:" + sk)?.toIntOrNull()
             val id = stored ?: run {
                 val reply = InkShelf2VerseDbApi.get(context, path("series", listOf("q" to title,
@@ -110,7 +110,8 @@ internal object ArcVerseCovers {
             if (group.isNotEmpty()) args.add("q" to group)
             val reply = InkShelf2VerseDbApi.get(context, path("series/" + id + "/issues", args), true)
             val body = reply.body ?: return@withContext null
-            val found = rows(body).filter { it.optInt("series_id", id) == id && !it.optBoolean("is_reprint") && !it.optBoolean("is_unreleased") }
+            attempted.put(attemptKey, System.currentTimeMillis())
+            val found = rows(body).filter { it.optInt("series_id", -1) == id && !it.optBoolean("is_reprint") && !it.optBoolean("is_unreleased") }
                 .groupBy { it.str("issue_number").toIntOrNull() }
                 .mapNotNull { (n, matches) ->
                     val item = matches.singleOrNull() ?: return@mapNotNull null

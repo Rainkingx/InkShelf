@@ -568,7 +568,7 @@ internal fun ArcCharacterProfile(
             for (issue in curatedFirst) {
                 val n = issue.number.toIntOrNull() ?: continue
                 if (ArcVerseCovers.cached(context, issue.series, issue.year, n) == null)
-                    ArcVerseCovers.load(context, issue.series, issue.year, n)
+                    ArcVerseCovers.load(context, issue.series, issue.year, n, awaitSlot = true)
             }
         }
     }
@@ -787,6 +787,7 @@ internal fun ArcCharacterProfile(
                             scope.launch {
                                 try {
                                     val identity = verseCharacter
+                                    verseStatus = "Request queued. Existing picks remain available."
                                     if (identity == null) {
                                         val result = ArcVerseCharacterPilot.identity(context)
                                         verseCharacter = result.first
@@ -807,6 +808,7 @@ internal fun ArcCharacterProfile(
                             }
                         },
                     )
+                    if (verseBusy) Text("Waiting for the safe API request slot or verifying comics…", color = InkShelf2Colors.Muted, fontSize = 12.sp)
                     if (verseStatus.isNotBlank()) Text(verseStatus, color = InkShelf2Colors.Muted, fontSize = 12.sp)
                     val uri = androidx.compose.ui.platform.LocalUriHandler.current
                     TextButton(onClick = { try { uri.openUri("https://versedb.com/") } catch (_: Exception) { } }) {

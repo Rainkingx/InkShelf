@@ -73,7 +73,8 @@ internal object InkShelf2VerseDbApi {
                 if (!waitForGap || wait > GAP) return@withLock Reply("Safety interval: wait at least 12 seconds between live requests.")
                 kotlinx.coroutines.delay(wait)
                 now = System.currentTimeMillis()
-                if (!app.getSharedPreferences("arc_versedb_settings", Context.MODE_PRIVATE).getBoolean("enabled", false)) return@withLock Reply("VerseDB access is disabled.")
+                if (!app.getSharedPreferences("arc_versedb_settings", Context.MODE_PRIVATE).getBoolean("enabled", false) || InkShelfVerseDbCredentials.get(app) != token) return@withLock Reply("VerseDB access or token changed.")
+                if (now < last + GAP) return@withLock Reply("Safety interval still active.")
             }
             if (!p.edit().putString("history", (h + now).joinToString(",")).commit())
                 return@withLock Reply("Could not persist request budget. Request not sent.")

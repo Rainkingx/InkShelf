@@ -21,7 +21,8 @@ internal object ArcVerseCharacterPilot {
     }
 
     suspend fun identity(context: Context): Pair<Identity?, String> {
-        val reply = InkShelf2VerseDbApi.get(context, "characters?q=Wolverine&limit=20")
+        val reply = InkShelf2VerseDbApi.get(context, "characters?q=Wolverine&limit=20", waitForGap = true)
+        if (reply.body == null) return null to reply.message
         val match = rows(reply.body).filter {
             it.text("name").equals("Wolverine", true) &&
                 it.text("real_name").equals("James Howlett", true) &&
@@ -35,7 +36,8 @@ internal object ArcVerseCharacterPilot {
 
     suspend fun keyIssues(context: Context, id: Int): Keys {
         val reply = InkShelf2VerseDbApi.get(context,
-            "issues?character_ids=" + id + "&key_issues_only=true&medium=comic&languages=en&include=series&hide_unreleased=true&limit=20")
+            "issues?character_ids=" + id + "&key_issues_only=true&medium=comic&languages=en&include=series&hide_unreleased=true&limit=20", waitForGap = true)
+        if (reply.body == null) return Keys(emptyList(), emptyMap(), reply.message)
         val picks = mutableListOf<ArcCharacters.PopularPick>()
         val covers = mutableMapOf<String, String>()
         val seen = mutableSetOf<String>()
