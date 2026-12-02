@@ -146,7 +146,7 @@ internal object ArcCharacters {
     suspend fun cardProfile(context: Context, character: Character): Profile? {
         artworkRequests.acquire()
         try {
-            return profile(context, character, allowNetwork = InkShelfDataSaver.allowsAutomaticNetwork(context))
+            return profile(context, character, allowNetwork = false)
         } finally { artworkRequests.release() }
     }
 
@@ -191,7 +191,7 @@ internal object ArcCharacters {
                         if (source != null && cached.optString("url").isNotBlank()) {
                             val manga = Manga.create(cached.optString("url"), cached.optString("title"), source.id)
                             val saved = check(manga, false)
-                            if (saved != null) return@withContext VerifiedPick(pick, saved, withTimeoutOrNull(8000L) { InkShelf2GuidesData.issueCover(context, requested) })
+                            if (saved != null) return@withContext VerifiedPick(pick, saved, InkShelf2GuidesData.issueArtworkKey(requested)?.let { InkShelf2GuidesData.cachedIssueCover(context, it) })
                         }
                     }
                     val queries = (listOf(pick.series + " (" + pick.year + ")", pick.series) + pick.aliases).distinct()
@@ -203,7 +203,7 @@ internal object ArcCharacters {
                         for (candidate in matches) {
                             if (!seen.add(candidate.manga.source to candidate.manga.url)) continue
                             val resolved = check(candidate.manga, true) ?: continue
-                            val cover = withTimeoutOrNull(8000L) { InkShelf2GuidesData.issueCover(context, requested) }
+                            val cover = InkShelf2GuidesData.issueArtworkKey(requested)?.let { InkShelf2GuidesData.cachedIssueCover(context, it) }
                             prefs.edit().putString(pick.id, JSONObject().apply {
                                 put("source", resolved.manga.source)
                                 put("url", resolved.manga.url)

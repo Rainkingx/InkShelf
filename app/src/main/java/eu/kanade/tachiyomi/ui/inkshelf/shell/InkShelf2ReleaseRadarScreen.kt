@@ -202,6 +202,7 @@ internal fun InkShelf2ReleaseRadarScreen(
                     }
                     InkShelf2ActionButton(label = if (loading) "Checking…" else "Refresh release dates", enabled = !loading,
                         onClick = { epoch++ }, outlined = true, modifier = Modifier.fillMaxWidth())
+                    Text("Release alerts use saved dates. Open Radar to update; dates are cached for eight hours.", color = InkShelf2Colors.Muted, fontSize = 11.sp)
                     if (error) Text("Could not refresh Metron. Showing saved dates if available.", color = InkShelf2Colors.Muted, fontSize = 12.sp)
                     if (calendar?.partial == true) Text("Partial calendar · More releases may be listed on Metron.", color = InkShelf2Colors.Muted, fontSize = 11.sp)
                     if (myLibrary) Text("Titles without a series year are possible matches.",

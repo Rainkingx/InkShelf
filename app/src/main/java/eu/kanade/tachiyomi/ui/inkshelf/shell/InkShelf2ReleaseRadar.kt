@@ -82,7 +82,9 @@ internal object InkShelf2ReleaseRadar {
         lock.withLock {
             val today = LocalDate.now()
             val old = cached(context)
-            if (!force && old != null && System.currentTimeMillis() - old.fetched in 0..TimeUnit.HOURS.toMillis(8)) return@withLock old
+            // Refresh must not bypass the cache while its window is valid.
+            if (old != null && System.currentTimeMillis() - old.fetched in 0..TimeUnit.HOURS.toMillis(8)) return@withLock old
+            if (!ArcMetronGate.canRequest(context)) return@withLock old ?: error("Metron requests are paused")
             val (rows, partial) = InkShelfMetronCovers.fetchReleaseCalendar(context, today.minusDays(1).toString(), today.plusDays(7).toString())
             val body = JSONArray()
             rows.forEach { body.put(it) }
@@ -126,12 +128,12 @@ internal object InkShelf2ReleaseRadar {
 class InkShelf2ReleaseRadarWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val context = applicationContext
-        if (eu.kanade.tachiyomi.BuildConfig.DEBUG || !ArcMetronGate.canRequest(context)) return Result.success()
-        if (!InkShelfDataSaver.allowsAutomaticNetwork(context)) return Result.success()
+        // Background alerts use saved dates only. No background Metron requests.
+        if (eu.kanade.tachiyomi.BuildConfig.DEBUG) return Result.success()
         if (!InkShelf2ReleaseRadar.enabled(context) || !InkShelf2ReleaseRadar.configured(context) ||
             !InkShelf2ReleaseRadar.canNotify(context)) return Result.success()
         return try {
-            val calendar = InkShelf2ReleaseRadar.load(context)
+            val calendar = InkShelf2ReleaseRadar.cached(context) ?: return Result.success()
             InkShelf2ReleaseRadar.notifyReleases(context, calendar)
             Result.success()
         } catch (cancel: CancellationException) {
