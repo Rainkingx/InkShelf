@@ -41,7 +41,7 @@ class CoilSetup(
                     }
                     if (BuildConfig.DEBUG) {
                         eventListenerFactory(EventListener.Factory {
-                            object : EventListener() {
+                            object : EventListener {
                                 override fun onSuccess(request: ImageRequest, result: SuccessResult) {
                                     ArcMetronDiagnostics.record("Coil result: " + result.dataSource.name)
                                 }
