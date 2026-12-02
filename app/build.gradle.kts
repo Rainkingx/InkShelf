@@ -166,6 +166,7 @@ dependencies {
 
     // InkShelf Panel Flow: bundled on-device OCR (works offline immediately)
     implementation("com.google.mlkit:text-recognition:16.0.1")
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
 
     // Android X libraries
     implementation("androidx.appcompat:appcompat:1.7.1")

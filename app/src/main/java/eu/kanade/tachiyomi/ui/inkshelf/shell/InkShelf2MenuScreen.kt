@@ -27,6 +27,7 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.NotificationsNone
+import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PersonOutline
@@ -79,6 +80,8 @@ internal fun InkShelf2MenuScreen(
     onCheckAppUpdate: () -> Unit = {},
 ) {
     var expanded by rememberSaveable { mutableStateOf("") }
+    var barcodeOpen by rememberSaveable { mutableStateOf(false) }
+    if (barcodeOpen) ArcBarcodeDialog(onDismiss = { barcodeOpen = false })
     LazyColumn(
         modifier = Modifier.fillMaxSize().inkShelf2Atmosphere(),
         contentPadding = PaddingValues(
@@ -95,6 +98,7 @@ internal fun InkShelf2MenuScreen(
         item(key = "reading") {
             MenuSection("READING") {
                 MenuEntry("Downloads", "Saved comics and download queue", Icons.Outlined.Download, onDownloads)
+                MenuEntry("Scan Comic Barcode", "Identify a physical comic using VerseDB", Icons.Outlined.QrCodeScanner, { barcodeOpen = true })
                 MenuEntry("Reading History", "Recently read comics", Icons.Outlined.History, onHistory)
                 MenuEntry("Notifications", if (extensionUpdateCount > 0) "$extensionUpdateCount source update(s) available" else "App and source alerts",
                     Icons.Outlined.NotificationsNone, onNotifications)
