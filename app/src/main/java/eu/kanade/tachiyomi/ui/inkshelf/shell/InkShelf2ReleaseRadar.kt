@@ -1,5 +1,8 @@
 package eu.kanade.tachiyomi.ui.inkshelf.shell
 
+import eu.kanade.tachiyomi.network.ArcMetronGate
+import eu.kanade.tachiyomi.network.ArcMetronException
+
 import android.Manifest
 import android.app.PendingIntent
 import android.content.Context
@@ -123,7 +126,8 @@ internal object InkShelf2ReleaseRadar {
 class InkShelf2ReleaseRadarWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val context = applicationContext
-        if (!InkShelfDataSaver.allowsAutomaticNetwork(context)) return Result.retry()
+        if (eu.kanade.tachiyomi.BuildConfig.DEBUG || !ArcMetronGate.canRequest(context)) return Result.success()
+        if (!InkShelfDataSaver.allowsAutomaticNetwork(context)) return Result.success()
         if (!InkShelf2ReleaseRadar.enabled(context) || !InkShelf2ReleaseRadar.configured(context) ||
             !InkShelf2ReleaseRadar.canNotify(context)) return Result.success()
         return try {
@@ -133,14 +137,15 @@ class InkShelf2ReleaseRadarWorker(context: Context, params: WorkerParameters) : 
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (_: Exception) {
-            Result.retry()
+            // A scheduled alert can wait for its next ordinary window.
+            Result.success()
         }
     }
     companion object {
         private const val NAME = "InkShelfReleaseRadar"
         fun schedule(context: Context) {
             val manager = WorkManager.getInstance(context)
-            if (!InkShelf2ReleaseRadar.enabled(context)) {
+            if (eu.kanade.tachiyomi.BuildConfig.DEBUG || !InkShelf2ReleaseRadar.enabled(context)) {
                 manager.cancelUniqueWork(NAME)
                 return
             }

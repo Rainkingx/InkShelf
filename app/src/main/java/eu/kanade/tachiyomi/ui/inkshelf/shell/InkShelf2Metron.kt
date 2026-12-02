@@ -1,13 +1,14 @@
 package eu.kanade.tachiyomi.ui.inkshelf.shell
 
+import eu.kanade.tachiyomi.network.ArcMetronGate
+import eu.kanade.tachiyomi.network.ArcMetronException
+
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.net.HttpURLConnection
-import java.net.URL
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -89,31 +90,21 @@ internal object InkShelf2MetronApi {
         data class Error(val message: String) : ConnectionResult()
     }
 
-    suspend fun testConnection(token: String): ConnectionResult = withContext(Dispatchers.IO) {
-        val connection = (URL("https://metron.cloud/api/series/?name=batman")
-            .openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            connectTimeout = 12_000
-            readTimeout = 12_000
-            setRequestProperty("Accept", "application/json")
-            setRequestProperty("Authorization", "Bearer ${token.trim()}")
-            instanceFollowRedirects = false
-        }
-
+    suspend fun testConnection(context: Context, token: String): ConnectionResult = withContext(Dispatchers.IO) {
         try {
-            when (connection.responseCode) {
-                HttpURLConnection.HTTP_OK -> ConnectionResult.Connected
-                HttpURLConnection.HTTP_UNAUTHORIZED, HttpURLConnection.HTTP_FORBIDDEN ->
-                    ConnectionResult.InvalidToken
+            ArcMetronGate.get(context, "https://metron.cloud/api/series/?name=batman", token)
+            ConnectionResult.Connected
+        } catch (cancel: kotlinx.coroutines.CancellationException) {
+            throw cancel
+        } catch (error: ArcMetronException) {
+            when (error.status) {
+                401, 403 -> ConnectionResult.InvalidToken
                 429 -> ConnectionResult.RateLimited
-                else -> ConnectionResult.Error("Metron returned HTTP ${connection.responseCode}.")
+                0 -> ConnectionResult.Error(error.message ?: "Metron network access is off.")
+                else -> ConnectionResult.Error("Metron returned HTTP " + error.status + ".")
             }
         } catch (_: Exception) {
-            // No exception text: network messages can contain addresses,
-            // private environment details, or credentials.
             ConnectionResult.Error("Unable to reach Metron. Check your connection.")
-        } finally {
-            connection.disconnect()
         }
     }
 }

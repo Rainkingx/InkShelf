@@ -746,43 +746,9 @@ class InkShelf2Activity : AppCompatActivity() {
             }
 
             var home by remember { mutableStateOf<InkShelf2Engine.Home?>(null) }
-            // Only warm catalogue art while the Events catalogue is actually
-            // displayed. Never compete with issue artwork on Details or Library.
-            var eventCoverUpdates by remember { mutableStateOf<Map<Int, String>>(emptyMap()) }
+            val eventCoverUpdates = emptyMap<Int, String>()
             var eventCatalogueVisible by remember { mutableStateOf(false) }
-            val eventArtworkConnected = remember(refreshEpoch) { InkShelf2GuidesData.configured(applicationContext) }
-            LaunchedEffect(home != null, welcomeOpen, eventArtworkConnected, shellForeground, eventCatalogueVisible, tab, selected == null) {
-                if (!shellForeground || home == null || welcomeOpen || !eventArtworkConnected ||
-                    !eventCatalogueVisible || tab != InkShelf2Tab.GUIDES || selected != null ||
-                    !InkShelfDataSaver.allowsAutomaticNetwork(applicationContext)) return@LaunchedEffect
-                delay(800)
-                val events = InkShelf2BatCaveGuides.verified()
-                val recent = events.sortedWith(compareByDescending<InkShelf2Guide> {
-                    InkShelf2GuidesData.publicationYear(it) ?: 0
-                }.thenBy { it.name })
-                val saved = InkShelf2GuidesData.savedGuideIds(applicationContext)
-                val started = InkShelf2GuidesData.startedGuides(applicationContext)
-                val priority = (InkShelf2EventTimeline.spotlight(events) +
-                    recent.filter { it.id in saved || it.id in started } +
-                    recent.filter { it.publisher == "Marvel" }.take(4) +
-                    recent.filter { it.publisher == "DC" }.take(4) + recent).distinctBy { it.id }
-                // One pass at a time; preserve throttling. Visible Compose
-                // cards own their image loads, not an independent prefetch queue.
-                while (true) {
-                    priority.forEach { guide ->
-                        if (!InkShelfDataSaver.allowsAutomaticNetwork(applicationContext)) return@LaunchedEffect
-                        if (eventCoverUpdates.containsKey(guide.id)) return@forEach
-                        val cached = InkShelf2GuidesData.cachedEventCover(applicationContext, guide)
-                        val url = cached ?: InkShelf2GuidesData.coverUrl(applicationContext, guide)
-                        if (url != null && eventCoverUpdates[guide.id] != url) {
-                            eventCoverUpdates = eventCoverUpdates + (guide.id to url)
-                        }
-                    }
-                    // Revisit missing covers after a temporary network error or negative-cache expiry.
-                    if (priority.all { eventCoverUpdates.containsKey(it.id) }) break
-                    delay(30 * 60 * 1000L)
-                }
-            }
+            // No bulk Metron prefetch; visible cards use cached or on-demand artwork.
             var library by remember { mutableStateOf<List<InkShelf2LibraryItem>>(emptyList()) }
             var discover by remember { mutableStateOf<InkShelf2Engine.Discover?>(null) }
             // CPU-heavy editorial ranking must never run in composition or

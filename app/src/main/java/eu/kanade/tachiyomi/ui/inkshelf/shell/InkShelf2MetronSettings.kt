@@ -1,5 +1,8 @@
 package eu.kanade.tachiyomi.ui.inkshelf.shell
 
+import eu.kanade.tachiyomi.network.ArcMetronGate
+import eu.kanade.tachiyomi.network.ArcMetronException
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -41,8 +44,9 @@ internal fun InkShelf2MetronSettings() {
     val store = remember(context) { InkShelf2MetronTokenStore(context) }
     val scope = rememberCoroutineScope()
     var tokenInput by remember { mutableStateOf("") }
-    var hasToken by remember { mutableStateOf(store.hasToken()) }
+    var hasToken by remember { mutableStateOf(store.hasToken() || eu.kanade.tachiyomi.ui.manga.InkShelfMetronCredentials.isConfigured(context)) }
     var testing by remember { mutableStateOf(false) }
+    var networkEnabled by remember { mutableStateOf(ArcMetronGate.enabled(context)) }
     var status by remember { mutableStateOf<String?>(null) }
     var removing by remember { mutableStateOf(false) }
 
@@ -54,6 +58,9 @@ internal fun InkShelf2MetronSettings() {
             confirmButton = {
                 TextButton(onClick = {
                     store.clear()
+                    eu.kanade.tachiyomi.ui.manga.InkShelfMetronCredentials.clear(context)
+                    ArcMetronGate.setEnabled(context, false)
+                    networkEnabled = false
                     tokenInput = ""
                     hasToken = false
                     status = "Metron token removed."
@@ -80,6 +87,23 @@ internal fun InkShelf2MetronSettings() {
             "Metron adds comic covers, creator details and information. You can use ARC without it.",
             color = InkShelf2Colors.Muted,
             fontSize = 12.sp,
+        )
+        Text(
+            ArcMetronGate.statusText(context),
+            color = InkShelf2Colors.Muted, fontSize = 12.sp,
+        )
+        Text(
+            "Metron is optional. Use only one ARC installation for live requests, particularly if Dev and Release share an account. The safety pause cannot be bypassed by changing tokens.",
+            color = InkShelf2Colors.Muted, fontSize = 12.sp,
+        )
+        InkShelf2ActionButton(
+            label = if (networkEnabled) "Pause Metron network access" else "Enable Metron network access",
+            modifier = Modifier.fillMaxWidth(),
+            onClick = {
+                networkEnabled = !networkEnabled
+                ArcMetronGate.setEnabled(context, networkEnabled)
+                status = ArcMetronGate.statusText(context)
+            },
         )
         InkShelf2ActionButton(
             label = "Open metron.cloud",
@@ -134,10 +158,10 @@ internal fun InkShelf2MetronSettings() {
         InkShelf2ActionButton(
             label = if (testing) "Testing connection…" else "Test Connection",
             outlined = true,
-            enabled = hasToken && !testing,
+            enabled = hasToken && networkEnabled && !testing,
             modifier = Modifier.fillMaxWidth(),
             onClick = {
-                val saved = store.read()
+                val saved = store.read() ?: eu.kanade.tachiyomi.ui.manga.InkShelfMetronCredentials.get(context)
                 if (saved.isNullOrBlank()) {
                     status = "Token could not be unlocked. Save a fresh token."
                     return@InkShelf2ActionButton
@@ -145,13 +169,13 @@ internal fun InkShelf2MetronSettings() {
                 scope.launch {
                     testing = true
                     try {
-                        status = when (val result = InkShelf2MetronApi.testConnection(saved)) {
+                        status = when (val result = InkShelf2MetronApi.testConnection(context, saved)) {
                             InkShelf2MetronApi.ConnectionResult.Connected ->
                                 "Connected to Metron successfully."
                             InkShelf2MetronApi.ConnectionResult.InvalidToken ->
                                 "Metron rejected the token. Check or replace it."
                             InkShelf2MetronApi.ConnectionResult.RateLimited ->
-                                "Metron rate limit reached. Try again later."
+                                ArcMetronGate.statusText(context)
                             is InkShelf2MetronApi.ConnectionResult.Error ->
                                 result.message
                         }

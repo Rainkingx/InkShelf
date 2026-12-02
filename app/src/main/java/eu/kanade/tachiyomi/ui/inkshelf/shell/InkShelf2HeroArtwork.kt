@@ -1,5 +1,8 @@
 package eu.kanade.tachiyomi.ui.inkshelf.shell
 
+import eu.kanade.tachiyomi.network.ArcMetronGate
+import eu.kanade.tachiyomi.network.ArcMetronException
+
 import android.content.Context
 import android.net.Uri
 import eu.kanade.tachiyomi.data.database.models.Manga
@@ -7,11 +10,8 @@ import eu.kanade.tachiyomi.data.preference.InkShelfDataSaver
 import eu.kanade.tachiyomi.ui.manga.InkShelfMetronCredentials
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
-import okhttp3.Request
 import org.json.JSONObject
 import java.util.Locale
-import java.util.concurrent.TimeUnit
 
 /**
  * Improved art for Discover's five featured comic cards, without changing the
@@ -22,13 +22,6 @@ import java.util.concurrent.TimeUnit
 internal object InkShelf2HeroArtwork {
     private const val PREFS = "inkshelf2_hero_art_v1"
     private const val SUCCESS_TTL_MS = 14L * 24L * 60L * 60L * 1000L
-
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(7, TimeUnit.SECONDS)
-        .readTimeout(9, TimeUnit.SECONDS)
-        .callTimeout(13, TimeUnit.SECONDS)
-        .followRedirects(false)
-        .build()
 
     private val yearTag = Regex(
         """\s*[\(\[]((?:19|20)\d{2})(?:\s*[-–—]\s*(?:(?:19|20)\d{2}|ongoing|present)?)?\s*[\)\]]""",
@@ -96,20 +89,10 @@ internal object InkShelf2HeroArtwork {
             .addQueryParameter("series_name", name)
             .addQueryParameter("number", "1")
             .build()
-        val request = Request.Builder()
-            .url(requestUrl)
-            .get()
-            .header("Authorization", "Bearer $authToken")
-            .header("Accept", "application/json")
-            .header("User-Agent", "InkShelf/2.0 (hero comic art)")
-            .build()
-
-        val result = runCatching {
-            client.newCall(request).execute().use { response ->
-                if (response.code != 200) return@use null
-                val responseText = response.body?.string() ?: return@use null
-                if (responseText.length > 500_000) return@use null
-                val issues = JSONObject(responseText).optJSONArray("results") ?: return@use null
+        val result = try {
+            val responseText = ArcMetronGate.get(appContext, requestUrl.toString(), authToken, 500_000)
+            run {
+                val issues = JSONObject(responseText).optJSONArray("results") ?: return@run null
                 val matches = buildList {
                     for (index in 0 until issues.length()) {
                         val issue = issues.optJSONObject(index) ?: continue
@@ -128,7 +111,9 @@ internal object InkShelf2HeroArtwork {
                 if (matches.map { it.first }.distinct().size != 1) null
                 else matches.firstOrNull()?.second
             }
-        }.getOrNull()
+        } catch (cancel: kotlinx.coroutines.CancellationException) {
+            throw cancel
+        } catch (_: Exception) { null }
 
         if (result != null) {
             prefs.edit()
