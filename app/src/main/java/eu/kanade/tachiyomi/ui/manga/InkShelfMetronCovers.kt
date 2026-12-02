@@ -41,6 +41,7 @@ internal object InkShelfMetronCovers {
     private const val CACHE_PREFS = "inkshelf_metron_covers_v3"
     private const val CACHE_OK_MS = 7L * 24L * 60L * 60L * 1000L
     private const val CACHE_MISS_MS = 60L * 60L * 1000L
+    private const val MAX_ISSUE_PAGES_PER_BATCH = 10
 
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -88,6 +89,7 @@ internal object InkShelfMetronCovers {
         val expiresAt: Long,
         val covers: Map<Int, String>,
         val missingExpiresAt: Long = expiresAt,
+        val nextPage: String? = null,
     )
 
     private fun configuredToken(context: Context): String? =
@@ -507,22 +509,50 @@ internal object InkShelfMetronCovers {
         }
 
         ArcMetronDiagnostics.record("Cover lookup: series selected")
-        val covers = mutableMapOf<Int, String>()
-        var nextUrl: HttpUrl? = endpoint("series", seriesId.toString(), "issue_list")
+        val firstPage = endpoint("series", seriesId.toString(), "issue_list")
+        // A continuation belongs to the resolved Metron ID, never a guessed title.
+        // Keep it briefly so new rows can resume without fetching earlier pages.
+        val progressKey = "issue-pages|$seriesId"
+        fun validNext(raw: String?): HttpUrl? = raw?.toHttpUrlOrNull()?.takeIf {
+            it.isHttps && it.host == firstPage.host && it.port == firstPage.port &&
+                it.username.isEmpty() && it.password.isEmpty() &&
+                it.encodedPath == firstPage.encodedPath
+        }
+        val progress = loadCache(context, progressKey)?.takeIf {
+            it.expiresAt > System.currentTimeMillis() && validNext(it.nextPage) != null
+        }
+        val covers = progress?.covers.orEmpty().toMutableMap()
+        var nextUrl: HttpUrl? = validNext(progress?.nextPage) ?: firstPage
+        if (progress != null) {
+            ArcMetronDiagnostics.record("Cover lookup: resumed cached pagination")
+            if (!onPartialCovers(covers.toMap(), uniqueEdition)) {
+                return SeriesLookup(covers, uniqueEdition, stoppedEarly = true)
+            }
+        }
+        val visited = mutableSetOf<HttpUrl>()
         var pages = 0
-        while (nextUrl != null && pages < 3) {
+        while (nextUrl != null && pages < MAX_ISSUE_PAGES_PER_BATCH) {
+            val pageUrl = nextUrl
+            if (!visited.add(pageUrl)) {
+                ArcMetronDiagnostics.record("Cover lookup: repeated pagination URL")
+                prefs(context).edit().remove(progressKey).apply()
+                return SeriesLookup(covers, uniqueEdition, stoppedEarly = true)
+            }
             val body = try {
-                getJson(context, nextUrl, token)
+                getJson(context, pageUrl, token)
             } catch (error: ArcMetronException) {
-                if (savedId != null && pages == 0 && error.status in listOf(404, 410)) {
-                    ArcComicIdentity.invalidate(context, title, year, savedId)
+                if (error.status in listOf(404, 410)) {
+                    prefs(context).edit().remove(progressKey).apply()
+                    if (savedId != null && pageUrl == firstPage) {
+                        ArcComicIdentity.invalidate(context, title, year, savedId)
+                    }
                 }
                 throw error
-            } ?: break
+            } ?: return SeriesLookup(covers, uniqueEdition, stoppedEarly = true)
             val issues = body.optJSONArray("results")
             if (issues == null) {
                 ArcMetronDiagnostics.record("Cover lookup: issue results missing")
-                break
+                return SeriesLookup(covers, uniqueEdition, stoppedEarly = true)
             }
             ArcMetronDiagnostics.record("Cover lookup: issue page received")
             if (issues.length() == 0) ArcMetronDiagnostics.record("Cover lookup: empty issue page")
@@ -550,13 +580,30 @@ internal object InkShelfMetronCovers {
                 covers.putIfAbsent(number, image)
                 if (uniqueEdition && year != null) ArcSharedArtwork.remember(context, title, year, number, image, issue.optInt("id"), seriesId)
             }
-            if (!onPartialCovers(covers.toMap(), uniqueEdition)) return SeriesLookup(covers, uniqueEdition, stoppedEarly = true)
             pages++
-            val next = body.optString("next").takeIf { it.startsWith("https://metron.cloud/api/") }
-            nextUrl = next?.toHttpUrlOrNull()
+            val rawNext = body.optString("next").takeUnless { it.isBlank() || it == "null" }
+            nextUrl = validNext(rawNext)
+            val invalidNext = rawNext != null && (nextUrl == null || visited.contains(nextUrl))
+            if (invalidNext) {
+                ArcMetronDiagnostics.record("Cover lookup: invalid pagination continuation")
+            }
+            // Persist before callbacks: leaving the screen can cancel the batch.
+            val continuation = nextUrl
+            if (continuation != null && !invalidNext) {
+                val entry = Entry(System.currentTimeMillis() + CACHE_MISS_MS,
+                    covers.toMap(), 0L, continuation.toString())
+                runCatching { saveCache(context, progressKey, entry) }
+            } else {
+                prefs(context).edit().remove(progressKey).apply()
+            }
+            val moreNeeded = onPartialCovers(covers.toMap(), uniqueEdition)
+            if (invalidNext || !moreNeeded || nextUrl == null) {
+                return SeriesLookup(covers, uniqueEdition, stoppedEarly = invalidNext || nextUrl != null)
+            }
         }
         if (nextUrl != null) ArcMetronDiagnostics.record("Cover lookup: issue page limit reached")
-        return SeriesLookup(covers, uniqueEdition)
+        // A bounded batch is not proof that an unfetched cover is missing.
+        return SeriesLookup(covers, uniqueEdition, stoppedEarly = nextUrl != null)
     }
 
     /** Strict, single-issue fallback for long or ambiguous series; same API throttle. */
@@ -647,7 +694,10 @@ internal object InkShelfMetronCovers {
             }
         }
         val expires = root.optLong("expires", 0L)
-        Entry(expires, map, root.optLong("missingExpires", expires))
+        // Old cache entries cannot distinguish a complete scan from the old three-page cap.
+        val missingExpires = if (root.optInt("paginationVersion", 0) == 1)
+            root.optLong("missingExpires", 0L) else 0L
+        Entry(expires, map, missingExpires, root.optString("nextPage").takeIf { it.isNotBlank() && it != "null" })
     }.getOrNull()
 
     private fun saveCache(context: Context, key: String, entry: Entry) {
@@ -655,6 +705,7 @@ internal object InkShelfMetronCovers {
         entry.covers.forEach { (number, url) -> images.put(number.toString(), url) }
         val data = JSONObject().put("expires", entry.expiresAt)
             .put("missingExpires", entry.missingExpiresAt).put("covers", images)
+            .put("paginationVersion", 1).put("nextPage", entry.nextPage ?: JSONObject.NULL)
         prefs(context).edit().putString(key, data.toString()).apply()
     }
 }
