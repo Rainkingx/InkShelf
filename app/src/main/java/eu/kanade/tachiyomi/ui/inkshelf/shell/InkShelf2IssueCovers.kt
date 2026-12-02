@@ -30,6 +30,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import eu.kanade.tachiyomi.data.cache.ArcIssueCoverStore
+import eu.kanade.tachiyomi.data.cache.ArcLibraryIssueArtwork
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.runtime.DisposableEffect
@@ -127,6 +130,7 @@ private fun IssueArtwork(
 
     InkShelf2IssueArtworkFrame(
         imageUrl = imageUrl,
+        prioritizeLibrary = manga.favorite,
         title = chapter.name,
         fallbackLabel = issue?.let { "ISSUE #$it" } ?: "ISSUE",
         read = chapter.read,
@@ -150,8 +154,20 @@ internal fun InkShelf2IssueArtworkFrame(
     read: Boolean,
     modifier: Modifier = Modifier,
     onArtworkError: () -> Unit = {},
+    prioritizeLibrary: Boolean = false,
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val eligible = prioritizeLibrary && imageUrl?.startsWith("https://", ignoreCase = true) == true
+    var localImage by remember(imageUrl, eligible) { mutableStateOf<String?>(null) }
+    var checked by remember(imageUrl, eligible) { mutableStateOf(!eligible) }
     var failed by remember(imageUrl) { mutableStateOf(false) }
+    LaunchedEffect(imageUrl, eligible) {
+        if (eligible && imageUrl != null) {
+            localImage = withContext(Dispatchers.IO) { runCatching { ArcLibraryIssueArtwork.cached(context, imageUrl) }.getOrNull() }
+        }
+        checked = true
+    }
     val shape = RoundedCornerShape(9.dp)
     Box(
         modifier = modifier.clip(shape)
@@ -170,13 +186,25 @@ internal fun InkShelf2IssueArtworkFrame(
         if (imageUrl == null || failed) {
             ArcCoverPlaceholder(Modifier.fillMaxSize())
         }
-        if (imageUrl != null && !failed) {
+        if (checked && imageUrl != null && !failed) {
             InkShelf2LoadingArtwork(
-                model = imageUrl,
+                model = localImage ?: imageUrl,
                 contentDescription = "Cover for $title",
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,
-                onError = { failed = true; onArtworkError() },
+                onError = {
+                    if (localImage != null) {
+                        localImage = null
+                        scope.launch(Dispatchers.IO) { runCatching { ArcLibraryIssueArtwork.forget(context, imageUrl) } }
+                    } else { failed = true; onArtworkError() }
+                },
+                onArtworkLoaded = { result ->
+                    if (eligible && localImage == null && result.diskCacheKey != null) {
+                        scope.launch(Dispatchers.IO) {
+                            runCatching { ArcLibraryIssueArtwork.promote(context, imageUrl, result.diskCacheKey) }
+                        }
+                    }
+                },
             )
         }
         if (read) {

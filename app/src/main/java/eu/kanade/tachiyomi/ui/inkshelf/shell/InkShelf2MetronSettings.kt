@@ -241,6 +241,7 @@ private fun ArcMetronDiagnosticsPanel() {
         "Blocked API calls", "Suppressed eligibility checks",
         "Blocked Metron API outside gate", "Metron image/cache-only requests", "Blocked Metron network downloads",
         "Shared artwork URL cache hits",
+        "Library issue image cache hits", "Library issue images retained",
         "Saved series identity hits", "Verified identities saved", "Identity conflicts", "Invalid identities removed",
         "Issue artwork URL cache hits", "Event artwork URL cache hits",
         "Coil result: MEMORY_CACHE", "Coil result: MEMORY",

@@ -82,6 +82,7 @@ internal fun InkShelf2LoadingArtwork(
     contentScale: ContentScale = ContentScale.Crop,
     onError: (() -> Unit)? = null,
     arcFallback: Boolean = false,
+    onArtworkLoaded: ((coil.request.SuccessResult) -> Unit)? = null,
 ) {
     var failed by remember(model) { mutableStateOf(model == null) }
     var loading by remember(model) { mutableStateOf(model != null) }
@@ -96,7 +97,7 @@ internal fun InkShelf2LoadingArtwork(
         modifier = modifier.then(if (loading) inkShelf2SkeletonPaint() else Modifier),
         contentScale = contentScale,
         onLoading = { loading = true },
-        onSuccess = { loading = false },
+        onSuccess = { loading = false; onArtworkLoaded?.invoke(it.result) },
         onError = { loading = false; failed = true; onError?.invoke() },
     )
 }

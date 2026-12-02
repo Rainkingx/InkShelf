@@ -91,6 +91,7 @@ internal object ArcPerformance {
         val heapMax: Long,
         val pssBytes: Long?,
         val imageCacheBytes: Long?,
+        val libraryIssueCacheBytes: Long?,
         val imageMemoryBytes: Long?,
         val imageMemoryMax: Long?,
         val rxBytes: Long?,
@@ -113,6 +114,7 @@ internal object ArcPerformance {
             heapMax = runtime.maxMemory(),
             pssBytes = runCatching { Debug.getPss().takeIf { it > 0 }?.times(1024L) }.getOrNull(),
             imageCacheBytes = runCatching { loader.diskCache?.size }.getOrNull(),
+            libraryIssueCacheBytes = runCatching { eu.kanade.tachiyomi.data.cache.ArcLibraryIssueArtwork.bytes(context) }.getOrNull(),
             imageMemoryBytes = runCatching { loader.memoryCache?.size?.toLong() }.getOrNull(),
             imageMemoryMax = runCatching { loader.memoryCache?.maxSize?.toLong() }.getOrNull(),
             rxBytes = receive.takeIf { it >= 0 },
@@ -157,7 +159,8 @@ private fun sections(report: ArcPerformance.Report): List<DiagnosticSection> {
         ), "A snapshot, not peak usage. Image cache is part of app memory, not additional memory."),
         DiagnosticSection("Artwork cache", listOf(
             "Coil disk cache" to bytes(report.imageCacheBytes),
-        ), "Shared image disk cache only. Excludes downloaded comics and separate library cover files."),
+            "Priority library issue images" to bytes(report.libraryIssueCacheBytes),
+        ), "Shared image cache and separate 64 MiB library issue artwork cache. Excludes downloaded comics and manual covers."),
         DiagnosticSection("Network", listOf(
             "Received since Activity opened" to bytes(report.sessionRx),
             "Sent since Activity opened" to bytes(report.sessionTx),
