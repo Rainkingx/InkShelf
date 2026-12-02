@@ -53,7 +53,7 @@ internal object InkShelf2VerseDbApi {
                 return@withLock Reply("VerseDB access is disabled.")
             val token = InkShelfVerseDbCredentials.get(app)
                 ?: return@withLock Reply("Save a valid API token first.")
-            if (!Regex("^(publishers|issues|characters)(/[0-9]+)?(\\?.*)?$|^lookup/upc/[0-9]{10,18}$").matches(path))
+            if (!Regex("^(publishers|issues|characters|series)(/[0-9]+(/issues)?)?(\\?.*)?$|^lookup/upc/[0-9]{10,18}$").matches(path))
                 return@withLock Reply("Unsupported test endpoint.")
             val now = System.currentTimeMillis()
             val fingerprint = MessageDigest.getInstance("SHA-256").digest(token.toByteArray()).joinToString("") { "%02x".format(it) }
@@ -92,12 +92,12 @@ internal object InkShelf2VerseDbApi {
                             if (bytes.size > 1_000_000) return@use Reply("Response too large for a test.")
                             val body = String(bytes, Charsets.UTF_8)
                             val json = JSONObject(body)
-                            if (res.code == 200 && json.has("data")) {
+                            if (res.code == 200 && (json.optJSONArray("data") != null || json.optJSONObject("data") != null)) {
                                 cache.put(key, System.currentTimeMillis() to body)
                                 Reply("Connected · HTTP 200", json)
                             } else if (res.code == 409) {
                                 Reply("Ambiguous barcode: multiple possible issues.", json)
-                            } else Reply("Unexpected API response.")
+                            } else Reply("Unexpected API response. Fields: " + json.keys().asSequence().take(12).joinToString(", "))
                         }
                         401 -> Reply("Invalid or revoked token.")
                         403 -> Reply("Missing required token permission.")
@@ -121,7 +121,7 @@ internal data class VerseDbEntry(val id: Int, val name: String, val image: Strin
 private fun JSONObject.clean(key: String): String = if (isNull(key)) "" else optString(key).takeUnless { it == "null" }.orEmpty()
 
 internal fun verseDbEntries(json: JSONObject, kind: String): List<VerseDbEntry> {
-    val array = json.optJSONArray("data") ?: json.optJSONArray("candidates")
+    val array = json.optJSONArray("data") ?: json.optJSONArray("candidates") ?: json.optJSONObject("data")?.optJSONArray("data")
     val objects = if (array != null) (0 until minOf(array.length(), 10)).mapNotNull { array.optJSONObject(it) }
         else listOfNotNull(json.optJSONObject("data"))
     return objects.map { item ->
@@ -130,13 +130,13 @@ internal fun verseDbEntries(json: JSONObject, kind: String): List<VerseDbEntry> 
         val name = item.clean("name").ifBlank { series.ifBlank { "Untitled record" } }
         val heading = listOf(series.takeUnless { it == name }.orEmpty(), name, number.takeIf { it.isNotBlank() }?.let { "#" + it }.orEmpty()).filter { it.isNotBlank() }.joinToString(" · ")
         val images = item.optJSONObject("images")
-        val image = item.clean("cover_url").ifBlank { item.clean("image_url") }
-            .ifBlank { images?.clean("thumb").orEmpty() }.takeIf { it.startsWith("https://") }.orEmpty()
+        val image = images?.clean("thumb").orEmpty().ifBlank { images?.clean("profile_md").orEmpty() }
+            .ifBlank { images?.clean("cover_sm").orEmpty() }.ifBlank { item.clean("cover_url") }.ifBlank { item.clean("image_url") }.takeIf { it.startsWith("https://") }.orEmpty()
         val creators = item.optJSONArray("creators")
         val credits = if (creators != null) (0 until minOf(creators.length(), 20)).mapNotNull {
             creators.optJSONObject(it)?.let { creator -> listOf(creator.clean("role"), creator.clean("name")).filter { it.isNotBlank() }.joinToString(": ") }
         }.joinToString("\n") else ""
-        val detail = listOf(item.clean("real_name"), item.clean("publisher_name"), item.clean("release_date"),
+        val detail = listOf(item.clean("real_name"), item.clean("publisher_name"), item.clean("start_year"), item.clean("release_date"),
             item.clean("appearances_count").takeIf { it.isNotBlank() }?.let { it + " appearances" }.orEmpty(),
             credits, item.clean("solicitation").take(600), if (kind == "detail" && credits.isBlank()) "No creator credits supplied" else "")
             .filter { it.isNotBlank() }.joinToString("\n")

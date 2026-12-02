@@ -49,17 +49,32 @@ internal fun InkShelf2VerseDbSettings() {
     var testing by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
+    var testStatus by remember { mutableStateOf("Choose a test below.") }
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf(emptyList<VerseDbEntry>()) }
     var usage by remember { mutableStateOf(InkShelf2VerseDbApi.usage(context)) }
     fun runTest(path: String, kind: String) {
         if (testing || !enabled) return
         testing = true
+        testStatus = "Requesting " + kind + " data…"
+        results = emptyList()
         scope.launch {
             try {
                 val reply = InkShelf2VerseDbApi.get(context, path)
                 status = reply.message
-                if (kind != "connection") results = reply.body?.let { verseDbEntries(it, kind) }.orEmpty()
+                if (kind != "connection") {
+                    results = reply.body?.let { verseDbEntries(it, kind) }.orEmpty()
+                    val total = reply.body?.optJSONObject("meta")?.optInt("total", -1) ?: -1
+                    testStatus = reply.message + if (reply.body != null) {
+                        " · " + results.size + " displayed" + (if (total >= 0) " / " + total + " total" else "") +
+                            (if (results.isEmpty()) " · No matching records. Response fields: " + reply.body.keys().asSequence().take(12).joinToString(", ") else "")
+                    } else ""
+                } else testStatus = reply.message
+                usage = InkShelf2VerseDbApi.usage(context)
+            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                testStatus = "Unable to display response. No automatic retry."
                 usage = InkShelf2VerseDbApi.usage(context)
             } finally {
                 testing = false
@@ -168,6 +183,7 @@ internal fun InkShelf2VerseDbSettings() {
         }
         Text("VerseDB Test Centre", color = InkShelf2Colors.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         Text(usage, color = InkShelf2Colors.Muted, fontSize = 12.sp)
+        Text(testStatus, color = InkShelf2Colors.AccentLight, fontSize = 13.sp, fontWeight = FontWeight.Medium)
         Text("Manual tests only. No automatic catalogue requests. Repeat results are cached for one hour in this session.",
             color = InkShelf2Colors.Muted, fontSize = 12.sp)
         OutlinedTextField(
@@ -187,7 +203,7 @@ internal fun InkShelf2VerseDbSettings() {
         }
         InkShelf2ActionButton(label = "Search Comics", enabled = ready && term.isNotBlank(),
             modifier = Modifier.fillMaxWidth(), onClick = {
-                runTest(searchPath("issues") + "&include=series&medium=comic", "issue")
+                runTest(searchPath("series"), "series")
             })
         InkShelf2ActionButton(label = "Search Characters", enabled = ready && term.isNotBlank(),
             modifier = Modifier.fillMaxWidth(), onClick = {
@@ -197,13 +213,14 @@ internal fun InkShelf2VerseDbSettings() {
             modifier = Modifier.fillMaxWidth(), onClick = {
                 val now = LocalDate.now()
                 runTest("issues?release_date_from=" + now + "&release_date_to=" + now.plusDays(14) +
-                    "&sort=release_date&direction=asc&limit=10&medium=comic&include=series", "issue")
+                    "&sort=release_date&direction=asc&limit=10", "issue")
             })
         val digits = term.filter { it in '0'..'9' }
         InkShelf2ActionButton(label = "Look Up Barcode", enabled = ready && digits.length in 10..18 &&
             term.all { it in '0'..'9' || it == ' ' || it == '-' },
             modifier = Modifier.fillMaxWidth(), onClick = { runTest("lookup/upc/" + digits, "detail") })
         status?.let { Text(it, color = InkShelf2Colors.AccentLight, fontSize = 12.sp) }
+        if (results.isEmpty() && !testing) Text(testStatus, color = InkShelf2Colors.Muted, fontSize = 12.sp)
         results.forEach { entry ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.Top) {
@@ -225,6 +242,10 @@ internal fun InkShelf2VerseDbSettings() {
                             runTest("issues?character_ids=" + entry.id +
                                 "&key_issues_only=true&limit=10&medium=comic&include=series", "issue")
                         }) { Text("Key issues") }
+                    } else if (entry.id > 0 && entry.kind == "series") {
+                        TextButton(enabled = ready, onClick = {
+                            runTest("series/" + entry.id + "/issues?limit=10", "issue")
+                        }) { Text("View issues") }
                     } else if (entry.id > 0 && entry.kind == "issue") {
                         TextButton(enabled = ready, onClick = {
                             runTest("issues/" + entry.id, "detail")

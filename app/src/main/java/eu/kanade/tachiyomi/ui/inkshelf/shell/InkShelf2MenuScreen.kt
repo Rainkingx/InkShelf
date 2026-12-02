@@ -1,5 +1,7 @@
 package eu.kanade.tachiyomi.ui.inkshelf.shell
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -158,15 +160,12 @@ internal fun InkShelf2MenuMetronScreen(
     padding: PaddingValues,
     onBack: () -> Unit,
 ) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().inkShelf2Atmosphere(),
-        contentPadding = PaddingValues(
-            top = padding.calculateTopPadding() + 3.dp,
-            bottom = padding.calculateBottomPadding() + 18.dp,
-        ),
+    Column(
+        modifier = Modifier.fillMaxSize().inkShelf2Atmosphere().verticalScroll(rememberScrollState())
+            .padding(top = padding.calculateTopPadding() + 3.dp, bottom = padding.calculateBottomPadding() + 18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item {
+        run {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(start = 7.dp, end = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -177,13 +176,13 @@ internal fun InkShelf2MenuMetronScreen(
                 InkShelf2PageHeading(if (eu.kanade.tachiyomi.BuildConfig.FLAVOR == "dev") "Comic Metadata" else "Metron", modifier = Modifier.weight(1f))
             }
         }
-        item {
+        run {
             Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
                 InkShelf2MetronSettings()
             }
         }
         if (eu.kanade.tachiyomi.BuildConfig.FLAVOR == "dev") {
-            item(key = "versedb") {
+            run {
                 Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
                     InkShelf2VerseDbSettings()
                 }
