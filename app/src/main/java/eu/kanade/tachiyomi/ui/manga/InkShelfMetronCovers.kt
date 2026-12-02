@@ -2,6 +2,8 @@ package eu.kanade.tachiyomi.ui.manga
 
 import eu.kanade.tachiyomi.network.ArcMetronGate
 import eu.kanade.tachiyomi.data.cache.ArcSharedArtwork
+import eu.kanade.tachiyomi.data.cache.ArcComicIdentity
+import eu.kanade.tachiyomi.data.cache.ArcComicIdentityPolicy
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import eu.kanade.tachiyomi.network.ArcMetronDiagnostics
@@ -408,6 +410,12 @@ internal object InkShelfMetronCovers {
         anchorNumber: Int?,
         onPartialCovers: suspend (Map<Int, String>, Boolean) -> Boolean,
     ): SeriesLookup {
+        val savedId = ArcComicIdentity.get(context, title, year)
+        var uniqueEdition = savedId != null
+        val seriesId = if (savedId != null) {
+            ArcMetronDiagnostics.record("Saved series identity hits")
+            savedId
+        } else {
         val searchUrl = endpoint("series").newBuilder()
             .addQueryParameter("name", title)
             .apply { if (year != null) addQueryParameter("year_began", year.toString()) }
@@ -428,13 +436,14 @@ internal object InkShelfMetronCovers {
                 if (id > 0) matches.add(id)
             }
             searchPages++
-            val next = page.optString("next")
-                .takeIf { it.startsWith("https://metron.cloud/api/series/") }
-            nextSeries = next?.toHttpUrlOrNull()
+            val rawNext = page.optString("next").takeUnless { it.isBlank() || it == "null" }
+            nextSeries = rawNext?.toHttpUrlOrNull()?.takeIf { it.isHttps && it.host == "metron.cloud" && it.encodedPath == "/api/series/" }
+            if (rawNext != null && nextSeries == null) return SeriesLookup(emptyMap())
         }
 
-        val uniqueEdition = matches.size == 1 && nextSeries == null && year != null
-        val seriesId = if (matches.size == 1 && nextSeries == null) {
+        val verifiedId = ArcComicIdentityPolicy.verifiedId(matches, nextSeries == null, year)
+        uniqueEdition = verifiedId != null
+        val selectedId = if (matches.size == 1 && nextSeries == null) {
             matches.single()
         } else if (matches.size > 1 && nextSeries == null && anchorNumber != null) {
             // Metron supports exact issue-number filters, including the image.
@@ -446,6 +455,7 @@ internal object InkShelfMetronCovers {
                 .apply { if (year != null) addQueryParameter("series_year_began", year.toString()) }
                 .build()
             val anchorPage = getJson(context, anchorUrl, token) ?: return SeriesLookup(emptyMap())
+            if (!anchorPage.isNull("next") && anchorPage.optString("next").isNotBlank()) return SeriesLookup(emptyMap())
             val issues = anchorPage.optJSONArray("results") ?: return SeriesLookup(emptyMap())
             val matchingSeries = mutableSetOf<Int>()
             for (i in 0 until issues.length()) {
@@ -462,13 +472,26 @@ internal object InkShelfMetronCovers {
         } else {
             null
         } ?: return SeriesLookup(emptyMap())
+        // Persist only after a successful issue-list response, below.
+        selectedId
+        }
 
         val covers = mutableMapOf<Int, String>()
         var nextUrl: HttpUrl? = endpoint("series", seriesId.toString(), "issue_list")
         var pages = 0
         while (nextUrl != null && pages < 3) {
-            val body = getJson(context, nextUrl, token) ?: break
+            val body = try {
+                getJson(context, nextUrl, token)
+            } catch (error: ArcMetronException) {
+                if (savedId != null && pages == 0 && error.status in listOf(404, 410)) {
+                    ArcComicIdentity.invalidate(context, title, year, savedId)
+                }
+                throw error
+            } ?: break
             val issues = body.optJSONArray("results") ?: break
+            if (pages == 0 && uniqueEdition && savedId == null && issues.length() > 0) {
+                ArcComicIdentity.remember(context, title, year, seriesId)
+            }
             for (i in 0 until issues.length()) {
                 val issue = issues.optJSONObject(i) ?: continue
                 val number = issue.optString("number")

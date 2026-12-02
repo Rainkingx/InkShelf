@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.ui.inkshelf.shell
 
 import eu.kanade.tachiyomi.network.ArcMetronGate
 import eu.kanade.tachiyomi.network.ArcMetronDiagnostics
+import eu.kanade.tachiyomi.data.cache.ArcComicIdentity
 import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.network.ArcMetronException
 
@@ -195,6 +196,7 @@ internal fun InkShelf2MetronSettings() {
         status?.let {
             Text(it, color = InkShelf2Colors.AccentLight, fontSize = 12.sp)
         }
+        ArcComicIdentityPanel()
         if (BuildConfig.DEBUG) ArcMetronDiagnosticsPanel()
         Text(
             "Keep your token private. ARC stores it securely on this device.",
@@ -202,6 +204,30 @@ internal fun InkShelf2MetronSettings() {
             fontSize = 11.sp,
             lineHeight = 16.sp,
         )
+    }
+}
+
+/** Local identity controls: no live search, no change to artwork or rate limits. */
+@Composable
+private fun ArcComicIdentityPanel() {
+    val context = LocalContext.current
+    var count by remember { mutableStateOf(ArcComicIdentity.count(context)) }
+    var confirm by remember { mutableStateOf(false) }
+    Text("Saved comic identities", color = InkShelf2Colors.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+    Text("$count verified series links. ARC remembers exact title and year matches independently of artwork expiry.",
+        color = InkShelf2Colors.Muted, fontSize = 12.sp)
+    InkShelf2ActionButton(label = "Reset saved identities", outlined = true,
+        modifier = Modifier.fillMaxWidth(), onClick = { confirm = true })
+    if (confirm) {
+        AlertDialog(onDismissRequest = { confirm = false },
+            title = { Text("Reset comic identities?") },
+            text = { Text("Forget saved Metron series links. Existing artwork, library, token and request limits will remain unchanged.") },
+            confirmButton = { TextButton(onClick = {
+                ArcComicIdentity.reset(context)
+                count = ArcComicIdentity.count(context)
+                confirm = false
+            }) { Text("Reset") } },
+            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } })
     }
 }
 
@@ -215,6 +241,7 @@ private fun ArcMetronDiagnosticsPanel() {
         "Blocked API calls", "Suppressed eligibility checks",
         "Blocked Metron API outside gate", "Metron image/cache-only requests", "Blocked Metron network downloads",
         "Shared artwork URL cache hits",
+        "Saved series identity hits", "Verified identities saved", "Identity conflicts", "Invalid identities removed",
         "Issue artwork URL cache hits", "Event artwork URL cache hits",
         "Coil result: MEMORY_CACHE", "Coil result: MEMORY",
         "Coil result: DISK", "Coil result: NETWORK", "HTTP image responses",
