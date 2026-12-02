@@ -2,6 +2,15 @@ package eu.kanade.tachiyomi.ui.inkshelf.shell
 
 import android.content.Context
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import eu.kanade.tachiyomi.data.database.models.Manga
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -120,6 +129,10 @@ internal fun ArcBarcodeDialog(
     var status by remember { mutableStateOf("") }
     var matches by remember { mutableStateOf(emptyList<JSONObject>()) }
     var active by remember { mutableStateOf(true) }
+    var manualEntry by remember { mutableStateOf(false) }
+    var accountSettings by remember { mutableStateOf(false) }
+    val scroll = rememberScrollState()
+    LaunchedEffect(matches) { if (matches.isNotEmpty()) scroll.scrollTo(0) }
     DisposableEffect(Unit) { onDispose { active = false } }
     fun openSeries(title: String, year: Int?) {
         if (busy || scanning || title.isBlank() || title == "Unknown title") return
@@ -155,73 +168,145 @@ internal fun ArcBarcodeDialog(
             } finally { busy = false }
         }
     }
-    AlertDialog(
-        onDismissRequest = { if (!busy && !scanning) onDismiss() },
-        title = { Text("Scan Comic Barcode") },
-        text = {
-            Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("VerseDB identification only. Nothing is automatically added to your library. No Metron requests.", fontSize = 12.sp)
-                if (!configured) {
-                    Text("A personal API token with lookup:barcode permission is required.", fontSize = 12.sp)
-                    TextButton(onClick = { uri.openUri("https://versedb.com/my/apps") }) { Text("Get VerseDB token") }
-                    OutlinedTextField(value = token, onValueChange = { token = it }, label = { Text("API token") },
-                        singleLine = true, visualTransformation = PasswordVisualTransformation())
-                    Button(enabled = token.isNotBlank(), onClick = {
-                        if (InkShelfVerseDbCredentials.save(context, token)) { configured = true; token = ""; ArcBarcodeLookup.clear() }
-                        else status = "Unable to save token."
-                    }) { Text("Save token") }
-                } else {
-                    TextButton(enabled = !busy && !scanning, onClick = {
-                        InkShelfVerseDbCredentials.clear(context); ArcBarcodeLookup.clear(); configured = false; matches = emptyList()
-                    }) { Text("Remove saved token") }
-                    Button(enabled = !busy && !scanning, modifier = Modifier.fillMaxWidth(), onClick = {
-                        scanning = true
-                        status = ""
-                        try {
-                            val options = GmsBarcodeScannerOptions.Builder()
-                                .setBarcodeFormats(Barcode.FORMAT_UPC_A, Barcode.FORMAT_UPC_E, Barcode.FORMAT_EAN_13, Barcode.FORMAT_EAN_8)
-                                .enableAutoZoom().build()
-                            GmsBarcodeScanning.getClient(context, options).startScan()
-                                .addOnSuccessListener { barcode ->
-                                    if (active) {
-                                        code = barcode.rawValue.orEmpty().filter { it in '0'..'9' }.take(18)
-                                        matches = emptyList()
-                                        status = "Check the digits. Append the printed five-digit issue/variant suffix if the scan omitted it."
-                                        scanning = false
-                                    }
-                                }
-                                .addOnCanceledListener { if (active) scanning = false }
-                                .addOnFailureListener { if (active) { scanning = false; status = "Camera scanner unavailable. Enter the printed digits instead." } }
-                        } catch (_: Exception) { scanning = false; status = "Camera scanner unavailable. Enter the printed digits instead." }
-                    }) { Text(if (scanning) "Opening camera…" else "Scan with camera") }
-                    OutlinedTextField(value = code, onValueChange = { code = it.filter { c -> c in '0'..'9' }.take(18); matches = emptyList() },
-                        label = { Text("Full UPC or ISBN") }, singleLine = true, enabled = !busy && !scanning,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
-                    Button(enabled = !busy && !scanning && code.length in 10..18, modifier = Modifier.fillMaxWidth(), onClick = { lookup(false) }) { Text("Look up comic") }
-                    TextButton(enabled = !busy && !scanning && code.length in listOf(10,13), onClick = { lookup(true) }) { Text("Look up ISBN instead") }
+    fun startCamera() {
+        if (!configured || busy || scanning) return
+        scanning = true
+        status = ""
+        try {
+            val options = GmsBarcodeScannerOptions.Builder()
+                .setBarcodeFormats(Barcode.FORMAT_UPC_A, Barcode.FORMAT_UPC_E, Barcode.FORMAT_EAN_13, Barcode.FORMAT_EAN_8)
+                .enableAutoZoom().build()
+            GmsBarcodeScanning.getClient(context, options).startScan()
+                .addOnSuccessListener { barcode ->
+                    if (active) {
+                        code = barcode.rawValue.orEmpty().filter { it in '0'..'9' }.take(18)
+                        matches = emptyList()
+                        manualEntry = true
+                        status = "Check the digits. Append the printed five-digit issue/variant suffix if the scan omitted it."
+                        scanning = false
+                    }
                 }
-                if (status.isNotBlank()) Text(status, fontSize = 12.sp)
-                matches.forEach { issue ->
-                    val series = issue.optJSONObject("series")
-                    val name = series?.field("name").orEmpty().ifBlank { issue.field("series_name") }.ifBlank { issue.optJSONObject("title")?.field("name").orEmpty() }.ifBlank { issue.field("name").ifBlank { "Unknown title" } }
-                    val year = series?.field("start_year").orEmpty().ifBlank { issue.field("start_year") }
-                    val number = issue.field("issue_number")
-                    val image = issue.optJSONObject("images")?.field("cover_sm").orEmpty().ifBlank { issue.field("cover_url") }
-                    val knownYear = year.toIntOrNull()?.takeIf { it in 1900..2100 } ?: InkShelf2GuideEdition.year(name)
-                    val canOpen = !busy && !scanning && name != "Unknown title" && name.isNotBlank()
-                    Row(Modifier.fillMaxWidth().clickable(enabled = canOpen) { openSeries(name, knownYear) }.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        if (image.startsWith("https://")) AsyncImage(model = image, contentDescription = name, modifier = Modifier.size(64.dp, 92.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(listOf(name, year, number.takeIf { it.isNotBlank() }?.let { "#" + it }.orEmpty()).filter { it.isNotBlank() }.joinToString(" · "))
-                            val detail = listOf(issue.field("name").takeUnless { it == name }.orEmpty(), issue.field("publisher_name"), issue.field("release_date"), issue.field("variant_name"), issue.field("upc")).filter { it.isNotBlank() }.joinToString(" · ")
-                            if (detail.isNotBlank()) Text(detail, fontSize = 12.sp)
-                            TextButton(enabled = canOpen, onClick = { openSeries(name, knownYear) }) { Text("Open comic details") }
+                .addOnCanceledListener { if (active) scanning = false }
+                .addOnFailureListener { if (active) { scanning = false; status = "Camera scanner unavailable. Enter the printed digits instead." } }
+        } catch (_: Exception) { scanning = false; status = "Camera scanner unavailable. Enter the printed digits instead." }
+
+    }
+    Dialog(
+        onDismissRequest = { if (!busy && !scanning) onDismiss() },
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        val shape = RoundedCornerShape(18.dp)
+        Column(
+            Modifier.fillMaxWidth().fillMaxHeight(0.94f)
+                .padding(horizontal = 12.dp)
+                .clip(shape).background(InkShelf2Colors.Background)
+                .border(1.dp, InkShelf2Colors.Border, shape).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("SCAN COMIC", color = InkShelf2Colors.AccentLight, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("From shelf to screen", color = InkShelf2Colors.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                }
+                TextButton(enabled = !busy && !scanning, onClick = onDismiss) {
+                    Text("Close", color = InkShelf2Colors.Text)
+                }
+            }
+            Text("Scan your physical comics to find their digital editions in ARC.", color = InkShelf2Colors.Muted, fontSize = 13.sp)
+            if (configured) {
+                InkShelf2ActionButton(
+                    label = if (scanning) "Opening camera…" else if (matches.isNotEmpty()) "Scan another comic" else "Scan comic barcode",
+                    enabled = !busy && !scanning, modifier = Modifier.fillMaxWidth(), onClick = { startCamera() },
+                )
+            }
+            // Only this content scrolls; the scan button always stays accessible.
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (busy) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        CircularProgressIndicator(Modifier.size(20.dp), color = InkShelf2Colors.AccentLight, strokeWidth = 2.dp)
+                        Text(status, color = InkShelf2Colors.Text, fontSize = 13.sp)
+                    }
+                } else if (status.isNotBlank()) {
+                    Text(status, color = InkShelf2Colors.Muted, fontSize = 12.sp)
+                }
+                if (matches.isNotEmpty()) {
+                    Text(if (matches.size == 1) "Comic found" else "${matches.size} matching comics",
+                        color = InkShelf2Colors.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    matches.forEach { issue ->
+                        val series = issue.optJSONObject("series")
+                        val name = series?.field("name").orEmpty().ifBlank { issue.field("series_name") }.ifBlank { issue.optJSONObject("title")?.field("name").orEmpty() }.ifBlank { issue.field("name").ifBlank { "Unknown title" } }
+                        val year = series?.field("start_year").orEmpty().ifBlank { issue.field("start_year") }
+                        val number = issue.field("issue_number")
+                        val image = issue.optJSONObject("images")?.field("cover_sm").orEmpty().ifBlank { issue.field("cover_url") }
+                        val knownYear = year.toIntOrNull()?.takeIf { it in 1900..2100 } ?: InkShelf2GuideEdition.year(name)
+                        val canOpen = !busy && !scanning && name != "Unknown title" && name.isNotBlank()
+                        val card = RoundedCornerShape(12.dp)
+                        Row(
+                            Modifier.fillMaxWidth().clip(card).background(InkShelf2Colors.SurfaceRaised)
+                                .border(1.dp, InkShelf2Colors.Border, card)
+                                .clickable(enabled = canOpen) { openSeries(name, knownYear) }.padding(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(Modifier.size(86.dp, 126.dp).clip(RoundedCornerShape(7.dp)).background(InkShelf2Colors.Surface),
+                                contentAlignment = Alignment.Center) {
+                                if (image.startsWith("https://")) {
+                                    AsyncImage(model = image, contentDescription = name, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                                } else {
+                                    Text("No cover", color = InkShelf2Colors.Muted, fontSize = 11.sp)
+                                }
+                            }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text(name, color = InkShelf2Colors.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                Text(listOf(year, number.takeIf { it.isNotBlank() }?.let { "#" + it }.orEmpty(), issue.field("publisher_name")).filter { it.isNotBlank() }.joinToString(" · "),
+                                    color = InkShelf2Colors.AccentLight, fontSize = 12.sp)
+                                val detail = listOf(issue.field("name").takeUnless { it == name }.orEmpty(), issue.field("release_date"), issue.field("variant_name")).filter { it.isNotBlank() }.joinToString(" · ")
+                                if (detail.isNotBlank()) Text(detail, color = InkShelf2Colors.Muted, fontSize = 12.sp)
+                                Text(if (canOpen) "Open comic details ›" else "Comic details", color = InkShelf2Colors.AccentLight, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            }
                         }
                     }
                 }
-                Text("Comic information from VerseDB", fontSize = 11.sp)
+                if (!configured) {
+                    Text("Connect VerseDB", color = InkShelf2Colors.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("A personal API token with lookup:barcode permission is required.", color = InkShelf2Colors.Muted, fontSize = 12.sp)
+                    TextButton(onClick = { uri.openUri("https://versedb.com/my/apps") }) {
+                        Text("Get VerseDB token", color = InkShelf2Colors.AccentLight)
+                    }
+                    OutlinedTextField(value = token, onValueChange = { token = it }, label = { Text("API token") },
+                        singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+                    InkShelf2ActionButton(label = "Save token", enabled = token.isNotBlank(), modifier = Modifier.fillMaxWidth(), onClick = {
+                        if (InkShelfVerseDbCredentials.save(context, token)) {
+                            configured = true; token = ""; ArcBarcodeLookup.clear(); status = ""
+                        } else status = "Unable to save token."
+                    })
+                } else {
+                    TextButton(enabled = !busy && !scanning, onClick = { manualEntry = !manualEntry }) {
+                        Text(if (manualEntry) "Hide manual entry" else "Enter barcode manually", color = InkShelf2Colors.AccentLight)
+                    }
+                    if (manualEntry) {
+                        Text("For a specific issue, include the printed five-digit suffix if present.", color = InkShelf2Colors.Muted, fontSize = 12.sp)
+                        OutlinedTextField(value = code, onValueChange = { code = it.filter { c -> c in '0'..'9' }.take(18); matches = emptyList() },
+                            label = { Text("Full UPC or ISBN") }, singleLine = true, enabled = !busy && !scanning,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+                        InkShelf2ActionButton(label = "Find comic", enabled = !busy && !scanning && code.length in 10..18,
+                            modifier = Modifier.fillMaxWidth(), onClick = { lookup(false) })
+                        TextButton(enabled = !busy && !scanning && code.length in listOf(10,13), onClick = { lookup(true) }) {
+                            Text("Search ISBN instead", color = InkShelf2Colors.AccentLight)
+                        }
+                    }
+                    TextButton(enabled = !busy && !scanning, onClick = { accountSettings = !accountSettings }) {
+                        Text(if (accountSettings) "Hide connection settings" else "VerseDB connection settings", color = InkShelf2Colors.Muted, fontSize = 12.sp)
+                    }
+                    if (accountSettings) {
+                        TextButton(enabled = !busy && !scanning, onClick = {
+                            InkShelfVerseDbCredentials.clear(context); ArcBarcodeLookup.clear(); configured = false; matches = emptyList()
+                            status = ""; code = ""; accountSettings = false; manualEntry = false
+                        }) { Text("Remove saved token", color = InkShelf2Colors.Text) }
+                    }
+                }
+                Text("Comic identification by VerseDB · Nothing is added automatically.", color = InkShelf2Colors.Muted, fontSize = 11.sp)
             }
-        },
-        confirmButton = { TextButton(enabled = !busy && !scanning, onClick = onDismiss) { Text("Close") } },
-    )
+        }
+    }
 }
