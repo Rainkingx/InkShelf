@@ -1,28 +1,26 @@
-# ARC v2.2.0 — Beyond the Panels
+# ARC v2.2.1 — Discover and Beyond the Panel
 
-## Comic details
-- A compact initial three-issue view, with See More Issues in groups of three.
-- Improved issue artwork batching and cache reuse.
-- Save an individual reader page as an issue cover without replacing the series cover.
+## Discover
+- Quick access to Pulse, Comic Scan, Beyond the Panel and Release Radar.
+- Cleaner headings, tighter shelves and one Discover refresh control.
+- Picks for You retains personalised recommendations.
 
-## Events
-- Load the first three reading-order entries and expand in small groups.
-- Scope artwork requests to displayed issues.
-- Related Events appear below the reading order with a show/hide control.
+## Beyond the Panel
+- Dedicated video hub with a featured video, categories and library-based picks.
+- Comic, event and character pages use a single matching video carousel.
+- Pulse is now focused on news.
+- Historical video preferences and consent are in Menu → Settings → Beyond the Panel. Videos open on YouTube and may contain spoilers.
 
-## Beyond the Panels
-- Comic, event and character pages now include relevant creator-hosted video links.
-- Ranked issue reviews, story coverage, creator interviews and clearly labelled related videos.
-- Curated historical Comicstorian links and an optional, locally matched GitHub-hosted video catalogue. Historical catalogue access requires opt-in; reading history and comic search titles are not sent to the catalogue service.
-- Videos may contain spoilers.
+## Comic Scan
+- Identify physical comics using an optional VerseDB barcode lookup token.
+- Scan again from the pinned scanner action, with prominent matching comic cards.
+- Confirm the scanned barcode before lookup; nothing is added to the library automatically.
 
-## Performance
-- Faster startup and Discover preparation, reuse of library snapshots and reduced background work.
-- On-device performance diagnostics for startup, memory, artwork cache and network usage.
+## Metron
+- Improved long-series artwork lookup with cached, resumable issue pagination.
+- Simplified connection settings and expandable setup and token management.
+- Local safety budget of 500 requests per rolling 24 hours and a minimum four-second interval. Server cooldowns and existing explicit pauses are preserved.
+- Release enables Metron by default for connected accounts without a saved network preference. Do not enable multiple ARC installations on the same account for live requests.
 
-## Metadata safety
-- Metron remains the metadata provider. Experimental VerseDB work is archived separately, not included in this release.
-- The persistent shared request budget, backoff and explicit network opt-in introduced in v2.1.3 remain in place. If your account was throttled, leave Metron disabled until the provider's rate-limit window has reset and any account restriction is resolved. Do not enable it simultaneously in ARC Dev and ARC Release with the same account.
-- Library, reading and downloads are independent of metadata services.
-
-Install over your existing ARC stable APK. CI checks signing certificate, application ID and version against v2.1.3 before publishing.
+## Updating
+Install over the existing ARC stable version. CI checks the APK signing certificate, package ID and version against v2.2.0 before publishing. ARC Dev remains a separate app.

@@ -140,6 +140,8 @@ internal object ArcMetronGate {
         return allowed
     }
 
+    fun dailyUsage(context: Context): Pair<Int, Int> = history(context, System.currentTimeMillis()).size to budget
+
     fun statusText(context: Context): String {
         val now = System.currentTimeMillis()
         val until = blockedUntil(context)

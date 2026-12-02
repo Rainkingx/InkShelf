@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -52,6 +54,10 @@ internal fun InkShelf2MetronSettings() {
     var networkEnabled by remember { mutableStateOf(ArcMetronGate.enabled(context)) }
     var status by remember { mutableStateOf<String?>(null) }
     var removing by remember { mutableStateOf(false) }
+    var setupExpanded by rememberSaveable { mutableStateOf(!hasToken) }
+    var tokenExpanded by rememberSaveable { mutableStateOf(!hasToken) }
+    var advancedExpanded by rememberSaveable { mutableStateOf(false) }
+    var diagnosticsExpanded by rememberSaveable { mutableStateOf(false) }
 
     if (removing) {
         AlertDialog(
@@ -84,23 +90,32 @@ internal fun InkShelf2MetronSettings() {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(11.dp),
     ) {
-        Text("Connect Metron (optional)", color = InkShelf2Colors.Text, fontSize = 18.sp,
-            fontWeight = FontWeight.Bold)
+        Text("Metron", color = InkShelf2Colors.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text("Optional comic artwork and information.", color = InkShelf2Colors.Muted, fontSize = 12.sp)
         Text(
-            "Metron adds comic covers, creator details and information. You can use ARC without it.",
-            color = InkShelf2Colors.Muted,
-            fontSize = 12.sp,
+            when {
+                !hasToken -> "Not connected"
+                networkEnabled -> "Network access enabled"
+                else -> "Network access paused"
+            },
+            color = InkShelf2Colors.AccentLight, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
         )
-        Text(
-            ArcMetronGate.statusText(context),
-            color = InkShelf2Colors.Muted, fontSize = 12.sp,
-        )
-        Text(
-            "Metron is optional. Use only one ARC installation for live requests, particularly if Dev and Release share an account. The safety pause cannot be bypassed by changing tokens.",
-            color = InkShelf2Colors.Muted, fontSize = 12.sp,
-        )
+        if (hasToken) {
+            val (used, limit) = ArcMetronGate.dailyUsage(context)
+            Text(ArcMetronGate.statusText(context), color = InkShelf2Colors.Muted, fontSize = 12.sp)
+            if (BuildConfig.DEBUG) {
+                LinearProgressIndicator(
+                    progress = { (used.toFloat() / limit).coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth().height(5.dp),
+                    color = InkShelf2Colors.AccentLight, trackColor = InkShelf2Colors.Surface,
+                )
+                if (!networkEnabled) Text("$used / $limit requests in the last 24 hours",
+                    color = InkShelf2Colors.Muted, fontSize = 11.sp)
+            }
+        }
         InkShelf2ActionButton(
-            label = if (networkEnabled) "Pause Metron network access" else "Enable Metron network access",
+            label = if (networkEnabled) "Pause Metron" else "Enable Metron",
+            enabled = hasToken && !testing,
             modifier = Modifier.fillMaxWidth(),
             onClick = {
                 networkEnabled = !networkEnabled
@@ -108,6 +123,10 @@ internal fun InkShelf2MetronSettings() {
                 status = ArcMetronGate.statusText(context)
             },
         )
+        TextButton(onClick = { setupExpanded = !setupExpanded }, modifier = Modifier.fillMaxWidth()) {
+            Text(if (setupExpanded) "Hide setup instructions" else "Account setup", color = InkShelf2Colors.AccentLight)
+        }
+        if (setupExpanded) {
         InkShelf2ActionButton(
             label = "Open metron.cloud",
             outlined = true,
@@ -121,15 +140,20 @@ internal fun InkShelf2MetronSettings() {
             },
         )
         Text(
-            "1. Create an account or sign in.\n2. Open your account page and find API Tokens.\n3. Create a token, copy it and return here.\n4. Paste the token, save it and test the connection.",
+            "1. Sign in or create a Metron account.\n2. Find API Tokens on your account page.\n3. Create and copy a token.\n4. Paste it below, save and test.",
             color = InkShelf2Colors.Text, fontSize = 13.sp, lineHeight = 19.sp,
         )
+        }
         Text(
             if (hasToken) "API token saved on this device" else "No Metron token saved",
             color = if (hasToken) InkShelf2Colors.AccentLight else InkShelf2Colors.Muted,
             fontSize = 12.sp,
             fontWeight = FontWeight.Medium,
         )
+        TextButton(onClick = { tokenExpanded = !tokenExpanded }, modifier = Modifier.fillMaxWidth()) {
+            Text(if (tokenExpanded) "Hide token settings" else "Manage API token", color = InkShelf2Colors.AccentLight)
+        }
+        if (tokenExpanded || !hasToken) {
         OutlinedTextField(
             value = tokenInput,
             onValueChange = {
@@ -152,6 +176,8 @@ internal fun InkShelf2MetronSettings() {
                     store.save(tokenInput)
                     tokenInput = ""
                     hasToken = true
+                    tokenExpanded = false
+                    setupExpanded = false
                     networkEnabled = ArcMetronGate.enabled(context)
                     status = if (networkEnabled) {
                         "Token encrypted and saved. Test the connection below."
@@ -163,6 +189,13 @@ internal fun InkShelf2MetronSettings() {
                 }
             },
         )
+        if (hasToken) {
+            TextButton(onClick = { removing = true }, modifier = Modifier.fillMaxWidth()) {
+                Text("Remove Saved Token", color = InkShelf2Colors.Muted, fontSize = 12.sp)
+            }
+        }
+        Text("Keep your token private. It is stored securely on this device.", color = InkShelf2Colors.Muted, fontSize = 11.sp)
+        }
         InkShelf2ActionButton(
             label = if (testing) "Testing connection…" else "Test Connection",
             outlined = true,
@@ -193,22 +226,23 @@ internal fun InkShelf2MetronSettings() {
                 }
             },
         )
-        if (hasToken) {
-            TextButton(onClick = { removing = true }, modifier = Modifier.fillMaxWidth()) {
-                Text("Remove Saved Token", color = InkShelf2Colors.Muted, fontSize = 12.sp)
-            }
-        }
         status?.let {
             Text(it, color = InkShelf2Colors.AccentLight, fontSize = 12.sp)
         }
-        ArcComicIdentityPanel()
-        if (BuildConfig.DEBUG) ArcMetronDiagnosticsPanel()
-        Text(
-            "Keep your token private. ARC stores it securely on this device.",
-            color = InkShelf2Colors.Muted,
-            fontSize = 11.sp,
-            lineHeight = 16.sp,
-        )
+        TextButton(onClick = { advancedExpanded = !advancedExpanded }, modifier = Modifier.fillMaxWidth()) {
+            Text(if (advancedExpanded) "Hide advanced" else "Advanced", color = InkShelf2Colors.AccentLight)
+        }
+        if (advancedExpanded) {
+            Text("Use one ARC installation per Metron account for live requests. Changing tokens does not bypass safety pauses.",
+                color = InkShelf2Colors.Muted, fontSize = 12.sp)
+            ArcComicIdentityPanel()
+        }
+        if (BuildConfig.DEBUG) {
+            TextButton(onClick = { diagnosticsExpanded = !diagnosticsExpanded }, modifier = Modifier.fillMaxWidth()) {
+                Text(if (diagnosticsExpanded) "Hide diagnostics" else "Metron & artwork diagnostics", color = InkShelf2Colors.AccentLight)
+            }
+            if (diagnosticsExpanded) ArcMetronDiagnosticsPanel()
+        }
     }
 }
 
