@@ -729,12 +729,14 @@ class InkShelf2Activity : AppCompatActivity() {
                     }
                 }
             }
+            LaunchedEffect(Unit) { InkShelf2EditorialEvents.loadCached(applicationContext) }
             LaunchedEffect(eventAdvance) {
                 val advance = eventAdvance ?: return@LaunchedEffect
                 val fields = advance.split(':')
                 val guideId = fields.getOrNull(0)?.toIntOrNull() ?: return@LaunchedEffect
                 val issueId = fields.getOrNull(1)?.toIntOrNull() ?: return@LaunchedEffect
                 val essential = fields.getOrNull(2) == "true"
+                InkShelf2EditorialEvents.loadCached(applicationContext)
                 val guide = InkShelf2PersonalEvents.catalogue(applicationContext).firstOrNull { it.id == guideId } ?: return@LaunchedEffect
                 val all = InkShelf2PersonalEvents.order(applicationContext, guide)
                 val order = InkShelf2GuideReadingSelection.issuesForMode(all, essential)
@@ -1864,10 +1866,14 @@ class InkShelf2Activity : AppCompatActivity() {
                     )
                     }
                     tab == InkShelf2Tab.LIBRARY -> pageState.SaveableStateProvider("library") {
+                        val editorialEvents by InkShelf2EditorialEvents.snapshot.collectAsState()
+                        val eventCatalogue = remember(editorialEvents, savedGuideIds, refreshEpoch) {
+                            InkShelf2PersonalEvents.catalogue(applicationContext).filter { it.id in savedGuideIds }
+                        }
                         InkShelf2LibraryScreen(
                         library = library,
                         onDiscover = { openTab(InkShelf2Tab.DISCOVER) },
-                        savedGuides = InkShelf2PersonalEvents.catalogue(applicationContext).filter { it.id in savedGuideIds }
+                        savedGuides = eventCatalogue
                             .map { it.copy(imageUrl = InkShelf2GuidesData.cachedEventCover(applicationContext, it) ?: eventCoverUpdates[it.id]) },
                         onOpenGuide = { guideId ->
                             openTab(InkShelf2Tab.GUIDES)

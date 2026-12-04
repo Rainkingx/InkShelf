@@ -44,7 +44,7 @@ internal object InkShelf2BatCaveGuides {
         .build()
 
     private fun guide(slug: String, name: String, publisher: String) = InkShelf2Guide(
-        id = -(slug.hashCode().toLong().let { kotlin.math.abs(it) } % 2_000_000_000L).toInt() - 1,
+        id = InkShelf2EditorialEvents.guideId(slug),
         name = name, type = "EVENT", author = "BatCave event index",
         attribution = "BatCave reading order · Essential / Complete",
         rating = 0.0, publisher = publisher, batcaveSlug = slug,
@@ -126,6 +126,9 @@ internal object InkShelf2BatCaveGuides {
         // The original event pages can reject app requests with HTTP 401 even
         // while the installed comic extension remains fully functional.
         // Trust the curated offline order for the House of M pilot.
+        InkShelf2EditorialEvents.event(slug)?.let {
+            return InkShelf2GuidePage(if (page == 1) it.issues else emptyList(), false)
+        }
         InkShelf2BundledEventOrders.get(slug, page)?.let { return it }
         val url = if (page == 1) "$BASE/event/$slug/"
             else "$BASE/event/$slug/list/$page/"
@@ -140,7 +143,7 @@ internal object InkShelf2BatCaveGuides {
         if (!validSlug.matches(slug)) return null
         if (slug == "house-of-m") return "In House of M (2005), the Scarlet Witch reshapes reality into a world where mutants hold power. Follow the eight-issue main story or explore the crossover's tie-ins."
         // Saved reading-list metadata is complete locally; do not fetch event HTML for it.
-        if (InkShelf2SavedEventOrders.events.any { it.slug == slug }) return null
+        if (InkShelf2EditorialEvents.event(slug) != null || InkShelf2SavedEventOrders.events.any { it.slug == slug }) return null
         val raw = html(context, "$BASE/event/$slug/") ?: return null
         val doc = Jsoup.parse(raw, BASE)
         val description = doc.selectFirst("meta[property=og:description],meta[name=description]")
@@ -153,7 +156,7 @@ internal object InkShelf2BatCaveGuides {
     suspend fun coverUrl(context: Context, slug: String): String? {
         if (!validSlug.matches(slug)) return null
         // Saved reading-list metadata is complete locally; do not fetch event HTML for it.
-        if (InkShelf2SavedEventOrders.events.any { it.slug == slug }) return null
+        if (InkShelf2EditorialEvents.event(slug) != null || InkShelf2SavedEventOrders.events.any { it.slug == slug }) return null
         val raw = html(context, "$BASE/event/$slug/") ?: return null
         val doc = Jsoup.parse(raw, BASE)
         val candidate = doc.selectFirst("meta[property=og:image]")?.attr("content")
