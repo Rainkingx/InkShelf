@@ -58,6 +58,8 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.key
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -92,6 +94,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import eu.kanade.tachiyomi.data.database.models.Chapter
+import eu.kanade.tachiyomi.data.cache.ArcSeriesCoverRevisions
 import eu.kanade.tachiyomi.data.database.models.Manga
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -615,6 +618,7 @@ internal fun InkShelf2DetailPage(
     compactHeroActions: @Composable () -> Unit = {},
     refreshing: Boolean = false,
     onRefresh: (() -> Unit)? = null,
+    coverRevision: Long = 0L,
     content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit,
 ) {
     val refreshState = rememberPullRefreshState(
@@ -632,17 +636,19 @@ internal fun InkShelf2DetailPage(
     ) {
         item {
             if (compactLayout) {
-                ArcCompactComicHero(imageModel, title, subtitle, attribution, creatorCredits, onBack, topActions, compactHeroActions)
+                ArcCompactComicHero(imageModel, title, subtitle, attribution, creatorCredits, onBack, topActions, compactHeroActions, coverRevision)
             } else {
             val backdrop = InkShelf2Colors.Background
             Box(modifier = Modifier.fillMaxWidth()) {
-                AsyncImage(
-                    model = imageModel,
-                    contentDescription = null,
-                    modifier = Modifier.matchParentSize().arcHeroEntrance(title),
-                    contentScale = ContentScale.Crop,
-                    alpha = if (compactComicHero) 0.72f else 0.65f,
-                )
+                key(coverRevision) {
+                    AsyncImage(
+                        model = imageModel,
+                        contentDescription = null,
+                        modifier = Modifier.matchParentSize().arcHeroEntrance(title),
+                        contentScale = ContentScale.Crop,
+                        alpha = if (compactComicHero) 0.72f else 0.65f,
+                    )
+                }
                 Box(
                     modifier = Modifier.matchParentSize().background(
                         if (compactComicHero) Brush.verticalGradient(
@@ -678,15 +684,17 @@ internal fun InkShelf2DetailPage(
                                 bottom = if (compactComicHero) 12.dp else 16.dp),
                         verticalAlignment = Alignment.Bottom,
                     ) {
-                        InkShelf2LoadingArtwork(
-                            model = imageModel,
-                            contentDescription = "Cover of $title",
-                            modifier = Modifier.size(
-                                if (compactComicHero) 94.dp else 100.dp,
-                                if (compactComicHero) 132.dp else 140.dp,
-                            ).clip(RoundedCornerShape(12.dp)),
-                            contentScale = ContentScale.Crop,
-                        )
+                        key(coverRevision) {
+                            InkShelf2LoadingArtwork(
+                                model = imageModel,
+                                contentDescription = "Cover of $title",
+                                modifier = Modifier.size(
+                                    if (compactComicHero) 94.dp else 100.dp,
+                                    if (compactComicHero) 132.dp else 140.dp,
+                                ).clip(RoundedCornerShape(12.dp)),
+                                contentScale = ContentScale.Crop,
+                            )
+                        }
                         Column(
                             modifier = Modifier.weight(1f).padding(start = 14.dp),
                             verticalArrangement = Arrangement.spacedBy(if (compactComicHero) 4.dp else 0.dp),
@@ -1057,8 +1065,11 @@ internal fun InkShelf2DetailsScreen(
             }
         }
     }
+    val coverRevisions by ArcSeriesCoverRevisions.shared.revisions.collectAsState()
+    val coverRevision = manga.id?.let { coverRevisions[it] } ?: 0L
     InkShelf2DetailPage(
         imageModel = manga,
+        coverRevision = coverRevision,
         title = manga.title,
         subtitle = manga.getGenres()?.take(3)?.joinToString(" • ").orEmpty(),
         attribution = if (sourceName.isNullOrBlank()) "Source not installed" else "Source: $sourceName",

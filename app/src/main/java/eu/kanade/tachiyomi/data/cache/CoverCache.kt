@@ -186,6 +186,7 @@ class CoverCache(
             throw e
         }
         context.imageLoader.removeCoverFromMemory(manga)
+        ArcSeriesCoverRevisions.shared.markChanged(manga.id)
     }
 
     /**
@@ -200,6 +201,7 @@ class CoverCache(
                 it.exists() && it.delete()
             }
         context.imageLoader.removeCoverFromMemory(manga)
+        if (result) ArcSeriesCoverRevisions.shared.markChanged(manga.id)
         return result
     }
 

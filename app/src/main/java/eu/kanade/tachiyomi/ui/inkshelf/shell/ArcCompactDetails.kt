@@ -10,6 +10,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,7 +35,7 @@ import androidx.compose.ui.platform.LocalDensity
 @Composable
 internal fun ArcCompactComicHero(image: Any?, title: String, subtitle: String, attribution: String,
     credits: String, onBack: () -> Unit, topActions: @Composable () -> Unit,
-    heroActions: @Composable () -> Unit) {
+    heroActions: @Composable () -> Unit, coverRevision: Long = 0L) {
     val background = InkShelf2Colors.Background
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         // Keep the upper artwork visible, but let the title and controls use
@@ -49,13 +50,15 @@ internal fun ArcCompactComicHero(image: Any?, title: String, subtitle: String, a
                 .precision(Precision.EXACT).build()
         }
         Box(Modifier.fillMaxWidth().clipToBounds().background(background)) {
-            AsyncImage(
-                model = heroRequest,
-                contentDescription = null,
-                contentScale = ContentScale.FillWidth,
-                alignment = Alignment.TopCenter,
-                modifier = Modifier.matchParentSize().arcHeroEntrance(title),
-            )
+            key(coverRevision) {
+                AsyncImage(
+                    model = heroRequest,
+                    contentDescription = null,
+                    contentScale = ContentScale.FillWidth,
+                    alignment = Alignment.TopCenter,
+                    modifier = Modifier.matchParentSize().arcHeroEntrance(title),
+                )
+            }
             Box(Modifier.matchParentSize().background(Brush.verticalGradient(
                 // Follow the entire measured hero, including its progress row.
                 // Keep enough tint behind text without obscuring the artwork.
@@ -80,9 +83,11 @@ internal fun ArcCompactComicHero(image: Any?, title: String, subtitle: String, a
                         if (subtitle.isNotBlank()) Text(subtitle, color = InkShelf2Colors.Muted, fontSize = 12.sp)
                         if (attribution.isNotBlank()) Text(attribution, color = InkShelf2Colors.AccentLight, fontSize = 11.sp)
                     }
-                    InkShelf2LoadingArtwork(model = image, contentDescription = "Cover of $title",
-                        modifier = Modifier.width(86.dp).aspectRatio(0.67f).clip(RoundedCornerShape(5.dp)),
-                        contentScale = ContentScale.Crop)
+                    key(coverRevision) {
+                        InkShelf2LoadingArtwork(model = image, contentDescription = "Cover of $title",
+                            modifier = Modifier.width(86.dp).aspectRatio(0.67f).clip(RoundedCornerShape(5.dp)),
+                            contentScale = ContentScale.Crop)
+                    }
                 }
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp)) {
                     heroActions()
