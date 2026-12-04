@@ -60,6 +60,16 @@ import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
+// Exact editions chosen for the Christmas editorial list. Keep these independent of source
+// search results and the metadata API; the source and cached-art fallbacks still apply.
+private val christmasSpotlightCovers = mapOf(
+    "dc-noel" to "https://static.dc.com/dc/files/default_images/20181_900x1350.jpg",
+    "dc-adventures" to "https://imgix-media.wbdndc.net/ingest/book/preview/8fae7089-8fa6-44bf-9c5b-d07fa576faf3/d3090c7b-bae5-4461-8d19-a0733493f24d/0.jpg?w=480",
+    "marvel-holiday" to "https://momandpopculture.com/cdn/shop/files/IMG_31882.heic?v=1696389306&width=420&format=pjpg",
+    "marvel-spidey" to "https://momandpopculture.com/cdn/shop/files/IMG_71372.heic?v=1700345073&width=420&format=pjpg",
+    "marvel-loki" to "https://atomicbooks.com/cdn/shop/files/allilokiholispec.jpg?v=1734491165&width=420",
+)
+
 /**
  * Event landing page, completely separate from extension comic details.
  * Search uses BatCave when enabled; each series is a real source Manga.
@@ -279,6 +289,7 @@ internal fun InkShelf2SpotlightEventScreen(
         }
 
         items(event.series, key = { it.id }) { series ->
+            val christmasCollection = event.id == "comic-christmas"
             val readingNumber = event.series.indexOfFirst { it.id == series.id } + 1
             val group = series.group
             if (group != null && (readingNumber == 1 || event.series[readingNumber - 2].group != group)) {
@@ -289,6 +300,7 @@ internal fun InkShelf2SpotlightEventScreen(
             val resolved = matches[series.id]
             val coverCandidates = listOfNotNull<Any>(
                 series.artworkUrl,
+                christmasSpotlightCovers[series.id].takeIf { christmasCollection },
                 artwork[series.id],
                 // The registered Manga fetcher uses the real source's client, headers and cover cache.
                 resolved?.manga?.takeIf { !it.thumbnail_url.isNullOrBlank() },
@@ -310,7 +322,7 @@ internal fun InkShelf2SpotlightEventScreen(
                         fontSize = 10.sp)
                     Spacer(Modifier.height(5.dp))
                 }
-                Text(series.title + " (" + series.year + ")",
+                Text(if (christmasCollection) series.title else series.title + " (" + series.year + ")",
                     color = InkShelf2Colors.Text, fontWeight = FontWeight.Bold,
                     fontSize = 16.sp)
                 if (!series.issues.isNullOrBlank()) {
@@ -350,6 +362,7 @@ internal fun InkShelf2SpotlightEventScreen(
                         Spacer(Modifier.height(8.dp))
                         Text(
                             when {
+                                resolved != null && christmasCollection -> "Open comic · " + resolved.sourceName
                                 resolved?.edition == InkShelf2Spotlight.Edition.VERIFIED ->
                                     "MATCHED · " + resolved.sourceName
                                 resolved?.edition == InkShelf2Spotlight.Edition.CHECK_YEAR ->
@@ -364,13 +377,13 @@ internal fun InkShelf2SpotlightEventScreen(
                         Spacer(Modifier.height(5.dp))
                         if (resolved != null) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (resolved.edition != InkShelf2Spotlight.Edition.VERIFIED) {
+                                if (!christmasCollection && resolved.edition != InkShelf2Spotlight.Edition.VERIFIED) {
                                     Text("REVIEW EDITION", color = InkShelf2Colors.AccentLight,
                                         fontWeight = FontWeight.Bold, fontSize = 11.sp)
                                 }
                                 Spacer(Modifier.weight(1f))
                                 Icon(Icons.Outlined.ChevronRight,
-                                    contentDescription = if (resolved.edition == InkShelf2Spotlight.Edition.VERIFIED)
+                                    contentDescription = if (christmasCollection || resolved.edition == InkShelf2Spotlight.Edition.VERIFIED)
                                         "Open series" else "Review edition",
                                     tint = InkShelf2Colors.AccentLight,
                                     modifier = Modifier.size(24.dp))
