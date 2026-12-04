@@ -122,7 +122,8 @@ class InkShelf2BundledEventOrdersTest {
             "spider-verse" to (32 to 0), "world-war-hulk" to (52 to 7),
             "x-men-original-sin" to (6 to 0),
         )
-        assertEquals(expected.keys, InkShelf2SavedEventOrders.events.map { it.slug }.toSet())
+        assertEquals(expected.keys + setOf("day-of-judgment", "war-of-kings"),
+            InkShelf2SavedEventOrders.events.map { it.slug }.toSet())
         expected.forEach { (slug, counts) ->
             val page = InkShelf2BundledEventOrders.get(slug, 1)!!
             assertEquals(slug, counts.first, page.issues.size)
@@ -139,6 +140,32 @@ class InkShelf2BundledEventOrdersTest {
             val ids = page.issues.filterNot { it.sourceUnavailable }.map { InkShelf2SavedEventOrders.websiteChapterId(slug, it.position) }
             assertTrue(ids.all { it != null && it > 0 })
             assertEquals(counts.first - page.issues.count { it.sourceUnavailable }, ids.distinct().size)
+        }
+    }
+
+    @Test
+    fun newClassicEventsHaveVerifiedCoreAndCompletePaths() {
+        val expected = listOf(
+            Triple("day-of-judgment", 21, listOf(1, 7, 12, 16, 18)),
+            Triple("war-of-kings", 54, listOf(28, 30, 33, 40, 42, 45)),
+        )
+        val catalogue = InkShelf2BatCaveGuides.verified()
+        expected.forEach { (slug, count, core) ->
+            val event = InkShelf2SavedEventOrders.events.single { it.slug == slug }
+            val guide = catalogue.single { it.batcaveSlug == slug }
+            assertEquals(event.publisher, guide.publisher)
+            val full = InkShelf2BundledEventOrders.get(slug, 1)!!
+            val essential = InkShelf2GuideReadingSelection.issuesForMode(full.issues, true)
+            assertEquals((1..count).toList(), full.issues.map { it.position })
+            assertEquals(core, essential.map { it.position })
+            assertEquals((1..core.size).map { it.toString() }, essential.map { it.number })
+            assertTrue(essential.all { it.series == event.title })
+            assertTrue(full.issues.all {
+                !it.sourceUnavailable && it.batcaveIssuePath == "/event/$slug/${it.position}" &&
+                    InkShelf2GuideAutoMatch.isSafeSeriesPath(it.batcaveSeriesPath!!)
+            })
+            assertFalse(full.more)
+            assertTrue(InkShelf2BundledEventOrders.get(slug, 2)!!.issues.isEmpty())
         }
     }
 

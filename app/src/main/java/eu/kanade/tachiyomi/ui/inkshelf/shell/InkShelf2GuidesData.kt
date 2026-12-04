@@ -239,6 +239,8 @@ internal object InkShelf2GuidesData {
         "spider-verse" to ("Spider-Verse" to 2014),
         "world-war-hulk" to ("World War Hulk" to 2007),
         "x-men-original-sin" to ("X-Men: Original Sin" to 2008),
+        "day-of-judgment" to ("Day of Judgment" to 1999),
+        "war-of-kings" to ("War of Kings" to 2009),
     )
 
     private val eventCoverPositions = mapOf(
