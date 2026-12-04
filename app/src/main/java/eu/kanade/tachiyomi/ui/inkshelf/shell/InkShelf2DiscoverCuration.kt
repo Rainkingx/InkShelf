@@ -164,7 +164,7 @@ internal object InkShelf2DiscoverCuration {
         val indexed = pool.map { comic ->
             val title = titleKey(comic)
             IndexedComic(comic, title, padded(title),
-                padded(listOfNotNull(comic.genre, comic.originalGenre).joinToString(" ")),
+                padded(InkShelf2CurationTags.combine(comic.genre, comic.originalGenre)),
                 seriesYear(comic))
         }
         val byTitle = indexed.groupBy { it.title }

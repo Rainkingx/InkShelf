@@ -117,11 +117,11 @@ internal object InkShelf2DailyRotation {
     }
 
     internal fun matchesTheme(day: Int, manga: Manga, fromLatest: Boolean = false): Boolean =
-        themeReason(day, manga.title, listOfNotNull(manga.genre, manga.originalGenre).joinToString(", "), fromLatest) != null
+        themeReason(day, manga.title, InkShelf2CurationTags.combine(manga.genre, manga.originalGenre), fromLatest) != null
 
     private fun relevance(day: Int, manga: Manga, fromLatest: Boolean): Pair<Int, String>? =
         themeReasonForKey(day, manga.title, key(manga.title),
-            if (day == Calendar.TUESDAY) listOfNotNull(manga.genre, manga.originalGenre).joinToString(", ") else "",
+            if (day == Calendar.TUESDAY) InkShelf2CurationTags.combine(manga.genre, manga.originalGenre) else "",
             fromLatest)?.let { 110 to it }
 
     fun localDayStamp(calendar: Calendar = Calendar.getInstance()): Int =

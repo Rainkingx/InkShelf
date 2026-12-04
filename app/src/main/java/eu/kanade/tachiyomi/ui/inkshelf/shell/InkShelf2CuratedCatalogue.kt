@@ -16,7 +16,8 @@ import java.util.Calendar
 /** Small, persistent catalogue of genuine source search results. No synthetic URLs. */
 internal object InkShelf2CuratedCatalogue {
     const val GEMS = 0
-    private const val PREFS = "inkshelf_curated_catalogue_v1"
+    // Rebuild only this disposable cache without opening the potentially oversized v1 file.
+    private const val PREFS = "inkshelf_curated_catalogue_v2"
     private const val HOUR = 3_600_000L
     private const val MAX_PER_THEME = 48
     private val mutex = Mutex()
@@ -55,7 +56,7 @@ internal object InkShelf2CuratedCatalogue {
                 if (source !in enabled || url.isBlank() || title.isBlank() || cover.isBlank()) continue
                 val manga = Manga.create(url, title, source)
                 manga.thumbnail_url = cover
-                manga.genre = row.optString("genre")
+                manga.genre = InkShelf2CurationTags.combine(row.optString("genre"), null)
                 if (eligible(theme, manga, enabled)) add(manga)
             }
         }
@@ -127,7 +128,7 @@ internal object InkShelf2CuratedCatalogue {
                 merged.forEach { manga ->
                     array.put(JSONObject().put("source", manga.source).put("url", manga.url)
                         .put("title", manga.title).put("cover", manga.thumbnail_url.orEmpty())
-                        .put("genre", listOfNotNull(manga.genre, manga.originalGenre).joinToString(", ")))
+                        .put("genre", InkShelf2CurationTags.combine(manga.genre, manga.originalGenre)))
                 }
                 val edit = prefs.edit().putInt(cursorKey, cursor + 1).putString("items_$theme", array.toString())
                 if (theme == Calendar.WEDNESDAY && matches.isNotEmpty()) edit.putLong("latest_at", System.currentTimeMillis())
