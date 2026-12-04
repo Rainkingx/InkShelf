@@ -10,6 +10,39 @@ import org.junit.Test
 class InkShelf2BundledEventOrdersTest {
     private val order = InkShelf2BundledEventOrders.get("house-of-m", 1)!!
 
+    private fun editorialFixture(issues: String, essentialCount: Int = 1) = """
+        {"schema":1,"revision":2,"events":[{"slug":"test-event","title":"Test Event",
+        "year":2016,"publisher":"DC","completeCount":2,"essentialCount":$essentialCount,
+        "issues":[$issues]}]}
+    """.trimIndent()
+
+    private val coreFeedRow = """{"id":42,"series":"Test Event","number":"1","year":2016,
+        "essential":true,"seriesPath":"/123-test-event.html","sourcePosition":12}"""
+    private val tieFeedRow = """{"id":77,"series":"A missing tie-in","number":"Full","essential":false}"""
+
+    @Test
+    fun editorialEventsPreserveStableIssueIdsWhenReordered() {
+        val first = InkShelf2EditorialEvents.parse(editorialFixture("$coreFeedRow,$tieFeedRow"), emptySet())!!
+        val second = InkShelf2EditorialEvents.parse(editorialFixture("$tieFeedRow,$coreFeedRow"), emptySet())!!
+        val event = second.events.getValue("test-event")
+        assertEquals(first.events.getValue("test-event").guide.id, event.guide.id)
+        assertEquals(listOf(77, 42), event.issues.map { it.id })
+        assertEquals(listOf(1, 2), event.issues.map { it.position })
+        assertEquals("/event/test-event/12", event.issues.last().batcaveIssuePath)
+        assertEquals(listOf(42), InkShelf2GuideReadingSelection.issuesForMode(event.issues, true).map { it.id })
+        assertTrue(event.issues.first().sourceUnavailable)
+    }
+
+    @Test
+    fun editorialFeedRejectsPartialUnsafeOrConflictingSnapshots() {
+        val good = editorialFixture("$coreFeedRow,$tieFeedRow")
+        assertEquals(null, InkShelf2EditorialEvents.parse(editorialFixture(coreFeedRow), emptySet()))
+        assertEquals(null, InkShelf2EditorialEvents.parse(editorialFixture("$coreFeedRow,$coreFeedRow", 2), emptySet()))
+        assertEquals(null, InkShelf2EditorialEvents.parse(good.replace("/123-test-event.html", "https://example.com/123-test-event.html"), emptySet()))
+        assertEquals(null, InkShelf2EditorialEvents.parse(good.replace("\"schema\":1", "\"schema\":2"), emptySet()))
+        assertEquals(null, InkShelf2EditorialEvents.parse(good, setOf(InkShelf2EditorialEvents.guideId("test-event"))))
+    }
+
     @Test
     fun loadsAllSixtyFourOrderedIssuesOffline() {
         assertEquals(64, order.issues.size)

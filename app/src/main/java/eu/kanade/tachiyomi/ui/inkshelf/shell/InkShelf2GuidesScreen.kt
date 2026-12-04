@@ -53,6 +53,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -106,7 +107,11 @@ internal fun InkShelf2GuidesScreen(
 ) {
     val context = LocalContext.current
     var catalogueRevision by remember { mutableStateOf(0) }
-    val installed = remember(refreshEpoch, catalogueRevision) { InkShelf2PersonalEvents.catalogue(context) }
+    val editorial by InkShelf2EditorialEvents.snapshot.collectAsState()
+    LaunchedEffect(context, refreshEpoch) { InkShelf2EditorialEvents.refresh(context) }
+    val installed = remember(refreshEpoch, catalogueRevision, editorial) {
+        InkShelf2PersonalEvents.catalogue(context)
+    }
     var createEvent by remember { mutableStateOf(false) }
     val eventCovers = remember(refreshEpoch, catalogueRevision, prefetchedEventCovers, installed) {
         installed.mapNotNull { guide ->
@@ -216,6 +221,7 @@ internal fun InkShelf2GuidesScreen(
             onReadIssue = { issue -> onReadIssue(selected.id, issue) },
             progress = progress[selected.id] ?: InkShelf2GuideProgress.EventState(),
             refreshEpoch = refreshEpoch,
+            editorialRevision = editorial.revision,
             openingIssueId = openingIssueId,
             readingError = readingError,
             relatedEvents = InkShelf2EventTimeline.related(selected, catalogue),
@@ -499,6 +505,7 @@ private fun InkShelf2GuideDetails(
     onEventChanged: () -> Unit,
     onDeleteEvent: () -> Unit,
     refreshEpoch: Int,
+    editorialRevision: Int,
     openingIssueId: Int?,
     readingError: String?,
     saved: Boolean,
@@ -631,7 +638,7 @@ private fun InkShelf2GuideDetails(
         }
     }
 
-    LaunchedEffect(guide.id, refreshEpoch) {
+    LaunchedEffect(guide.id, refreshEpoch, editorialRevision) {
         all = InkShelf2PersonalEvents.order(context, guide)
         hasMore = false
         loading = false

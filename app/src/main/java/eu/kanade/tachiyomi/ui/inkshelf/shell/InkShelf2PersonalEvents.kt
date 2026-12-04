@@ -20,7 +20,11 @@ internal object InkShelf2PersonalEvents {
         InkShelf2Guide(it.getInt("id"), it.getString("name"), "CUSTOM", "You", "Personal reading order",
             0.0, "Custom", description = it.optString("description"))
     }
-    fun catalogue(context: Context) = InkShelf2BatCaveGuides.verified() + custom(context)
+    fun catalogue(context: Context) = InkShelf2BatCaveGuides.verified() +
+        InkShelf2EditorialEvents.snapshot.value.events.values.map { it.guide } + custom(context)
+
+    private fun publishedOrder(slug: String) = InkShelf2EditorialEvents.event(slug)?.issues
+        ?: InkShelf2BundledEventOrders.get(slug, 1)?.issues
 
     @Synchronized
     fun create(context: Context, name: String, description: String): InkShelf2Guide {
@@ -68,7 +72,7 @@ internal object InkShelf2PersonalEvents {
 
     fun order(context: Context, guide: InkShelf2Guide): List<InkShelf2GuideIssue> {
         val raw = prefs(context).getString("order_" + guide.id, null)
-        if (raw == null) return guide.batcaveSlug?.let { InkShelf2BundledEventOrders.get(it, 1)?.issues }.orEmpty()
+        if (raw == null) return guide.batcaveSlug?.let(::publishedOrder).orEmpty()
         return objects(array(raw)).map { o ->
             InkShelf2GuideIssue(o.getInt("id"), o.getInt("position"), o.getString("series"), null,
                 o.getString("number"), o.getString("role"), o.optInt("year").takeIf { it > 0 },
@@ -151,7 +155,7 @@ internal object InkShelf2PersonalEvents {
     @Synchronized
     fun restoreOriginal(context: Context, guide: InkShelf2Guide) {
         require(guide.batcaveSlug != null)
-        val original = InkShelf2BundledEventOrders.get(guide.batcaveSlug, 1)?.issues.orEmpty()
+        val original = publishedOrder(guide.batcaveSlug).orEmpty()
         val restoredIds = original.map { it.id }.toSet()
         val replacedIds = (order(context, guide).filter { it.id in restoredIds && it.explicitSource != null }.map { it.id } +
             original.filter { it.sourceUnavailable && InkShelf2GuidesData.matchedChapter(context, guide.id, it.id) != null }.map { it.id }).toSet()

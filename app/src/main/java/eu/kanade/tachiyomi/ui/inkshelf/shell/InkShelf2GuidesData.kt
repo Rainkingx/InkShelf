@@ -255,12 +255,16 @@ internal object InkShelf2GuidesData {
                 ?.firstOrNull { it.position == position && !it.sourceUnavailable } ?: return null
             return EventCoverTarget(issue.series, issue.yearBegan ?: return null, issue.number)
         }
+        InkShelf2EditorialEvents.event(slug)?.let { event ->
+            val issue = event.issues.firstOrNull { it.isEssential && !it.sourceUnavailable } ?: return null
+            return EventCoverTarget(issue.series, issue.yearBegan ?: event.year, issue.number)
+        }
         val (title, year) = verifiedEventArt[slug] ?: return null
         return EventCoverTarget(title, year, "1")
     }
 
     fun publicationYear(guide: InkShelf2Guide): Int? =
-        guide.batcaveSlug?.let { verifiedEventArt[it]?.second }
+        guide.batcaveSlug?.let { InkShelf2EditorialEvents.event(it)?.year ?: verifiedEventArt[it]?.second }
 
     /** The existing catalogue is a baseline, not falsely advertised as new.
      * Later editorial additions receive a local badge for seven days.
