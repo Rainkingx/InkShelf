@@ -39,4 +39,30 @@ class InkShelf2DiscoverCurationTest {
         assertEquals(feed, shelves.getValue("Browse All").comics)
         assertTrue(InkShelf2DiscoverCuration.build(discover, emptyList(), emptySet()).isEmpty())
     }
+
+    @Test fun cachedGenreRoundTripsDoNotGrow() {
+        var genre = "Horror, DC Comics, horror"
+        repeat(60) {
+            // A cached non-favourite comic exposes the same value in both fields.
+            genre = InkShelf2CurationTags.combine(genre, genre)
+        }
+        assertEquals("Horror, DC Comics", genre)
+        assertEquals("Horror, DC Comics, Fantasy", InkShelf2CurationTags.combine(genre, "HORROR, Fantasy"))
+    }
+
+    @Test fun oversizedGenresStayBoundedAndStillMatchDiscoverShelves() {
+        val bloated = "Horror, " + "DC Comics, ".repeat(100_000)
+        val tags = comic("Unknown Story", "bloated-tags", genre = bloated)
+        val discover = InkShelf2Engine.Discover(listOf(tags), emptyList(), emptyList(), emptyList())
+        val shelves = InkShelf2DiscoverCuration.build(discover, emptyList(), setOf(1L))
+            .associateBy { it.title }
+        assertEquals(listOf(tags), shelves.getValue("Horror").comics)
+        assertEquals(listOf(tags), shelves.getValue("DC Universe").comics)
+        assertEquals("Horror, DC Comics", InkShelf2CurationTags.combine(bloated, bloated))
+        assertEquals("Fantasy", InkShelf2CurationTags.combine("x".repeat(10_000), "Fantasy"))
+        val unique = (1..100).joinToString(", ") { "Tag $it" }
+        val bounded = InkShelf2CurationTags.combine(unique, null)
+        assertEquals(32, bounded.split(", ").size)
+        assertEquals(bounded, InkShelf2CurationTags.combine(bounded, bounded))
+    }
 }
