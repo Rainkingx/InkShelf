@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": 1,
+  "revision": 2,
   "events": [
     {
       "slug": "day-of-judgment",
@@ -97,6 +97,29 @@
         {"id":52,"series":"Nova","number":"29","year":2007,"essential":false,"seriesPath":"/22862-nova-2007-2010.html","sourcePosition":52},
         {"id":53,"series":"Nova","number":"30","year":2007,"essential":false,"seriesPath":"/22862-nova-2007-2010.html","sourcePosition":53},
         {"id":54,"series":"Nova","number":"31","year":2007,"essential":false,"seriesPath":"/22862-nova-2007-2010.html","sourcePosition":54}
+      ]
+    },
+    {
+      "slug": "death-of-doctor-strange",
+      "title": "Death of Doctor Strange",
+      "year": 2021,
+      "publisher": "Marvel",
+      "description": "Doctor Strange’s murder leaves Earth exposed to magical threats while an unlikely investigator looks for his killer.",
+      "completeCount": 12,
+      "essentialCount": 5,
+      "issues": [
+        {"id":1,"series":"Death of Doctor Strange","number":"1","year":2021,"essential":true,"seriesPath":"/1601-death-of-doctor-strange.html","sourcePosition":1},
+        {"id":2,"series":"Death of Doctor Strange","number":"2","year":2021,"essential":true,"seriesPath":"/1601-death-of-doctor-strange.html","sourcePosition":2},
+        {"id":3,"series":"Death of Doctor Strange: Avengers","number":"1","year":2021,"essential":false,"seriesPath":"/1602-death-of-doctor-strange-avengers.html","sourcePosition":3},
+        {"id":4,"series":"Strange Academy Presents: The Death of Doctor Strange","number":"1","year":2021,"essential":false,"seriesPath":"/5257-strange-academy-presents-the-death-of-doctor-strange.html","sourcePosition":4},
+        {"id":5,"series":"Death of Doctor Strange","number":"3","year":2021,"essential":true,"seriesPath":"/1601-death-of-doctor-strange.html","sourcePosition":5},
+        {"id":6,"series":"Death of Doctor Strange: Spider-Man","number":"1","year":2021,"essential":false,"seriesPath":"/1605-death-of-doctor-strange-spider-man.html","sourcePosition":6},
+        {"id":7,"series":"Death of Doctor Strange: White Fox","number":"1","year":2021,"essential":false,"seriesPath":"/1606-death-of-doctor-strange-white-fox.html","sourcePosition":7},
+        {"id":8,"series":"Death of Doctor Strange: Blade","number":"1","year":2021,"essential":false,"seriesPath":"/1603-death-of-doctor-strange-blade.html","sourcePosition":8},
+        {"id":9,"series":"Death of Doctor Strange: X-Men/Black Knight","number":"1","year":2021,"essential":false,"seriesPath":"/1607-death-of-doctor-strange-x-men/black-knight.html","sourcePosition":9},
+        {"id":10,"series":"Death of Doctor Strange","number":"4","year":2021,"essential":true,"seriesPath":"/1601-death-of-doctor-strange.html","sourcePosition":10},
+        {"id":11,"series":"Death of Doctor Strange: Bloodstone","number":"1","year":2022,"essential":false,"seriesPath":"/1604-death-of-doctor-strange-bloodstone.html","sourcePosition":11},
+        {"id":12,"series":"Death of Doctor Strange","number":"5","year":2021,"essential":true,"seriesPath":"/1601-death-of-doctor-strange.html","sourcePosition":12}
       ]
     }
   ]
