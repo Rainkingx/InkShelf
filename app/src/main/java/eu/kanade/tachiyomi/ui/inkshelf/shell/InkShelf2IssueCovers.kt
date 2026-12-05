@@ -392,10 +392,7 @@ private fun InkShelf2IssueDateLabel(
         DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale).format(date.value)
     }
     Text(
-        text = stringResource(
-            if (date.published) R.string.arc_issue_released_date else R.string.arc_issue_source_date,
-            formatted,
-        ),
+        text = if (date.published) stringResource(R.string.arc_issue_released_date, formatted) else formatted,
         modifier = modifier,
         color = InkShelf2Colors.Muted,
         fontSize = 11.sp,
