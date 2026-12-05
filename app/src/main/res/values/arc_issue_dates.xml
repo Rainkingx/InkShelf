@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="arc_issue_released_date">Released %1$s</string>
+    <string name="arc_issue_source_date">Source date: %1$s</string>
+</resources>

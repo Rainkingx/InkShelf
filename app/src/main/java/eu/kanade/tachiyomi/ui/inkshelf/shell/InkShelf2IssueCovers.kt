@@ -48,7 +48,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import eu.kanade.tachiyomi.network.ArcMetronGate
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.core.os.ConfigurationCompat
+import eu.kanade.tachiyomi.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -58,6 +62,11 @@ import eu.kanade.tachiyomi.data.database.models.Manga
 import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.ui.manga.InkShelfMetronCovers
 import eu.kanade.tachiyomi.ui.manga.InkShelfIssueMetadata
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Locale
 
 /** Real J2K queue progress; no second downloader or file cache. */
 internal data class InkShelf2IssueDownloadInfo(
@@ -241,6 +250,7 @@ internal fun InkShelf2IssueGridCard(
     waitingForWifi: Boolean = false,
     downloadsPaused: Boolean = false,
     onLongClick: () -> Unit = {},
+    releaseDates: Map<Int, LocalDate> = emptyMap(),
 ) {
     Column(
         modifier = modifier
@@ -258,6 +268,7 @@ internal fun InkShelf2IssueGridCard(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
+        InkShelf2IssueDateLabel(chapter, releaseDates, Modifier.padding(horizontal = 3.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 downloadStatusText(chapter, downloaded, downloadInfo, waitingForWifi, downloadsPaused),
@@ -302,6 +313,7 @@ internal fun InkShelf2IssueListRow(
     waitingForWifi: Boolean = false,
     downloadsPaused: Boolean = false,
     onLongClick: () -> Unit = {},
+    releaseDates: Map<Int, LocalDate> = emptyMap(),
 ) {
     Row(
         modifier = Modifier.fillMaxWidth()
@@ -319,6 +331,7 @@ internal fun InkShelf2IssueListRow(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+            InkShelf2IssueDateLabel(chapter, releaseDates)
             Text(
                 downloadStatusText(chapter, downloaded, downloadInfo, waitingForWifi, downloadsPaused),
                 color = if (downloaded || queued || downloadInfo != null || chapter.read || chapter.last_page_read > 0)
@@ -361,6 +374,34 @@ internal fun InkShelf2IssueListRow(
             modifier = Modifier.size(22.dp),
         )
     }
+}
+
+@Composable
+private fun InkShelf2IssueDateLabel(
+    chapter: Chapter,
+    releaseDates: Map<Int, LocalDate>,
+    modifier: Modifier = Modifier,
+) {
+    val configuration = LocalConfiguration.current
+    val locale = ConfigurationCompat.getLocales(configuration)[0] ?: Locale.getDefault()
+    val zone = ZoneId.systemDefault()
+    val date = remember(chapter.name, chapter.date_upload, releaseDates, zone) {
+        InkShelf2IssueDates.choose(chapter.name, chapter.date_upload, zone, releaseDates)
+    } ?: return
+    val formatted = remember(date, locale) {
+        DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale).format(date.value)
+    }
+    Text(
+        text = stringResource(
+            if (date.published) R.string.arc_issue_released_date else R.string.arc_issue_source_date,
+            formatted,
+        ),
+        modifier = modifier,
+        color = InkShelf2Colors.Muted,
+        fontSize = 11.sp,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 private fun issueStatus(chapter: Chapter): String = when {

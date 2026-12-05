@@ -780,6 +780,17 @@ internal fun InkShelf2DetailsScreen(
         InkShelf2IssueNumbers.anchor(chapters)
     }
     val context = LocalContext.current
+    var issueReleaseDates by remember(manga.source, manga.url, manga.title) {
+        mutableStateOf<Map<Int, java.time.LocalDate>>(emptyMap())
+    }
+    LaunchedEffect(context, manga.source, manga.url, manga.title) {
+        issueReleaseDates = withContext(Dispatchers.IO) {
+            InkShelf2IssueDates.fromCalendar(
+                manga.title,
+                InkShelf2ReleaseRadar.cached(context)?.issues.orEmpty(),
+            )
+        }
+    }
     val viewPrefs = remember(context) {
         context.applicationContext.getSharedPreferences(
             "inkshelf_2_issues_layout_v1",
@@ -1292,6 +1303,7 @@ internal fun InkShelf2DetailsScreen(
                         manga = manga,
                         chapter = chapter,
                         anchorIssueNumber = seriesAnchorIssue,
+                        releaseDates = issueReleaseDates,
                         modifier = modifier,
                         onClick = { onChapter(chapter) },
                         canDownload = canDownload && offlineChecked,
@@ -1317,6 +1329,7 @@ internal fun InkShelf2DetailsScreen(
                             manga = manga,
                             chapter = chapter,
                             anchorIssueNumber = seriesAnchorIssue,
+                            releaseDates = issueReleaseDates,
                             modifier = Modifier.weight(1f),
                             onClick = { onChapter(chapter) },
                             canDownload = canDownload && offlineChecked,
@@ -1338,6 +1351,7 @@ internal fun InkShelf2DetailsScreen(
                     manga = manga,
                     chapter = chapter,
                     anchorIssueNumber = seriesAnchorIssue,
+                    releaseDates = issueReleaseDates,
                     onClick = { onChapter(chapter) },
                     canDownload = canDownload && offlineChecked,
                     downloaded = chapter.id in downloadedChapterIds,
