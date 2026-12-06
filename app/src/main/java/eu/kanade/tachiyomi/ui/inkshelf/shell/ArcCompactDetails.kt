@@ -35,7 +35,9 @@ import androidx.compose.ui.platform.LocalDensity
 @Composable
 internal fun ArcCompactComicHero(image: Any?, title: String, subtitle: String, attribution: String,
     credits: String, onBack: () -> Unit, topActions: @Composable () -> Unit,
-    heroActions: @Composable () -> Unit, coverRevision: Long = 0L) {
+    heroActions: @Composable () -> Unit, coverRevision: Long = 0L,
+    onOpenCover: (() -> Unit)? = null,
+) {
     val background = InkShelf2Colors.Background
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         // Keep the upper artwork visible, but let the title and controls use
@@ -84,9 +86,12 @@ internal fun ArcCompactComicHero(image: Any?, title: String, subtitle: String, a
                         if (attribution.isNotBlank()) Text(attribution, color = InkShelf2Colors.AccentLight, fontSize = 11.sp)
                     }
                     key(coverRevision) {
-                        InkShelf2LoadingArtwork(model = image, contentDescription = "Cover of $title",
+                        ArcDetailCoverThumbnail(
+                            image = image,
+                            title = title,
                             modifier = Modifier.width(86.dp).aspectRatio(0.67f).clip(RoundedCornerShape(5.dp)),
-                            contentScale = ContentScale.Crop)
+                            onOpen = onOpenCover,
+                        )
                     }
                 }
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp)) {

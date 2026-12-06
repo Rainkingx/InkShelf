@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="arc_open_full_cover">Open full-screen cover</string>
+    <string name="arc_close_full_cover">Close cover</string>
+    <string name="arc_cover_of">Cover of %1$s</string>
+    <string name="arc_full_cover_unavailable">Cover couldn’t load</string>
+</resources>

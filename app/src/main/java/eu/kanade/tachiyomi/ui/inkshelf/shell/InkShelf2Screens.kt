@@ -619,6 +619,7 @@ internal fun InkShelf2DetailPage(
     refreshing: Boolean = false,
     onRefresh: (() -> Unit)? = null,
     coverRevision: Long = 0L,
+    onOpenCover: (() -> Unit)? = null,
     content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit,
 ) {
     val refreshState = rememberPullRefreshState(
@@ -636,7 +637,7 @@ internal fun InkShelf2DetailPage(
     ) {
         item {
             if (compactLayout) {
-                ArcCompactComicHero(imageModel, title, subtitle, attribution, creatorCredits, onBack, topActions, compactHeroActions, coverRevision)
+                ArcCompactComicHero(imageModel, title, subtitle, attribution, creatorCredits, onBack, topActions, compactHeroActions, coverRevision, onOpenCover)
             } else {
             val backdrop = InkShelf2Colors.Background
             Box(modifier = Modifier.fillMaxWidth()) {
@@ -685,14 +686,14 @@ internal fun InkShelf2DetailPage(
                         verticalAlignment = Alignment.Bottom,
                     ) {
                         key(coverRevision) {
-                            InkShelf2LoadingArtwork(
-                                model = imageModel,
-                                contentDescription = "Cover of $title",
+                            ArcDetailCoverThumbnail(
+                                image = imageModel,
+                                title = title,
+                                onOpen = onOpenCover,
                                 modifier = Modifier.size(
                                     if (compactComicHero) 94.dp else 100.dp,
                                     if (compactComicHero) 132.dp else 140.dp,
                                 ).clip(RoundedCornerShape(12.dp)),
-                                contentScale = ContentScale.Crop,
                             )
                         }
                         Column(
@@ -1078,9 +1079,16 @@ internal fun InkShelf2DetailsScreen(
     }
     val coverRevisions by ArcSeriesCoverRevisions.shared.revisions.collectAsState()
     val coverRevision = manga.id?.let { coverRevisions[it] } ?: 0L
+    var showFullCover by rememberSaveable(manga.source, manga.url) { mutableStateOf(false) }
+    if (showFullCover) {
+        key(coverRevision) {
+            ArcFullCoverViewer(manga, manga.title, onClose = { showFullCover = false })
+        }
+    }
     InkShelf2DetailPage(
         imageModel = manga,
         coverRevision = coverRevision,
+        onOpenCover = { showFullCover = true },
         title = manga.title,
         subtitle = manga.getGenres()?.take(3)?.joinToString(" • ").orEmpty(),
         attribution = if (sourceName.isNullOrBlank()) "Source not installed" else "Source: $sourceName",
