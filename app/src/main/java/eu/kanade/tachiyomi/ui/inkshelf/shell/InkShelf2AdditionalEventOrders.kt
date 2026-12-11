@@ -758,5 +758,88 @@ internal object InkShelf2AdditionalEventOrders {
             5|X-Men Legacy (2008)|218|/17498-x-men-legacy-2008.html|120760|
             6|Wolverine: Origins (2006-2010)|30|/31634-wolverine-origins-2006-2010.html|223850|
         """),
+        // Verified positions 1–21 on https://batcave.biz/event/day-of-judgment/ (4 Dec 2026).
+        // Website chapter IDs omitted: ARC resolves these issues via the installed source.
+        InkShelf2SavedEventOrders.Event("day-of-judgment", "Day of Judgment", "DC", 21, setOf(1, 7, 12, 16, 18), """
+            1|Day of Judgment (1999)|1|/37678-day-of-judgment-1999.html||
+            2|Anarky (1999)|7|/7920-anarky-1999.html||
+            3|Batman: Day of Judgment|Full|/9061-batman-day-of-judgment.html||
+            4|Green Lantern (1990)|118|/9262-green-lantern-1990.html||
+            5|Martian Manhunter (1998)|12|/20963-martian-manhunter-1998.html||
+            6|Young Justice (1998-2003)|14|/31975-young-justice-1998-2003.html||
+            7|Day of Judgment (1999)|2|/37678-day-of-judgment-1999.html||
+            8|Azrael: Agent of the Bat|58|/8728-azrael-agent-of-the-bat.html||
+            9|Hourman|8|/18291-hourman.html||
+            10|Impulse (1995)|54|/18600-impulse-1995.html||
+            11|Stars and S.T.R.I.P.E. (1999-2000)|4|/26252-stars-and-stripe-1999-2000.html||
+            12|Day of Judgment (1999)|3|/37678-day-of-judgment-1999.html||
+            13|Aquaman (1994 — 2001)|61|/8103-aquaman-1994.html||
+            14|Superboy (1994-2002)|68|/26592-superboy-1994-2002.html||
+            15|The Titans (1999-2003)|9|/29399-the-titans-1999-2003.html||
+            16|Day of Judgment (1999)|4|/37678-day-of-judgment-1999.html||
+            17|Supergirl (1996-2003)|38|/26618-supergirl-1996-2003.html||
+            18|Day of Judgment (1999)|5|/37678-day-of-judgment-1999.html||
+            19|Day of Judgment Secret Files|Full|/12830-day-of-judgment-secret-files.html||
+            20|Superman: The Man of Tomorrow (1995-1999)|15|/26812-superman-the-man-of-tomorrow-1995-1999.html||
+            21|JLA (1997)|35|/19116-jla-1997.html||
+        """),
+        // Verified positions 1–54 on https://batcave.biz/event/war-of-kings/ (4 Dec 2026).
+        // Website chapter IDs omitted: ARC resolves these issues via the installed source.
+        InkShelf2SavedEventOrders.Event("war-of-kings", "War of Kings", "Marvel", 54, setOf(28, 30, 33, 40, 42, 45), """
+            1|Guardians of the Galaxy (2008)|7|/16520-guardians-of-the-galaxy-2008.html||
+            2|Guardians of the Galaxy (2008)|8|/16520-guardians-of-the-galaxy-2008.html||
+            3|Guardians of the Galaxy (2008)|9|/16520-guardians-of-the-galaxy-2008.html||
+            4|Guardians of the Galaxy (2008)|10|/16520-guardians-of-the-galaxy-2008.html||
+            5|Guardians of the Galaxy (2008)|11|/16520-guardians-of-the-galaxy-2008.html||
+            6|Guardians of the Galaxy (2008)|12|/16520-guardians-of-the-galaxy-2008.html||
+            7|Secret Invasion: Inhumans (2008-2009)|1|/24920-secret-invasion-inhumans-2008-2009.html||
+            8|Secret Invasion: Inhumans (2008-2009)|2|/24920-secret-invasion-inhumans-2008-2009.html||
+            9|Secret Invasion: Inhumans (2008-2009)|3|/24920-secret-invasion-inhumans-2008-2009.html||
+            10|Secret Invasion: Inhumans (2008-2009)|4|/24920-secret-invasion-inhumans-2008-2009.html||
+            11|X-Men: Emperor Vulcan|1|/17602-x-men-emperor-vulcan.html||
+            12|X-Men: Emperor Vulcan|2|/17602-x-men-emperor-vulcan.html||
+            13|X-Men: Emperor Vulcan|3|/17602-x-men-emperor-vulcan.html||
+            14|X-Men: Emperor Vulcan|4|/17602-x-men-emperor-vulcan.html||
+            15|X-Men: Emperor Vulcan|5|/17602-x-men-emperor-vulcan.html||
+            16|War of Kings Saga (2009-)|Full|/30986-war-of-kings-saga-2009.html||
+            17|Secret Invasion: War of Kings (2009-)|Full|/24927-secret-invasion-war-of-kings-2009.html||
+            18|X-Men: Kingbreaker|1|/17630-x-men-kingbreaker.html||
+            19|X-Men: Kingbreaker|2|/17630-x-men-kingbreaker.html||
+            20|X-Men: Kingbreaker|3|/17630-x-men-kingbreaker.html||
+            21|X-Men: Kingbreaker|4|/17630-x-men-kingbreaker.html||
+            22|War of Kings: Warriors (2009)|1|/30990-war-of-kings-warriors-2009.html||
+            23|War of Kings: Warriors (2009)|2|/30990-war-of-kings-warriors-2009.html||
+            24|War of Kings: Darkhawk (2009-)|1|/30988-war-of-kings-darkhawk-2009.html||
+            25|War of Kings: Darkhawk (2009-)|2|/30988-war-of-kings-darkhawk-2009.html||
+            26|Nova (2007-2010)|22|/22862-nova-2007-2010.html||
+            27|Nova (2007-2010)|23|/22862-nova-2007-2010.html||
+            28|War of Kings (2009)|1|/30985-war-of-kings-2009.html||
+            29|Nova (2007-2010)|24|/22862-nova-2007-2010.html||
+            30|War of Kings (2009)|2|/30985-war-of-kings-2009.html||
+            31|Guardians of the Galaxy (2008)|13|/16520-guardians-of-the-galaxy-2008.html||
+            32|Guardians of the Galaxy (2008)|14|/16520-guardians-of-the-galaxy-2008.html||
+            33|War of Kings (2009)|3|/30985-war-of-kings-2009.html||
+            34|Guardians of the Galaxy (2008)|15|/16520-guardians-of-the-galaxy-2008.html||
+            35|War of Kings: Savage World of Skaar (2009-)|Full|/30989-war-of-kings-savage-world-of-skaar-2009.html||
+            36|War of Kings: Ascension (2009)|1|/30987-war-of-kings-ascension-2009.html||
+            37|War of Kings: Ascension (2009)|2|/30987-war-of-kings-ascension-2009.html||
+            38|Nova (2007-2010)|25|/22862-nova-2007-2010.html||
+            39|Nova (2007-2010)|26|/22862-nova-2007-2010.html||
+            40|War of Kings (2009)|4|/30985-war-of-kings-2009.html||
+            41|War of Kings: Ascension (2009)|3|/30987-war-of-kings-ascension-2009.html||
+            42|War of Kings (2009)|5|/30985-war-of-kings-2009.html||
+            43|War of Kings: Ascension (2009)|4|/30987-war-of-kings-ascension-2009.html||
+            44|Guardians of the Galaxy (2008)|16|/16520-guardians-of-the-galaxy-2008.html||
+            45|War of Kings (2009)|6|/30985-war-of-kings-2009.html||
+            46|Guardians of the Galaxy (2008)|17|/16520-guardians-of-the-galaxy-2008.html||
+            47|Nova (2007-2010)|27|/22862-nova-2007-2010.html||
+            48|Nova (2007-2010)|28|/22862-nova-2007-2010.html||
+            49|War of Kings: Who Will Rule? (2009-)|Full|/30994-war-of-kings-who-will-rule-2009.html||
+            50|Guardians of the Galaxy (2008)|18|/16520-guardians-of-the-galaxy-2008.html||
+            51|Guardians of the Galaxy (2008)|19|/16520-guardians-of-the-galaxy-2008.html||
+            52|Nova (2007-2010)|29|/22862-nova-2007-2010.html||
+            53|Nova (2007-2010)|30|/22862-nova-2007-2010.html||
+            54|Nova (2007-2010)|31|/22862-nova-2007-2010.html||
+        """),
     )
 }
