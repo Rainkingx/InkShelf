@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.collectAsState
@@ -641,6 +642,19 @@ class InkShelf2Activity : AppCompatActivity() {
                         add(ArcCollectibleCover.MAIN_EVENT)
                     }
                 })
+            }
+
+            var achievementSignals by remember { mutableIntStateOf(0) }
+            DisposableEffect(Unit) {
+                val stop = if (ArcAchievementShelf.enabled) {
+                    ArcAchievementShelf.listenForSignals(applicationContext) { achievementSignals++ }
+                } else null
+                onDispose { stop?.invoke() }
+            }
+            LaunchedEffect(shellForeground, welcomeOpen, coverReveal, achievementSignals) {
+                if (ArcAchievementShelf.enabled && shellForeground && !welcomeOpen && coverReveal == null) {
+                    awardCovers(ArcAchievementShelf.pending(applicationContext))
+                }
             }
 
             fun closeCoverReveal() {
@@ -1462,6 +1476,7 @@ class InkShelf2Activity : AppCompatActivity() {
                             when (cover) {
                                 ArcCollectibleCover.HULK -> openHulkChallenge()
                                 ArcCollectibleCover.COLLECTION -> openTab(InkShelf2Tab.DISCOVER)
+                                ArcCollectibleCover.OFFLINE, ArcCollectibleCover.ORIGIN -> openTab(InkShelf2Tab.LIBRARY)
                                 ArcCollectibleCover.EDITOR -> {
                                     openTab(InkShelf2Tab.GUIDES)
                                     libraryGuideId = null

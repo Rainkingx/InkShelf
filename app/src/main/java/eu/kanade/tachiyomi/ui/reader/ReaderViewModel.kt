@@ -26,6 +26,8 @@ import eu.kanade.tachiyomi.source.LocalSource
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.SourceManager
 import eu.kanade.tachiyomi.source.isIncognitoModeForSource
+import eu.kanade.tachiyomi.ui.inkshelf.shell.ArcAchievementShelf
+import eu.kanade.tachiyomi.ui.inkshelf.shell.ArcCollectibleCover
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.ui.manga.chapter.ChapterItem
@@ -124,6 +126,7 @@ class ReaderViewModel(
      * The time the chapter was started reading
      */
     private var chapterReadStartTime: Long? = null
+    private val finishedIssuesForAchievement = java.util.concurrent.ConcurrentHashMap.newKeySet<Long>()
 
     /**
      * Relay used when loading prev/next chapter needed to lock the UI (with a dialog).
@@ -520,6 +523,9 @@ class ReaderViewModel(
             )
         ) {
             selectedChapter.chapter.read = true
+            if (ArcAchievementShelf.enabled && !isIncognitoModeForSource(manga?.source, preferences)) {
+                selectedChapter.chapter.id?.let { finishedIssuesForAchievement.add(it) }
+            }
             updateTrackChapterAfterReading(selectedChapter)
             deleteChapterIfNeeded(selectedChapter)
             markDuplicateChaptersAsRead(selectedChapter)
@@ -655,6 +661,14 @@ class ReaderViewModel(
         db.inTransaction {
             saveChapterProgress(readerChapter)
             saveChapterHistory(readerChapter)
+        }
+        val id = readerChapter.chapter.id
+        if (ArcAchievementShelf.enabled && id != null && finishedIssuesForAchievement.remove(id) &&
+            readerChapter.chapter.read && !isIncognitoModeForSource(manga?.source, preferences)
+        ) {
+            runCatching {
+                ArcAchievementShelf.recordSignal(preferences.context, ArcCollectibleCover.ORIGIN)
+            }.onFailure { Timber.w(it, "Could not record reading achievement") }
         }
     }
 

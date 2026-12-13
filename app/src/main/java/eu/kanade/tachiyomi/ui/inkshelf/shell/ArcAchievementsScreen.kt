@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.ui.inkshelf.shell
 
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -53,6 +54,8 @@ internal enum class ArcCollectibleCover(val key: String, val title: String, val 
     COLLECTION("collection_v1", "The Collection Begins", "Add your first comic to the Library.", "collection"),
     EDITOR("editor_v1", "Editor-in-Chief", "Create an event and add its first issue.", "editor"),
     MAIN_EVENT("main_event_v1", "The Main Event", "Finish the Essential reading order for an event.", "main_event"),
+    OFFLINE("take_it_offline_v1", "Take It Offline", "Finish downloading an issue.", "offline"),
+    ORIGIN("origin_story_v1", "Origin Story", "Finish reading an issue.", "origin"),
     ;
 
     val artwork = "file:///android_asset/arc_" + asset + "_achievement_v1.webp"
@@ -72,8 +75,35 @@ internal object ArcAchievementShelf {
 
     fun recordEarned(context: Context, covers: List<ArcCollectibleCover>) {
         val edit = prefs(context).edit()
-        covers.forEach { edit.putBoolean(it.key, true) }
+        covers.forEach { edit.putBoolean(it.key, true).remove("pending_" + it.key) }
         edit.apply()
+    }
+
+    // Download and reader workers may finish while the ARC shell is paused or closed.
+    // Persist one boolean per cover; do not store a comic title, path or reading history.
+    fun recordSignal(context: Context, cover: ArcCollectibleCover) {
+        if (!enabled) return
+        val prefs = prefs(context)
+        val pending = "pending_" + cover.key
+        if (!prefs.getBoolean(cover.key, false) && !prefs.getBoolean(pending, false)) {
+            prefs.edit().putBoolean(pending, true).apply()
+        }
+    }
+
+    fun pending(context: Context): List<ArcCollectibleCover> {
+        val prefs = prefs(context)
+        return ArcCollectibleCover.entries.filter {
+            prefs.getBoolean("pending_" + it.key, false) && !prefs.getBoolean(it.key, false)
+        }
+    }
+
+    fun listenForSignals(context: Context, callback: () -> Unit): () -> Unit {
+        val prefs = prefs(context)
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key?.startsWith("pending_") == true) callback()
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        return { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
 
     fun showLogoHint(context: Context) = !prefs(context).getBoolean("logo_hint_seen", false)

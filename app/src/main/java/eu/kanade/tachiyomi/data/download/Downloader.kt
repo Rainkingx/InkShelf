@@ -53,6 +53,8 @@ import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
+import eu.kanade.tachiyomi.ui.inkshelf.shell.ArcAchievementShelf
+import eu.kanade.tachiyomi.ui.inkshelf.shell.ArcCollectibleCover
 import timber.log.Timber
 import uy.kohesive.injekt.injectLazy
 import java.io.BufferedOutputStream
@@ -768,6 +770,14 @@ class Downloader(
             } else {
                 Download.State.ERROR
             }
+        if (ArcAchievementShelf.enabled && download.status == Download.State.DOWNLOADED) {
+            // Only an actual committed folder/CBZ is eligible, not a queue or temporary file.
+            runCatching {
+                if (provider.findChapterDir(download.chapter, download.manga, download.source) != null) {
+                    ArcAchievementShelf.recordSignal(context, ArcCollectibleCover.OFFLINE)
+                }
+            }.onFailure { Timber.w(it, "Could not record download achievement") }
+        }
     }
 
     /**
