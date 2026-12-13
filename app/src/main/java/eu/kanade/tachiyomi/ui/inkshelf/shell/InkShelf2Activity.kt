@@ -348,12 +348,14 @@ class InkShelf2Activity : AppCompatActivity() {
             var settingsOpen by rememberSaveable { mutableStateOf(false) }
             var notificationsOpen by rememberSaveable { mutableStateOf(false) }
             var achievementsOpen by rememberSaveable { mutableStateOf(false) }
-            var hulkEarned by remember {
-                mutableStateOf(ArcAchievementShelf.enabled && ArcAchievementShelf.earned(applicationContext))
+            var earnedCovers by remember {
+                mutableStateOf(if (ArcAchievementShelf.enabled) ArcAchievementShelf.earned(applicationContext) else emptySet())
             }
+            var achievementLibrarySeen by remember { mutableStateOf(false) }
+            var achievementCreateRequested by rememberSaveable { mutableStateOf(false) }
             var hulkPreviewCount by rememberSaveable { mutableStateOf<Int?>(null) }
             var hulkPreviewRevealed by rememberSaveable { mutableStateOf(false) }
-            var hulkDialog by rememberSaveable { mutableStateOf<String?>(null) }
+            var coverReveal by rememberSaveable { mutableStateOf<String?>(null) }
             var radarOpen by rememberSaveable { mutableStateOf(false) }
             var sourceHubMode by rememberSaveable { mutableStateOf("Sources") }
             var updateAllExtensionsRequested by remember { mutableStateOf(false) }
@@ -583,6 +585,7 @@ class InkShelf2Activity : AppCompatActivity() {
                 settingsOpen = false
                 notificationsOpen = false
                 achievementsOpen = false
+                achievementCreateRequested = false
                 radarOpen = false
                 activeSourceId = null
                 selectedDay = null
@@ -608,24 +611,41 @@ class InkShelf2Activity : AppCompatActivity() {
                 }
             }
 
-            fun onHulkProgress(finished: Boolean) {
-                if (!ArcAchievementShelf.enabled || achievementsOpen) return
-                val previewCount = hulkPreviewCount
-                if (previewCount != null) {
-                    if (previewCount == ArcAchievementRequirements.HULK_COUNT && !hulkPreviewRevealed) {
-                        hulkPreviewRevealed = true
-                        hulkDialog = "preview"
-                    }
-                } else if (finished && !hulkEarned) {
-                    ArcAchievementShelf.recordEarned(applicationContext)
-                    hulkEarned = true
-                    hulkDialog = "earned"
+            fun awardCovers(candidates: List<ArcCollectibleCover>, reveal: Boolean = true) {
+                if (!ArcAchievementShelf.enabled) return
+                val newCovers = candidates.distinct().filterNot { it in earnedCovers }
+                if (newCovers.isEmpty()) return
+                ArcAchievementShelf.recordEarned(applicationContext, newCovers)
+                earnedCovers = earnedCovers + newCovers
+                if (reveal && coverReveal != "preview") {
+                    val pending = coverReveal.orEmpty().split(',').filter(String::isNotBlank)
+                    coverReveal = (pending + newCovers.map { it.key }).distinct().joinToString(",")
                 }
             }
 
-            fun closeHulkDialog() {
-                if (hulkDialog == "earned") ArcAchievementShelf.dismissLogoHint(applicationContext)
-                hulkDialog = null
+            fun onEventAchievementProgress(guide: InkShelf2Guide, order: List<InkShelf2GuideIssue>, readIds: Set<String>) {
+                if (!ArcAchievementShelf.enabled || achievementsOpen) return
+                val hulk = guide.batcaveSlug == ArcAchievementRequirements.HULK_SLUG
+                val previewCount = hulkPreviewCount
+                if (previewCount != null && hulk) {
+                    if (previewCount == ArcAchievementRequirements.HULK_COUNT && !hulkPreviewRevealed) {
+                        hulkPreviewRevealed = true
+                        coverReveal = "preview"
+                    }
+                    return
+                }
+                awardCovers(buildList {
+                    if (hulk && ArcAchievementRequirements.hulkFinished(order, readIds)) add(ArcCollectibleCover.HULK)
+                    if (guide.type == "CUSTOM" && order.isNotEmpty()) add(ArcCollectibleCover.EDITOR)
+                    if (guide.type != "CUSTOM" && ArcAchievementRequirements.essentialFinished(order, readIds)) {
+                        add(ArcCollectibleCover.MAIN_EVENT)
+                    }
+                })
+            }
+
+            fun closeCoverReveal() {
+                if (coverReveal != null && coverReveal != "preview") ArcAchievementShelf.dismissLogoHint(applicationContext)
+                coverReveal = null
             }
 
             fun openPulse(videos: Boolean = false) {
@@ -942,7 +962,16 @@ class InkShelf2Activity : AppCompatActivity() {
                 }
 
                 if (refreshedHome != null) home = refreshedHome
-                if (refreshedLibrary != null) library = refreshedLibrary
+                if (refreshedLibrary != null) {
+                    library = refreshedLibrary
+                    if (ArcAchievementShelf.enabled && libraryRows != null) {
+                        if (refreshedLibrary.isNotEmpty()) {
+                            // Existing collections earn the cover quietly on upgrade.
+                            awardCovers(listOf(ArcCollectibleCover.COLLECTION), reveal = achievementLibrarySeen && !welcomeOpen)
+                        }
+                        achievementLibrarySeen = true
+                    }
+                }
                 if (refreshedDiscover != null) discover = refreshedDiscover
 
                 if (!initialShellReady) {
@@ -1379,16 +1408,22 @@ class InkShelf2Activity : AppCompatActivity() {
                 )
             }
 
-            hulkDialog?.let { kind ->
-                ArcHulkUnlockDialog(
-                    preview = kind == "preview",
-                    teachLogo = ArcAchievementShelf.showLogoHint(applicationContext),
-                    onClose = { closeHulkDialog() },
-                    onViewCovers = {
-                        closeHulkDialog()
-                        achievementsOpen = true
-                    },
-                )
+            coverReveal?.let { keys ->
+                val preview = keys == "preview"
+                val covers = if (preview) listOf(ArcCollectibleCover.HULK)
+                    else keys.split(',').mapNotNull { ArcCollectibleCover.get(it) }
+                if (covers.isNotEmpty()) {
+                    ArcCoverUnlockDialog(
+                        covers = covers,
+                        preview = preview,
+                        teachLogo = ArcAchievementShelf.showLogoHint(applicationContext),
+                        onClose = { closeCoverReveal() },
+                        onViewCovers = {
+                            closeCoverReveal()
+                            achievementsOpen = true
+                        },
+                    )
+                }
             }
 
             InkShelf2Shell(
@@ -1420,10 +1455,24 @@ class InkShelf2Activity : AppCompatActivity() {
                 when {
                     ArcAchievementShelf.enabled && achievementsOpen -> ArcAchievementsScreen(
                         padding = padding,
-                        earned = hulkEarned,
+                        earned = earnedCovers,
                         previewCount = hulkPreviewCount,
                         onBack = { achievementsOpen = false },
-                        onReadChallenge = { openHulkChallenge() },
+                        onReadChallenge = { cover ->
+                            when (cover) {
+                                ArcCollectibleCover.HULK -> openHulkChallenge()
+                                ArcCollectibleCover.COLLECTION -> openTab(InkShelf2Tab.DISCOVER)
+                                ArcCollectibleCover.EDITOR -> {
+                                    openTab(InkShelf2Tab.GUIDES)
+                                    libraryGuideId = null
+                                    achievementCreateRequested = true
+                                }
+                                ArcCollectibleCover.MAIN_EVENT -> {
+                                    openTab(InkShelf2Tab.GUIDES)
+                                    libraryGuideId = null
+                                }
+                            }
+                        },
                         onPreview = { count ->
                             hulkPreviewCount = count
                             hulkPreviewRevealed = false
@@ -1888,7 +1937,9 @@ class InkShelf2Activity : AppCompatActivity() {
                         refreshEpoch = refreshEpoch,
                         prefetchedEventCovers = eventCoverUpdates,
                         onCatalogueVisibleChange = { eventCatalogueVisible = it },
-                        onHulkProgress = if (ArcAchievementShelf.enabled) ({ finished -> onHulkProgress(finished) }) else null,
+                        onAchievementProgress = if (ArcAchievementShelf.enabled) (::onEventAchievementProgress) else null,
+                        createRequested = achievementCreateRequested,
+                        onCreateRequestHandled = { achievementCreateRequested = false },
                         initialGuideId = libraryGuideId,
                         onCloseInitialGuide = {
                             pageState.removeState("events:$libraryGuideId")

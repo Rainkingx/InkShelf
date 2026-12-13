@@ -14,6 +14,19 @@ class InkShelf2BatCaveGuidesTest {
     private val events = InkShelf2BatCaveGuides.verified()
 
     @Test
+    fun mainEventAchievementIgnoresTieInsButRejectsAnEmptyOrUnavailablePath() {
+        val order = InkShelf2AdditionalEventOrders.events.single { it.slug == "world-war-hulk" }.entries.map { it.issue }
+        val essential = order.filter { it.isEssential }
+        val read = essential.map { it.id.toString() }.toSet()
+        assertTrue(ArcAchievementRequirements.essentialFinished(order, read))
+        assertFalse(ArcAchievementRequirements.essentialFinished(order, read - essential.first().id.toString()))
+        assertFalse(ArcAchievementRequirements.essentialFinished(order.filterNot { it.isEssential }, emptySet()))
+        assertFalse(ArcAchievementRequirements.essentialFinished(
+            order.map { if (it.id == essential.first().id) it.copy(sourceUnavailable = true) else it }, read,
+        ))
+    }
+
+    @Test
     fun hulkAchievementRequiresItsSevenExactEssentials() {
         val order = InkShelf2AdditionalEventOrders.events.single { it.slug == "world-war-hulk" }
             .entries.map { it.issue }

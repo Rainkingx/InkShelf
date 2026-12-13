@@ -48,18 +48,34 @@ import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
 import eu.kanade.tachiyomi.BuildConfig
 
+internal enum class ArcCollectibleCover(val key: String, val title: String, val requirement: String, asset: String) {
+    HULK("hulk_smash_v1", "Hulk Smash!", "Read all 7 Essential issues of World War Hulk.", "hulk"),
+    COLLECTION("collection_v1", "The Collection Begins", "Add your first comic to the Library.", "collection"),
+    EDITOR("editor_v1", "Editor-in-Chief", "Create an event and add its first issue.", "editor"),
+    MAIN_EVENT("main_event_v1", "The Main Event", "Finish the Essential reading order for an event.", "main_event"),
+    ;
+
+    val artwork = "file:///android_asset/arc_" + asset + "_achievement_v1.webp"
+
+    companion object {
+        fun get(key: String?) = entries.firstOrNull { it.key == key }
+    }
+}
+
 internal object ArcAchievementShelf {
     val enabled = BuildConfig.DEBUG && BuildConfig.FLAVOR == "dev"
-    const val HULK_ART = "file:///android_asset/arc_hulk_achievement_v1.webp"
-    const val HULK_TITLE = "Hulk Smash!"
-    const val HULK_REQUIREMENT = "Read all 7 Essential issues of World War Hulk."
     private fun prefs(context: Context) = context.applicationContext
         .getSharedPreferences("arc_achievement_covers_v1", Context.MODE_PRIVATE)
 
-    fun earned(context: Context) = prefs(context).getBoolean("hulk_smash_v1", false)
-    fun recordEarned(context: Context) {
-        prefs(context).edit().putBoolean("hulk_smash_v1", true).apply()
+    fun earned(context: Context): Set<ArcCollectibleCover> =
+        ArcCollectibleCover.entries.filterTo(mutableSetOf()) { prefs(context).getBoolean(it.key, false) }
+
+    fun recordEarned(context: Context, covers: List<ArcCollectibleCover>) {
+        val edit = prefs(context).edit()
+        covers.forEach { edit.putBoolean(it.key, true) }
+        edit.apply()
     }
+
     fun showLogoHint(context: Context) = !prefs(context).getBoolean("logo_hint_seen", false)
     fun dismissLogoHint(context: Context) {
         prefs(context).edit().putBoolean("logo_hint_seen", true).apply()
@@ -69,16 +85,20 @@ internal object ArcAchievementShelf {
 @Composable
 internal fun ArcAchievementsScreen(
     padding: PaddingValues,
-    earned: Boolean,
+    earned: Set<ArcCollectibleCover>,
     previewCount: Int?,
     onBack: () -> Unit,
-    onReadChallenge: () -> Unit,
+    onReadChallenge: (ArcCollectibleCover) -> Unit,
     onPreview: (Int?) -> Unit,
 ) {
-    val shownEarned = previewCount?.let { it == ArcAchievementRequirements.HULK_COUNT } ?: earned
-    var fullCover by rememberSaveable { mutableStateOf(false) }
-    if (fullCover && shownEarned) {
-        ArcFullCoverViewer(ArcAchievementShelf.HULK_ART, ArcAchievementShelf.HULK_TITLE) { fullCover = false }
+    val shownEarned = when (previewCount) {
+        null -> earned
+        ArcAchievementRequirements.HULK_COUNT -> earned + ArcCollectibleCover.HULK
+        else -> earned - ArcCollectibleCover.HULK
+    }
+    var fullCover by rememberSaveable { mutableStateOf<String?>(null) }
+    ArcCollectibleCover.get(fullCover)?.takeIf { it in shownEarned }?.let {
+        ArcFullCoverViewer(it.artwork, it.title) { fullCover = null }
     }
     LazyColumn(
         modifier = Modifier.fillMaxSize().inkShelf2Atmosphere(),
@@ -97,29 +117,36 @@ internal fun ArcAchievementsScreen(
                 InkShelf2PageHeading("Achievements")
             }
         }
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                val shape = RoundedCornerShape(12.dp)
-                Box(
-                    Modifier.widthIn(max = 195.dp).fillMaxWidth().aspectRatio(2f / 3f)
-                        .clip(shape)
-                        .border(1.dp, InkShelf2Colors.Border, shape)
-                        .clickable(
-                            role = Role.Button,
-                            onClickLabel = if (shownEarned) "View cover full-screen" else "Open World War Hulk",
-                        ) { if (shownEarned) fullCover = true else onReadChallenge() },
-                ) {
-                    ArcHulkCover(Modifier.fillMaxSize(), dimmed = !shownEarned)
-                    if (!shownEarned) {
-                        Text("Locked", color = Color.White, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.align(Alignment.BottomStart).padding(8.dp)
-                                .background(Color.Black.copy(alpha = 0.84f), RoundedCornerShape(6.dp))
-                                .padding(horizontal = 8.dp, vertical = 5.dp))
+        ArcCollectibleCover.entries.chunked(2).forEach { covers ->
+            item(key = covers.first().key) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    covers.forEach { cover ->
+                        val collected = cover in shownEarned
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            val shape = RoundedCornerShape(12.dp)
+                            Box(
+                                Modifier.fillMaxWidth().aspectRatio(2f / 3f)
+                                    .clip(shape)
+                                    .border(1.dp, InkShelf2Colors.Border, shape)
+                                    .clickable(
+                                        role = Role.Button,
+                                        onClickLabel = if (collected) "View cover full-screen" else "Open reading challenge",
+                                    ) { if (collected) fullCover = cover.key else onReadChallenge(cover) },
+                            ) {
+                                ArcCollectibleArtwork(cover, Modifier.fillMaxSize(), dimmed = !collected)
+                                if (!collected) {
+                                    Text("Locked", color = Color.White, fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.align(Alignment.BottomStart).padding(8.dp)
+                                            .background(Color.Black.copy(alpha = 0.84f), RoundedCornerShape(6.dp))
+                                            .padding(horizontal = 8.dp, vertical = 5.dp))
+                                }
+                            }
+                            Text(cover.title, color = InkShelf2Colors.Text, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text(if (collected) "Collected" else cover.requirement,
+                                color = InkShelf2Colors.Muted, fontSize = 12.sp)
+                        }
                     }
                 }
-                Text(ArcAchievementShelf.HULK_TITLE, color = InkShelf2Colors.Text, fontWeight = FontWeight.Bold)
-                Text(if (shownEarned) "Collected" else ArcAchievementShelf.HULK_REQUIREMENT,
-                    color = InkShelf2Colors.Muted, fontSize = 13.sp)
             }
         }
         item {
@@ -142,11 +169,11 @@ internal fun ArcAchievementsScreen(
 }
 
 @Composable
-private fun ArcHulkCover(modifier: Modifier, dimmed: Boolean = false) {
+private fun ArcCollectibleArtwork(cover: ArcCollectibleCover, modifier: Modifier, dimmed: Boolean = false) {
     val muted = remember { ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0.12f) }) }
     AsyncImage(
-        model = ArcAchievementShelf.HULK_ART,
-        contentDescription = ArcAchievementShelf.HULK_TITLE,
+        model = cover.artwork,
+        contentDescription = cover.title,
         modifier = modifier,
         contentScale = ContentScale.Fit,
         alpha = if (dimmed) 0.48f else 1f,
@@ -155,7 +182,8 @@ private fun ArcHulkCover(modifier: Modifier, dimmed: Boolean = false) {
 }
 
 @Composable
-internal fun ArcHulkUnlockDialog(
+internal fun ArcCoverUnlockDialog(
+    covers: List<ArcCollectibleCover>,
     preview: Boolean,
     teachLogo: Boolean,
     onClose: () -> Unit,
@@ -175,16 +203,21 @@ internal fun ArcHulkUnlockDialog(
         ) {
             Text(if (preview) "Preview · cover unlocked" else "Cover unlocked",
                 color = InkShelf2Colors.AccentLight, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-            ArcHulkCover(
+            ArcCollectibleArtwork(
+                covers.first(),
                 Modifier.widthIn(max = 224.dp).fillMaxWidth().aspectRatio(2f / 3f)
                     .graphicsLayer { scaleX = scale; scaleY = scale },
             )
+            if (covers.size > 1) {
+                Text("Also unlocked: " + covers.drop(1).joinToString { it.title },
+                    color = InkShelf2Colors.Muted, fontSize = 13.sp)
+            }
             InkShelf2ActionButton("View my covers", onClick = onViewCovers, modifier = Modifier.fillMaxWidth())
             if (teachLogo || preview) {
                 Text("Next time, tap the ARC logo to open your covers.",
                     color = InkShelf2Colors.Muted, fontSize = 13.sp)
             }
-            InkShelf2ActionButton("Back to Event Details", onClick = onClose, outlined = true,
+            InkShelf2ActionButton(if (preview || covers.first() == ArcCollectibleCover.HULK) "Back to Event Details" else "Keep browsing", onClick = onClose, outlined = true,
                 modifier = Modifier.fillMaxWidth())
         }
     }

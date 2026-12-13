@@ -104,7 +104,9 @@ internal fun InkShelf2GuidesScreen(
     downloadingGuideId: Int? = null,
     prefetchedEventCovers: Map<Int, String> = emptyMap(),
     onCatalogueVisibleChange: (Boolean) -> Unit = {},
-    onHulkProgress: ((Boolean) -> Unit)? = null,
+    onAchievementProgress: ((InkShelf2Guide, List<InkShelf2GuideIssue>, Set<String>) -> Unit)? = null,
+    createRequested: Boolean = false,
+    onCreateRequestHandled: () -> Unit = {},
 ) {
     val context = LocalContext.current
     var catalogueRevision by remember { mutableStateOf(0) }
@@ -113,7 +115,13 @@ internal fun InkShelf2GuidesScreen(
     val installed = remember(refreshEpoch, catalogueRevision, editorial) {
         InkShelf2PersonalEvents.catalogue(context)
     }
-    var createEvent by remember { mutableStateOf(false) }
+    var createEvent by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(createRequested) {
+        if (createRequested) {
+            createEvent = true
+            onCreateRequestHandled()
+        }
+    }
     val eventCovers = remember(refreshEpoch, catalogueRevision, prefetchedEventCovers, installed) {
         installed.mapNotNull { guide ->
             (InkShelf2GuidesData.cachedEventCover(context, guide) ?: prefetchedEventCovers[guide.id])
@@ -189,16 +197,13 @@ internal fun InkShelf2GuidesScreen(
         catalogue.firstOrNull { it.id == selectedGuide.id } ?: selectedGuide
     }
     if (selected != null) {
-        if (onHulkProgress != null && selected.batcaveSlug == ArcAchievementRequirements.HULK_SLUG) {
+        if (onAchievementProgress != null) {
             val eventProgress = progress[selected.id]
-            LaunchedEffect(progressReady, eventProgress, selected.id) {
+            LaunchedEffect(progressReady, eventProgress, selected.id, guideRevision, catalogueRevision) {
                 if (progressReady) {
                     val state = eventProgress ?: InkShelf2GuideProgress.EventState()
                     val readIds = InkShelf2GuideProgress.effectiveRead(context, selected.id, state)
-                    val finished = ArcAchievementRequirements.hulkFinished(
-                        InkShelf2PersonalEvents.order(context, selected), readIds,
-                    )
-                    onHulkProgress(finished)
+                    onAchievementProgress(selected, InkShelf2PersonalEvents.order(context, selected), readIds)
                 }
             }
         }

@@ -10,6 +10,11 @@ internal object ArcAchievementRequirements {
             .map { it.issue }.filter { it.id in hulkIds }.associateBy { it.id }
     }
 
+    fun essentialFinished(order: List<InkShelf2GuideIssue>, readIds: Set<String>): Boolean {
+        val essential = order.filter { it.isEssential }
+        return essential.isNotEmpty() && essential.all { !it.sourceUnavailable && it.id.toString() in readIds }
+    }
+
     fun hulkFinished(order: List<InkShelf2GuideIssue>, readIds: Set<String>): Boolean {
         if (required.size != HULK_COUNT) return false
         val actual = order.groupBy { it.id }
