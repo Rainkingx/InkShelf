@@ -72,6 +72,7 @@ internal class InkShelf2SourcesEngine {
         val results: List<SourceResult>,
         val searchedSources: Int,
         val failedSources: Int,
+        val pageableSources: Set<Long> = emptySet(),
     )
 
     /**
@@ -94,14 +95,17 @@ internal class InkShelf2SourcesEngine {
                 limiter.withPermit {
                     try {
                         val found = withTimeoutOrNull(sourceTimeoutMillis) {
-                            page(source, 1, query).comics
+                            page(source, 1, query)
                         }
-                        if (found == null) emptyList<SourceResult>() to true
-                        else found.take(35).map { SourceResult(it, source.name) } to false
+                        Triple(
+                            found?.comics.orEmpty().take(35).map { SourceResult(it, source.name) },
+                            found == null,
+                            source.id.takeIf { found?.hasMore == true },
+                        )
                     } catch (cancel: CancellationException) {
                         throw cancel
                     } catch (_: Exception) {
-                        emptyList<SourceResult>() to true
+                        Triple(emptyList<SourceResult>(), true, null)
                     }
                 }
             }
@@ -111,6 +115,7 @@ internal class InkShelf2SourcesEngine {
                 .distinctBy { "${it.manga.source}:${it.manga.url}" },
             searchedSources = responses.size,
             failedSources = responses.count { it.second },
+            pageableSources = responses.mapNotNull { it.third }.toSet(),
         )
     }
 

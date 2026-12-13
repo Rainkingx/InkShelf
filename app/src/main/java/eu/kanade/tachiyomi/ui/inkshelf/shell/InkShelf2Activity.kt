@@ -440,10 +440,12 @@ class InkShelf2Activity : AppCompatActivity() {
             // Character destinations belong to the shell, not to Home's composition.
             var characterId by rememberSaveable { mutableStateOf("") }
             var characterDirectoryOpen by rememberSaveable { mutableStateOf(false) }
+            var characterFromSearch by rememberSaveable { mutableStateOf(false) }
             val activeCharacter = ArcCharacters.characters.firstOrNull { it.id == characterId }
             fun closeCharacterRoutes() {
                 characterId = ""
                 characterDirectoryOpen = false
+                characterFromSearch = false
             }
             var selectedDiscoverShelf by rememberSaveable { mutableStateOf<String?>(null) }
             // Owned by the shell so reselecting the already-active Home tab
@@ -479,6 +481,7 @@ class InkShelf2Activity : AppCompatActivity() {
             fun captureReturnRoute(): () -> Unit {
                 val saved_tab = tab
                 val saved_characterId = characterId
+                val saved_characterFromSearch = characterFromSearch
                 val saved_characterDirectoryOpen = characterDirectoryOpen
                 val saved_selectedDiscoverShelf = selectedDiscoverShelf
                 val saved_selectedDay = selectedDay
@@ -510,6 +513,7 @@ class InkShelf2Activity : AppCompatActivity() {
                 return {
                     tab = saved_tab
                     characterId = saved_characterId
+                    characterFromSearch = saved_characterFromSearch
                     characterDirectoryOpen = saved_characterDirectoryOpen
                     selectedDiscoverShelf = saved_selectedDiscoverShelf
                     selectedDay = saved_selectedDay
@@ -742,6 +746,11 @@ class InkShelf2Activity : AppCompatActivity() {
                         InkShelf2DiscoverPager(source, sourcesEngine, latest = false)
                     else -> null
                 }
+            }
+            val curatedPager = remember(batCaveCatalogue, selectedDiscoverShelf) {
+                val terms = InkShelf2DiscoverCuration.seeAllSearchTerms(selectedDiscoverShelf.orEmpty())
+                if (batCaveCatalogue == null || terms.isEmpty()) null
+                else InkShelf2CuratedPager(batCaveCatalogue, sourcesEngine, terms)
             }
             // A result is emitted only by the event end-of-issue button.
             var eventAdvance by rememberSaveable { mutableStateOf<String?>(null) }
@@ -1326,7 +1335,12 @@ class InkShelf2Activity : AppCompatActivity() {
                     selected != null -> backFromComicDetails()
                     selectedDiscoverShelf != null -> selectedDiscoverShelf = null
                     selectedDay != null -> selectedDay = null
-                    tab == InkShelf2Tab.HOME && characterId.isNotBlank() -> characterId = ""
+                    tab == InkShelf2Tab.HOME && characterId.isNotBlank() -> {
+                        if (!characterFromSearch || !returnToPreviousRoute()) {
+                            characterId = ""
+                            characterFromSearch = false
+                        }
+                    }
                     tab == InkShelf2Tab.HOME && characterDirectoryOpen -> characterDirectoryOpen = false
                     activeSourceId != null -> activeSourceId = null
                     sourceHubOpen -> {
@@ -1822,6 +1836,7 @@ class InkShelf2Activity : AppCompatActivity() {
                         },
                         trendingRanks = trendingRank,
                         discoverPager = discoverPager,
+                        curatedPager = curatedPager,
                         loading = curatedLoading && selectedDiscoverShelf !in
                             setOf("New This Week", "Picks for You", "Trending Right Now"),
                         padding = padding,
@@ -1877,10 +1892,15 @@ class InkShelf2Activity : AppCompatActivity() {
                             character = activeCharacter,
                             padding = padding,
                             sources = enabledSources,
-                            onBack = { characterId = "" },
+                            onBack = {
+                                if (!characterFromSearch || !returnToPreviousRoute()) {
+                                    characterId = ""
+                                    characterFromSearch = false
+                                }
+                            },
                             onOpen = openComicDetails,
                             onSearch = { name -> openComicSearch(name) },
-                            backLabel = if (characterDirectoryOpen) "Characters" else "Home",
+                            backLabel = if (characterFromSearch) "Discover" else if (characterDirectoryOpen) "Characters" else "Home",
                         )
                     }
                     tab == InkShelf2Tab.HOME && characterDirectoryOpen -> pageState.SaveableStateProvider("characters") {
@@ -1932,7 +1952,22 @@ class InkShelf2Activity : AppCompatActivity() {
                     )
                     }
                     tab == InkShelf2Tab.DISCOVER -> pageState.SaveableStateProvider("discover:$discoverSearchSession") {
+                        val localEvents by InkShelf2EditorialEvents.snapshot.collectAsState()
+                        val searchableGuides = remember(localEvents, refreshEpoch) {
+                            InkShelf2PersonalEvents.catalogue(applicationContext)
+                        }
                         InkShelf2DiscoverScreen(
+                        searchableGuides = searchableGuides,
+                        onSearchGuide = { id ->
+                            openTab(InkShelf2Tab.GUIDES)
+                            libraryGuideId = id
+                            guideReadError = null
+                        },
+                        onSearchCharacter = { id ->
+                            openTab(InkShelf2Tab.HOME)
+                            characterId = id
+                            characterFromSearch = true
+                        },
                         searchSession = discoverSearchSession,
                         onReleaseRadar = { radarOpen = true },
                         onPulse = { openPulse() },

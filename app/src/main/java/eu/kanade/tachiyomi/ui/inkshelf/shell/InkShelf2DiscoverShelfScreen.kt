@@ -94,6 +94,57 @@ internal class InkShelf2DiscoverPager(
     }
 }
 
+internal class InkShelf2CuratedPager(
+    private val source: CatalogueSource,
+    private val engine: InkShelf2SourcesEngine,
+    private val terms: List<String>,
+) {
+    var comics by mutableStateOf<List<Manga>>(emptyList())
+        private set
+    var loading by mutableStateOf(false)
+        private set
+    var failed by mutableStateOf(false)
+        private set
+    private var cursor by mutableStateOf(0)
+    val hasMore: Boolean get() = cursor < terms.size
+
+    suspend fun loadNext(existing: List<Manga>) {
+        if (loading || !hasMore) return
+        loading = true
+        failed = false
+        try {
+            var lookups = 0
+            while (hasMore && lookups < 4) {
+                val term = terms[cursor]
+                if ((existing + comics).any { InkShelf2DiscoverCuration.exactShelfMatch(it, term) }) {
+                    cursor++
+                    continue
+                }
+                lookups++
+                val page = withTimeoutOrNull(5_000L) { engine.page(source, 1, term) }
+                if (page == null) {
+                    failed = true
+                    return
+                }
+                val candidates = page.comics.filter {
+                    it.url.isNotBlank() && InkShelf2DiscoverCuration.exactShelfMatch(it, term) &&
+                        !it.thumbnail_url.isNullOrBlank()
+                }
+                // Don't arbitrarily choose a volume if the source returns
+                // multiple exact-title editions for this editorial entry.
+                candidates.singleOrNull()?.let { comics = (comics + it).distinctBy { comic -> comic.url } }
+                cursor++
+            }
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            failed = true
+        } finally {
+            loading = false
+        }
+    }
+}
+
 /**
  * Full cached Discover shelf behind See All.
  * Unlike the on-page carousel this shows every currently available item
@@ -110,10 +161,11 @@ internal fun InkShelf2DiscoverShelfScreen(
     onOpen: (Manga) -> Unit,
     loading: Boolean = false,
     discoverPager: InkShelf2DiscoverPager? = null,
+    curatedPager: InkShelf2CuratedPager? = null,
 ) {
-    val sourceComics = discoverPager?.comics.orEmpty()
+    val sourceComics = discoverPager?.comics.orEmpty() + curatedPager?.comics.orEmpty()
     val results = remember(comics, sourceComics, discoverPager) {
-        if (discoverPager == null) {
+        if (discoverPager == null && curatedPager == null) {
             comics.filter { !it.thumbnail_url.isNullOrBlank() }.distinctBy { "${it.source}:${it.url}" }
         } else {
             (comics + sourceComics).distinctBy { "${it.source}:${it.url}" }
@@ -222,7 +274,7 @@ internal fun InkShelf2DiscoverShelfScreen(
             }
         }
 
-        if (results.isEmpty() && discoverPager == null) {
+        if (results.isEmpty() && discoverPager == null && curatedPager == null) {
             if (loading) InkShelf2SkeletonShelf("Preparing collection…")
             else InkShelf2EmptyShelf("No source-backed comics available for this shelf yet.")
         } else {
@@ -243,7 +295,7 @@ internal fun InkShelf2DiscoverShelfScreen(
                 }
                 ShelfFilterMenu("Sort", sortOrder, sortOptions) { sortOrder = it }
             }
-            if (visible.isEmpty() && !unfiltered && discoverPager?.hasMore != true) {
+            if (visible.isEmpty() && !unfiltered && discoverPager?.hasMore != true && curatedPager?.hasMore != true) {
                 InkShelf2EmptyShelf("No matches with these filters. Try another genre, year or publisher.")
             } else {
             LazyVerticalGrid(
@@ -293,6 +345,26 @@ internal fun InkShelf2DiscoverShelfScreen(
                 if (visible.isEmpty() && !unfiltered) {
                     item(key = "no-filter-matches", span = { GridItemSpan(maxLineSpan) }) {
                         InkShelf2EmptyShelf("No matches in the comics loaded so far. Load more or change filters.")
+                    }
+                }
+                if (curatedPager != null && (curatedPager.hasMore || results.isEmpty())) {
+                    item(key = "curated-more", span = { GridItemSpan(maxLineSpan) }) {
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            if (curatedPager.hasMore) {
+                                TextButton(
+                                    enabled = !curatedPager.loading,
+                                    onClick = { scope.launch { curatedPager.loadNext(results) } },
+                                ) {
+                                    Text(when {
+                                        curatedPager.loading -> "Checking BatCave…"
+                                        curatedPager.failed -> "Couldn’t check BatCave. Retry"
+                                        else -> "Find more picks on BatCave"
+                                    }, color = InkShelf2Colors.AccentLight)
+                                }
+                            } else {
+                                Text("No more matching picks found.", color = InkShelf2Colors.Muted)
+                            }
+                        }
                     }
                 }
                 if (discoverPager != null && (discoverPager.hasMore || results.isEmpty())) {

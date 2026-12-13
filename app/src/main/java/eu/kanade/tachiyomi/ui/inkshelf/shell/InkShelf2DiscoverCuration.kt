@@ -110,6 +110,38 @@ internal object InkShelf2DiscoverCuration {
         ),
     )
 
+    // More editorial candidates for the full shelf only. These are searched
+    // by title and accepted only when the enabled source returns that title.
+    private val seeAllTitles = mapOf(
+        "Critically Acclaimed" to listOf("Understanding Comics", "Astro City", "Gotham Central",
+            "Kingdom Come", "Black Hole", "From Hell", "Jimmy Corrigan", "March", "Asterios Polyp",
+            "The Many Deaths of Laila Starr", "Supergirl: Woman of Tomorrow", "Alias"),
+        "Hidden Gems" to listOf("The Spire", "The Good Asian", "The Weatherman",
+            "Little Bird", "Coda", "Kaya", "The Autumnal", "Reckless", "Local Man", "Rogue Sun",
+            "Harrow County", "Black Hammer"),
+        "Marvel Universe" to listOf("Marvels", "Daredevil: Born Again", "Spider-Man: Blue",
+            "The Death of Captain Marvel", "Silver Surfer: Requiem", "X-Men: God Loves, Man Kills"),
+        "DC Universe" to listOf("Kingdom Come", "Gotham Central", "Superman: For All Seasons",
+            "Wonder Woman: Dead Earth", "Green Arrow: The Longbow Hunters", "DC: The New Frontier"),
+        "Indie Spotlight" to listOf("Black Hammer", "East of West", "Coda", "Local Man", "The Good Asian", "Chew"),
+        "Horror" to listOf("Harrow County", "The Autumnal", "Wytches", "Gideon Falls", "Outcast", "Infidel"),
+        "Sci-Fi" to listOf("Descender", "Black Science", "The Weatherman", "Invisible Kingdom", "Decorum", "Sentient"),
+        "Fantasy" to listOf("Monstress", "Kaya", "Coda", "Die", "Once and Future", "The Hunger and the Dusk"),
+        "Mystery & Crime" to listOf("The Good Asian", "Gotham Central", "The Fade Out", "Reckless", "Scalped", "Criminal"),
+        "X-Men Essentials" to listOf("House of X", "Powers of X", "X-Men: Grand Design",
+            "X-Men: God Loves, Man Kills", "Astonishing X-Men", "X-Men: Red"),
+        "Cosmic Epics" to listOf("Annihilation", "Annihilation: Conquest",
+            "Silver Surfer: Requiem", "The Infinity Gauntlet", "The Thanos Imperative", "The Last Annihilation"),
+        "Browse All" to listOf("Astro City", "The Good Asian", "The Weatherman", "Harrow County",
+            "Coda", "Kingdom Come", "Silver Surfer: Requiem", "Local Man"),
+    )
+
+    fun seeAllSearchTerms(shelf: String): List<String> = seeAllTitles[shelf].orEmpty()
+    fun exactShelfMatch(comic: Manga, title: String): Boolean {
+        val actual = titleKey(comic).replace(" and ", " ")
+        return actual == normalized(title).replace(" and ", " ")
+    }
+
     fun identity(comic: Manga): String = "${comic.source}:${comic.url}"
     private fun normalized(text: String): String =
         text.lowercase(Locale.ROOT).replace(punctuation, " ").trim()

@@ -100,6 +100,9 @@ private data class DiscoverPreviews(
 @Composable
 internal fun InkShelf2DiscoverScreen(
     searchSession: Int = 0,
+    searchableGuides: List<InkShelf2Guide>,
+    onSearchGuide: (Int) -> Unit,
+    onSearchCharacter: (String) -> Unit,
     discover: InkShelf2Engine.Discover?,
     curatedShelves: List<InkShelf2DiscoverCuration.Shelf>,
     padding: PaddingValues,
@@ -134,6 +137,9 @@ internal fun InkShelf2DiscoverScreen(
     var searchRetry by remember { mutableStateOf(0) }
     var error by remember { mutableStateOf<String?>(null) }
     var found by remember { mutableStateOf<InkShelf2SourcesEngine.GlobalSearchResults?>(null) }
+    var morePages by remember { mutableStateOf<Map<Long, Int>>(emptyMap()) }
+    var loadingMoreSource by remember { mutableStateOf<Long?>(null) }
+    var moreSearchError by remember { mutableStateOf<Long?>(null) }
     var refreshingPicks by remember { mutableStateOf(false) }
     var picksMessage by remember { mutableStateOf<String?>(null) }
     var autoAttempted by remember { mutableStateOf(false) }
@@ -266,12 +272,16 @@ internal fun InkShelf2DiscoverScreen(
         searching = true
         found = null
         foundQuery = ""
+        morePages = emptyMap()
+        loadingMoreSource = null
+        moreSearchError = null
         error = null
         try {
             val completedQuery = activeQuery
             val results = engine.searchAcross(sources, completedQuery)
             found = results
             foundQuery = completedQuery
+            morePages = results.pageableSources.associateWith { 2 }
         } catch (failure: Exception) {
             // Cancellation is managed by LaunchedEffect when a new query arrives.
             if (failure is kotlinx.coroutines.CancellationException) throw failure
@@ -279,6 +289,38 @@ internal fun InkShelf2DiscoverScreen(
             error = "Check your connection and try searching again."
         } finally {
             searching = false
+        }
+    }
+
+    LaunchedEffect(loadingMoreSource, foundQuery, query, sourceIds) {
+        val id = loadingMoreSource ?: return@LaunchedEffect
+        val currentQuery = foundQuery
+        try {
+            if (currentQuery.isBlank() || query.trim() != currentQuery) return@LaunchedEffect
+            val source = sources.firstOrNull { it.id == id } ?: return@LaunchedEffect
+            val page = morePages[id] ?: return@LaunchedEffect
+            moreSearchError = null
+            val next = kotlinx.coroutines.withTimeoutOrNull(12_000L) {
+                engine.page(source, page, currentQuery)
+            }
+            if (next == null) {
+                moreSearchError = id
+                return@LaunchedEffect
+            }
+            val previous = found ?: return@LaunchedEffect
+            val combined = (previous.results + next.comics.map {
+                InkShelf2SourcesEngine.SourceResult(it, source.name)
+            }).distinctBy { "${it.manga.source}:${it.manga.url}" }
+            found = previous.copy(results = combined)
+            morePages = if (next.hasMore && combined.size > previous.results.size) {
+                morePages + (id to (page + 1))
+            } else morePages - id
+        } catch (cancel: kotlinx.coroutines.CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            moreSearchError = id
+        } finally {
+            loadingMoreSource = null
         }
     }
 
@@ -618,6 +660,42 @@ internal fun InkShelf2DiscoverScreen(
                     }
                 }
             }
+            if (guideIssueTarget == null && query.trim().length >= 2) {
+                item(key = "related-catalogue-results") {
+                    val term = query.trim()
+                    val events = remember(term, searchableGuides) {
+                        arcRelatedMatches(term, searchableGuides.filter { it.type == "EVENT" }) {
+                            listOf(it.name)
+                        }
+                    }
+                    val characters = remember(term) {
+                        arcRelatedMatches(term, ArcCharacters.characters) {
+                            listOf(it.name, it.query) + it.exactNames + it.aliases.split('·')
+                        }
+                    }
+                    val guides = remember(term, searchableGuides) {
+                        arcRelatedMatches(term, searchableGuides.filter { it.type != "EVENT" }) {
+                            listOf(it.name)
+                        }
+                    }
+                    val spotlights = remember(term, spotlightEvents) {
+                        arcRelatedMatches(term, spotlightEvents) {
+                            listOf(it.title) + it.series.map { comic -> comic.title }
+                        }
+                    }
+                    if (events.isNotEmpty() || characters.isNotEmpty() ||
+                        guides.isNotEmpty() || spotlights.isNotEmpty()
+                    ) {
+                        Column(Modifier.padding(horizontal = 16.dp)) {
+                            ArcRelatedResultRow("Events", events.map { it.name to { onSearchGuide(it.id) } })
+                            ArcRelatedResultRow("Characters", characters.map { it.name to { onSearchCharacter(it.id) } })
+                            ArcRelatedResultRow("Reading guides",
+                                (guides.map { guide -> guide.name to { onSearchGuide(guide.id) } } +
+                                    spotlights.map { spotlight -> spotlight.title to { activeSpotlightId = spotlight.id } }).take(6))
+                        }
+                    }
+                }
+            }
             val comics = found?.results.orEmpty()
             val matchingComics = comics.filter { result ->
                 (sourceFilter == null || result.manga.source == sourceFilter) &&
@@ -777,6 +855,31 @@ internal fun InkShelf2DiscoverScreen(
                         }
                     }
                     repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+            if (guideIssueTarget == null && foundQuery == query.trim()) {
+                val pageable = sources.filter { it.id in morePages && (sourceFilter == null || it.id == sourceFilter) }
+                    .sortedByDescending { it.name.contains("batcave", ignoreCase = true) }
+                if (pageable.isNotEmpty()) {
+                    item(key = "load-more-search-results") {
+                        LazyRow(contentPadding = PaddingValues(horizontal = 12.dp)) {
+                            items(pageable, key = { it.id }) { source ->
+                                TextButton(
+                                    enabled = loadingMoreSource == null && !searching,
+                                    onClick = { loadingMoreSource = source.id },
+                                ) {
+                                    Text(
+                                        when (source.id) {
+                                            loadingMoreSource -> "Loading…"
+                                            moreSearchError -> "Retry ${source.name}"
+                                            else -> "More from ${source.name}"
+                                        },
+                                        color = InkShelf2Colors.AccentLight,
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
             if (guideIssueTarget != null && otherEditions.isNotEmpty()) {
@@ -1178,5 +1281,39 @@ private fun ArcSearchFilters(
             }
         }
         Text("Showing $count of ${results.size} results", color = InkShelf2Colors.Muted, fontSize = 12.sp)
+    }
+}
+
+
+private val arcRelatedPunctuation = Regex("""[^\p{L}\p{N}]+""")
+private fun arcRelatedKey(value: String): String =
+    value.lowercase(java.util.Locale.ROOT).replace(arcRelatedPunctuation, " ").trim()
+
+internal fun <T> arcRelatedMatches(query: String, candidates: List<T>, names: (T) -> List<String>): List<T> {
+    val key = arcRelatedKey(query)
+    if (key.length < 2) return emptyList()
+    return candidates.mapNotNull { candidate ->
+        val score = names(candidate).maxOfOrNull { label ->
+            val name = arcRelatedKey(label)
+            when {
+                key == name -> 3
+                name.startsWith("$key ") -> 2
+                " $key " in " $name " -> 1
+                else -> 0
+            }
+        } ?: 0
+        if (score == 0) null else candidate to score
+    }.sortedByDescending { it.second }.take(6).map { it.first }
+}
+
+@Composable
+private fun ArcRelatedResultRow(title: String, options: List<Pair<String, () -> Unit>>) {
+    if (options.isEmpty()) return
+    Text(title, color = InkShelf2Colors.Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        items(options) { (label, open) ->
+            FilterChip(selected = false, onClick = open,
+                label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) })
+        }
     }
 }
