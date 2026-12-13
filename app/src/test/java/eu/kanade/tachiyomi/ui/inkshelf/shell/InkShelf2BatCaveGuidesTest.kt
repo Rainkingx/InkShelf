@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.inkshelf.shell
 
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -10,6 +11,49 @@ import org.junit.Test
  * November 2026. They validate mapping rules, not live website availability.
  */
 class InkShelf2BatCaveGuidesTest {
+    private val events = InkShelf2BatCaveGuides.verified()
+
+    @Test
+    fun spotlightStaysPutForTheDayButAllThreeSlotsRotateTomorrow() {
+        val today = LocalDate.of(2026, 12, 13)
+        val custom = events.first().copy(id = Int.MIN_VALUE, type = "CUSTOM")
+        val unverified = events.first().copy(id = Int.MIN_VALUE + 1, batcaveSlug = null)
+        val spotlight = InkShelf2EventTimeline.spotlight(events + custom + unverified, today)
+        assertEquals(3, spotlight.size)
+        assertEquals(3, spotlight.map { it.id }.distinct().size)
+        assertEquals(spotlight, InkShelf2EventTimeline.spotlight(events.reversed(), today))
+        assertTrue(spotlight.all { it.id != custom.id && it.id != unverified.id })
+        assertEquals(listOf("Marvel", "DC"), spotlight.take(2).map { it.publisher })
+        assertTrue(spotlight.take(2).all { InkShelf2GuidesData.publicationYear(it)!! >= 2015 })
+        assertTrue(InkShelf2GuidesData.publicationYear(spotlight.last())!! < 2015)
+        val tomorrow = InkShelf2EventTimeline.spotlight(events, today.plusDays(1))
+        assertTrue(spotlight.zip(tomorrow).all { (first, next) -> first.id != next.id })
+    }
+
+    @Test
+    fun spotlightVisitsEveryModernPublisherPickBeforeRepeating() {
+        val today = LocalDate.of(2026, 12, 13)
+        listOf("Marvel", "DC").forEachIndexed { slot, publisher ->
+            val poolSize = events.count {
+                it.publisher == publisher && (InkShelf2GuidesData.publicationYear(it) ?: 0) >= 2015
+            }
+            assertTrue(poolSize > 1)
+            val picks = (0..poolSize).map {
+                InkShelf2EventTimeline.spotlight(events, today.plusDays(it.toLong()))[slot].id
+            }
+            assertEquals(poolSize, picks.dropLast(1).distinct().size)
+            assertEquals(picks.first(), picks.last())
+        }
+    }
+
+    @Test
+    fun sparseCatalogueDoesNotDuplicateItsOnlyClassic() {
+        val today = LocalDate.of(2026, 12, 13)
+        val classic = events.first { (InkShelf2GuidesData.publicationYear(it) ?: 9999) < 2015 }
+        assertEquals(listOf(classic), InkShelf2EventTimeline.spotlight(listOf(classic, classic), today))
+        assertTrue(InkShelf2EventTimeline.spotlight(emptyList(), today).isEmpty())
+    }
+
     @Test
     fun catalogueFindsEventsButNotNavigationLinks() {
         val html = """

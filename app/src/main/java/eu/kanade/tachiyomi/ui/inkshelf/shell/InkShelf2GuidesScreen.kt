@@ -270,11 +270,7 @@ internal fun InkShelf2GuidesScreen(
     ).filter { it.second.isNotEmpty() }
     val shelfItems = shelves.firstOrNull { it.first == shelf }?.second.orEmpty()
     val gridItems = if (shelf != null) shelfItems else matching
-    val regularSpotlight = InkShelf2EventTimeline.spotlight(catalogue)
-    val spotlight = if (InkShelf2Themes.eventSkin != null) {
-        (catalogue.filter { it.name.contains("Secret Wars", ignoreCase = true) }.take(1) +
-            regularSpotlight).distinctBy { it.id }.take(regularSpotlight.size.coerceAtLeast(1))
-    } else regularSpotlight
+    val spotlight = InkShelf2EventTimeline.spotlight(catalogue)
     val showShelves = !browsing && !timeline && shelf == null
     LaunchedEffect(finding, activeFilter, shelf, timeline) { shown = 8 }
 
