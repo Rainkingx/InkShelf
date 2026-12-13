@@ -1237,7 +1237,23 @@ class BrowseController :
                         refreshSeed = pendingPickedForYouRefreshSeed,
                     ).take(9 - preferred.size)
                 } else emptyList()
-                val selectedCandidates = preferred + older
+                val previewCandidates = preferred + older
+                val previewTitles = previewCandidates.map {
+                    normalizePickedForYouTitle(it.manga.title)
+                }.toSet()
+                // Reuse already scored candidates for See all. Additional choices
+                // need a direct, creator, or reading-path match; don't add more
+                // wildcards just to hit a card count.
+                val moreKinds = setOf(
+                    RecommendationKind.DIRECT_MATCH,
+                    RecommendationKind.CREATOR_CONNECTION,
+                    RecommendationKind.NEXT_STEP,
+                )
+                val more = pools.unseen.asSequence().filter { candidate ->
+                    candidate.score > 0 && candidate.kind in moreKinds &&
+                        normalizePickedForYouTitle(candidate.manga.title) !in previewTitles
+                }.take(6).toList()
+                val selectedCandidates = previewCandidates + more
 
                 val picks =
                     selectedCandidates
@@ -1254,7 +1270,7 @@ class BrowseController :
 
                     discoverCacheContext?.let { appContext ->
                         InkShelfDiscoverCache.save(appContext, InkShelfDiscoverCache.Section.PICKED_FOR_YOU, picks)
-                        InkShelfRecommendationHistory.record(appContext, picks)
+                        InkShelfRecommendationHistory.record(appContext, picks.take(9))
                     }
                 }
 

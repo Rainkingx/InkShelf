@@ -336,7 +336,7 @@ internal fun InkShelf2DiscoverScreen(
         remember(discover, enabledSourceIds, curatedShelves) {
             val previews = InkShelf2SourceBalance.PreviewRotation()
             val newestCards = previews.select(newest, 20, { it }, preserveOrder = true)
-            val personalCards = previews.select(personalPicks, 9, { it.manga })
+            val personalCards = previews.select(personalPicks.take(9), 9, { it.manga })
             val acclaimedCards = previews.select(acclaimed?.comics.orEmpty(), 12, { it })
             val hiddenCards = hiddenGems?.comics.orEmpty().take(12)
             val trendingCards = previews.select(trending, 20, { it })

@@ -50,10 +50,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 
-internal class InkShelf2WeeklyPager(
+internal class InkShelf2DiscoverPager(
     private val source: CatalogueSource,
     private val engine: InkShelf2SourcesEngine,
+    private val latest: Boolean,
 ) {
+    val sourceLabel = if (latest) "BatCave latest" else "Popular on BatCave"
     var comics by mutableStateOf<List<Manga>>(emptyList())
         private set
     var loading by mutableStateOf(false)
@@ -70,7 +72,7 @@ internal class InkShelf2WeeklyPager(
         failed = false
         try {
             val page = withTimeoutOrNull(12_000L) {
-                engine.page(source, nextPage, query = "", latest = true)
+                engine.page(source, nextPage, query = "", latest = latest)
             }
             if (page == null) {
                 failed = true
@@ -107,11 +109,11 @@ internal fun InkShelf2DiscoverShelfScreen(
     onBack: () -> Unit,
     onOpen: (Manga) -> Unit,
     loading: Boolean = false,
-    weeklyPager: InkShelf2WeeklyPager? = null,
+    discoverPager: InkShelf2DiscoverPager? = null,
 ) {
-    val sourceComics = weeklyPager?.comics.orEmpty()
-    val results = remember(comics, sourceComics, weeklyPager) {
-        if (weeklyPager == null) {
+    val sourceComics = discoverPager?.comics.orEmpty()
+    val results = remember(comics, sourceComics, discoverPager) {
+        if (discoverPager == null) {
             comics.filter { !it.thumbnail_url.isNullOrBlank() }.distinctBy { "${it.source}:${it.url}" }
         } else {
             (comics + sourceComics).distinctBy { "${it.source}:${it.url}" }
@@ -163,8 +165,8 @@ internal fun InkShelf2DiscoverShelfScreen(
 
     val unfiltered = genreFilter == "Any genre" && yearFilter == "Any year" &&
         publisherFilter == "Any publisher"
-    LaunchedEffect(weeklyPager, gridState, unfiltered) {
-        val pager = weeklyPager ?: return@LaunchedEffect
+    LaunchedEffect(discoverPager, gridState, unfiltered) {
+        val pager = discoverPager ?: return@LaunchedEffect
         if (!unfiltered) return@LaunchedEffect
         snapshotFlow {
             val layout = gridState.layoutInfo
@@ -214,10 +216,13 @@ internal fun InkShelf2DiscoverShelfScreen(
                     color = InkShelf2Colors.Muted,
                     fontSize = 12.sp,
                 )
+                if (discoverPager != null && title == "Trending Right Now") {
+                    Text("${discoverPager.sourceLabel} after ARC’s picks", color = InkShelf2Colors.Muted, fontSize = 11.sp)
+                }
             }
         }
 
-        if (results.isEmpty() && weeklyPager == null) {
+        if (results.isEmpty() && discoverPager == null) {
             if (loading) InkShelf2SkeletonShelf("Preparing collection…")
             else InkShelf2EmptyShelf("No source-backed comics available for this shelf yet.")
         } else {
@@ -238,7 +243,7 @@ internal fun InkShelf2DiscoverShelfScreen(
                 }
                 ShelfFilterMenu("Sort", sortOrder, sortOptions) { sortOrder = it }
             }
-            if (visible.isEmpty() && !unfiltered) {
+            if (visible.isEmpty() && !unfiltered && discoverPager?.hasMore != true) {
                 InkShelf2EmptyShelf("No matches with these filters. Try another genre, year or publisher.")
             } else {
             LazyVerticalGrid(
@@ -285,25 +290,30 @@ internal fun InkShelf2DiscoverShelfScreen(
                             }
                     }
                 }
-                if (weeklyPager != null && (weeklyPager.hasMore || results.isEmpty())) {
+                if (visible.isEmpty() && !unfiltered) {
+                    item(key = "no-filter-matches", span = { GridItemSpan(maxLineSpan) }) {
+                        InkShelf2EmptyShelf("No matches in the comics loaded so far. Load more or change filters.")
+                    }
+                }
+                if (discoverPager != null && (discoverPager.hasMore || results.isEmpty())) {
                     item(key = "weekly-more", span = { GridItemSpan(maxLineSpan) }) {
                         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            if (weeklyPager.hasMore) {
+                            if (discoverPager.hasMore) {
                                 TextButton(
-                                    enabled = !weeklyPager.loading,
-                                    onClick = { scope.launch { weeklyPager.loadNext() } },
+                                    enabled = !discoverPager.loading,
+                                    onClick = { scope.launch { discoverPager.loadNext() } },
                                 ) {
                                     Text(
                                         when {
-                                            weeklyPager.loading -> "Loading from BatCave…"
-                                            weeklyPager.failed -> "Couldn’t load more. Retry"
+                                            discoverPager.loading -> "Loading from BatCave…"
+                                            discoverPager.failed -> "Couldn’t load more. Retry"
                                             else -> "Load more from BatCave"
                                         },
                                         color = InkShelf2Colors.AccentLight,
                                     )
                                 }
                             } else {
-                                Text("No recent comics returned by BatCave.", color = InkShelf2Colors.Muted)
+                                Text("No comics returned by BatCave.", color = InkShelf2Colors.Muted)
                             }
                         }
                     }

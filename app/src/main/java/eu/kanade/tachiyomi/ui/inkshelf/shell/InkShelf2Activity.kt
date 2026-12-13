@@ -726,12 +726,22 @@ class InkShelf2Activity : AppCompatActivity() {
                     it.id.toString() !in hiddenSources && it.id !in pausedIds
             }
             val enabledSourceIds = enabledSources.map { it.id }.toSet()
-            val weeklySource = enabledSources.firstOrNull {
-                it.supportsLatest && it.name.contains("batcave", ignoreCase = true)
+            val batCaveCatalogue = enabledSources.firstOrNull {
+                it.name.contains("batcave", ignoreCase = true)
             }
-            val weeklyPager = remember(weeklySource, selectedDiscoverShelf == "New This Week") {
-                weeklySource?.takeIf { selectedDiscoverShelf == "New This Week" }
-                    ?.let { InkShelf2WeeklyPager(it, sourcesEngine) }
+            val liveShelf = selectedDiscoverShelf?.takeIf {
+                it == "New This Week" || it == "Trending Right Now"
+            }
+            val discoverPager = remember(batCaveCatalogue, liveShelf) {
+                val source = batCaveCatalogue
+                when {
+                    source == null -> null
+                    liveShelf == "New This Week" && source.supportsLatest ->
+                        InkShelf2DiscoverPager(source, sourcesEngine, latest = true)
+                    liveShelf == "Trending Right Now" ->
+                        InkShelf2DiscoverPager(source, sourcesEngine, latest = false)
+                    else -> null
+                }
             }
             // A result is emitted only by the event end-of-issue button.
             var eventAdvance by rememberSaveable { mutableStateOf<String?>(null) }
@@ -1811,7 +1821,7 @@ class InkShelf2Activity : AppCompatActivity() {
                             }?.reasons.orEmpty()
                         },
                         trendingRanks = trendingRank,
-                        weeklyPager = weeklyPager,
+                        discoverPager = discoverPager,
                         loading = curatedLoading && selectedDiscoverShelf !in
                             setOf("New This Week", "Picks for You", "Trending Right Now"),
                         padding = padding,
