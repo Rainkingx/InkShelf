@@ -32,6 +32,38 @@ class InkShelf2BatCaveGuidesTest {
     }
 
     @Test
+    fun yearOneAndNewPublisherCoversAcceptOnlyDefinedRuns() {
+        fun issue(number: Int) = eu.kanade.tachiyomi.data.database.models.Chapter.create().apply {
+            name = "Issue #" + number
+            url = "/issue/" + number
+            read = true
+        }
+
+        val fourParts = (1..4).map(::issue)
+        val yearOne = ArcSeriesAchievement.BATMAN
+        assertEquals("Batman: Year One", yearOne.searchQuery)
+        assertTrue(yearOne.finished("Batman: Year One (1987)", fourParts))
+        assertTrue(yearOne.finished("Batman: Year One (1987)", (404..407).map(::issue)))
+        assertFalse(yearOne.finished("Batman and Robin: Year One (2024)", fourParts))
+        assertFalse(yearOne.finished("Batman: Year One (1987)", fourParts.take(1)))
+        val trade = listOf(issue(1).apply { name = "TPB" })
+        assertTrue(yearOne.finished("Batman: Year One (1987)", trade))
+        assertFalse(yearOne.finished("Batman (1940)", trade))
+        assertFalse(yearOne.finished("Batman: Year One (1987)", trade.onEach { it.read = false }))
+        assertFalse(yearOne.finished("Batman (1940)", fourParts))
+        assertTrue(ArcSeriesAchievement.HELLBOY.finished("Hellboy: Seed of Destruction (1994)", fourParts))
+        assertFalse(ArcSeriesAchievement.HELLBOY.finished("Hellboy (1994)", fourParts))
+        assertTrue(ArcSeriesAchievement.INVINCIBLE.finished("Invincible (2003)", fourParts))
+        assertFalse(ArcSeriesAchievement.INVINCIBLE.finished("Invincible Universe (2003)", fourParts))
+        val progs = (376..385).map { number -> issue(number).apply { name = "Prog " + number } }
+        assertTrue(ArcSeriesAchievement.HALO.finished("2000 AD (1977)", progs))
+        assertFalse(ArcSeriesAchievement.HALO.finished("2000 AD (1977)", progs.drop(1)))
+        assertFalse(ArcSeriesAchievement.HALO.finished("2000 AD (1977)", progs.drop(1) +
+            issue(376).apply { name = "Progs 376–385" }))
+        assertFalse(ArcSeriesAchievement.HALO.finished("2000 AD (1977)", (1..10).map(::issue)))
+    }
+
+    @Test
     fun mainEventAchievementIgnoresTieInsButRejectsAnEmptyOrUnavailablePath() {
         val order = InkShelf2AdditionalEventOrders.events.single { it.slug == "world-war-hulk" }.entries.map { it.issue }
         val essential = order.filter { it.isEssential }

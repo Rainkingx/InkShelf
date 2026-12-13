@@ -1477,21 +1477,29 @@ class InkShelf2Activity : AppCompatActivity() {
                                 ArcCollectibleCover.HULK -> openHulkChallenge()
                                 ArcCollectibleCover.COLLECTION -> openTab(InkShelf2Tab.DISCOVER)
                                 ArcCollectibleCover.OFFLINE, ArcCollectibleCover.ORIGIN -> openTab(InkShelf2Tab.LIBRARY)
-                                ArcCollectibleCover.WOLVERINE, ArcCollectibleCover.BATMAN, ArcCollectibleCover.DREDD -> {
+                                ArcCollectibleCover.WOLVERINE, ArcCollectibleCover.BATMAN,
+                                ArcCollectibleCover.DREDD, ArcCollectibleCover.HELLBOY,
+                                ArcCollectibleCover.INVINCIBLE, ArcCollectibleCover.HALO -> {
                                     val challenge = when (cover) {
                                         ArcCollectibleCover.WOLVERINE -> ArcSeriesAchievement.WOLVERINE
                                         ArcCollectibleCover.BATMAN -> ArcSeriesAchievement.BATMAN
+                                        ArcCollectibleCover.HELLBOY -> ArcSeriesAchievement.HELLBOY
+                                        ArcCollectibleCover.INVINCIBLE -> ArcSeriesAchievement.INVINCIBLE
+                                        ArcCollectibleCover.HALO -> ArcSeriesAchievement.HALO
                                         else -> ArcSeriesAchievement.DREDD
                                     }
                                     val localMatch = library.asSequence().map { it.manga }
-                                        .firstOrNull { challenge.matches(it.title) }
+                                        .firstOrNull {
+                                            if (challenge == ArcSeriesAchievement.BATMAN) challenge.isYearOne(it.title)
+                                            else challenge.matches(it.title)
+                                        }
                                     if (localMatch != null) {
                                         openTab(InkShelf2Tab.LIBRARY)
                                         openComicDetails(localMatch)
                                     } else {
-                                        openComicSearch(challenge.title)
+                                        openComicSearch(challenge.searchQuery)
                                         Toast.makeText(this@InkShelf2Activity,
-                                            "Choose " + challenge.edition, Toast.LENGTH_LONG).show()
+                                            challenge.searchHint, Toast.LENGTH_LONG).show()
                                     }
                                 }
                                 ArcCollectibleCover.EDITOR -> {

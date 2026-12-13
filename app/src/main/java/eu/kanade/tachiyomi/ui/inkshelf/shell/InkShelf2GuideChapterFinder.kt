@@ -12,7 +12,7 @@ internal object InkShelf2GuideChapterFinder {
     internal data class Found(val chapter: Chapter, val grouped: Boolean)
 
     private val numberedRange = Regex(
-        """(?:^|[\s:(])#\s*0*(\d{1,3})\s*[-–—]\s*#?\s*0*(\d{1,3})(?!\d)""",
+        """(?:^|[\s:(])(?:#|progs?\s*#?)\s*0*(\d{1,3})\s*[-–—]\s*#?\s*0*(\d{1,3})(?!\d)""",
         RegexOption.IGNORE_CASE,
     )
 
@@ -36,7 +36,7 @@ internal object InkShelf2GuideChapterFinder {
     // A regular chapter can have an internal sequence number that conflicts
     // with another chapter's printed number. The printed label is stronger.
     private val printedIssue = Regex(
-        """(?:^|[\s:(])(?:issue\s*#?|chapter\s*#?|ch\.?\s*#?|#)\s*0*(\d{1,3})(?![\d.])""",
+        """(?:^|[\s:(])(?:issue\s*#?|chapter\s*#?|prog\s*#?|ch\.?\s*#?|#)\s*0*(\d{1,3})(?![\d.])""",
         RegexOption.IGNORE_CASE,
     )
     private val plainPrintedIssue = Regex("""^\s*0*(\d{1,3})\s*$""")

@@ -61,8 +61,11 @@ internal enum class ArcCollectibleCover(val key: String, val title: String, val 
     OFFLINE("take_it_offline_v1", "Take It Offline", "Finish downloading an issue.", "offline"),
     ORIGIN("origin_story_v1", "Origin Story", "Finish reading an issue.", "origin"),
     WOLVERINE("snikt_v1", "SNIKT! SNIKT!", "Wolverine (1982) #1–4", "wolverine"),
-    BATMAN("i_am_the_night_v1", "I Am the Night", "Batman (1940) #404–407", "batman"),
+    BATMAN("i_am_the_night_v1", "I Am the Night", "Batman: Year One • 4 parts", "batman"),
     DREDD("i_am_the_law_v1", "I Am the Law", "America: Megazine 1.01–1.07", "dredd"),
+    HELLBOY("right_hand_of_doom_v1", "Right Hand of Doom", "Hellboy: Seed of Destruction #1–4", "hellboy"),
+    INVINCIBLE("family_matters_v1", "Family Matters", "Invincible (2003) #1–4", "invincible"),
+    HALO("anyone_could_have_done_it_v1", "Anyone Could Have Done It", "Halo Jones: Book One • 2000 AD #376–385", "halo"),
     ;
 
     val artwork = "file:///android_asset/arc_" + asset + "_achievement_v1.webp"
@@ -73,6 +76,9 @@ internal enum class ArcCollectibleCover(val key: String, val title: String, val 
             ArcSeriesAchievement.WOLVERINE -> WOLVERINE
             ArcSeriesAchievement.BATMAN -> BATMAN
             ArcSeriesAchievement.DREDD -> DREDD
+            ArcSeriesAchievement.HELLBOY -> HELLBOY
+            ArcSeriesAchievement.INVINCIBLE -> INVINCIBLE
+            ArcSeriesAchievement.HALO -> HALO
         }
     }
 }
