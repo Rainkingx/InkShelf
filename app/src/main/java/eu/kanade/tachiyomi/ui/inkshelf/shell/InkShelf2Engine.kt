@@ -28,7 +28,7 @@ internal class InkShelf2Engine(private val context: Context) {
     private val sourceManager: SourceManager = Injekt.get()
     private val libraryWriteMutex = Mutex()
 
-    data class Reading(val manga: Manga, val percent: Int?)
+    data class Reading(val manga: Manga, val percent: Int?, val issue: Chapter? = null)
     data class Day(
         val calendarDay: Int,
         val title: String,
@@ -78,7 +78,7 @@ internal class InkShelf2Engine(private val context: Context) {
                         ((item.chapter.last_page_read + 1f) / total * 100f)
                             .roundToInt().coerceIn(0, 100)
                     } else null
-                    Reading(item.manga, progress)
+                    Reading(item.manga, progress, item.chapter)
                 }.toList()
         }.getOrDefault(emptyList())
 
@@ -134,6 +134,31 @@ internal class InkShelf2Engine(private val context: Context) {
 
     suspend fun mangaById(id: Long): Manga? = withContext(Dispatchers.IO) {
         if (id <= 0) null else runCatching { database.getManga(id).executeAsBlocking() }.getOrNull()
+    }
+
+    private val followingPrefs by lazy {
+        context.applicationContext.getSharedPreferences("arc_following_seen_v1", Context.MODE_PRIVATE)
+    }
+
+    suspend fun followingUpdates(): Map<Long, Long> = withContext(Dispatchers.IO) {
+        val baseline = followingPrefs.getLong("baseline", 0L).takeIf { it > 0L }
+            ?: System.currentTimeMillis().also { followingPrefs.edit().putLong("baseline", it).apply() }
+        database.getLatestUnseenCandidates(baseline).executeAsBlocking()
+            .mapNotNull { chapter ->
+                val id = chapter.manga_id ?: return@mapNotNull null
+                val seen = followingPrefs.getLong("series_$id", baseline)
+                (id to chapter.date_fetch).takeIf { chapter.date_fetch > maxOf(baseline, seen) }
+            }.toMap()
+    }
+
+    fun markFollowingIssuesSeen(manga: Manga, rendered: List<Chapter>) {
+        val id = manga.id ?: return
+        if (!manga.favorite) return
+        val newest = rendered.asSequence().filter { it.manga_id == id }
+            .maxOfOrNull { it.date_fetch } ?: return
+        if (newest <= 0L) return
+        val key = "series_$id"
+        if (newest > followingPrefs.getLong(key, 0L)) followingPrefs.edit().putLong(key, newest).apply()
     }
 
     suspend fun recentUpdates(): List<InkShelf2RecentUpdate> = withContext(Dispatchers.IO) {

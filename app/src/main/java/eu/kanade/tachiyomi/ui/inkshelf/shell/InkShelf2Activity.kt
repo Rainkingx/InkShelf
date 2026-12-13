@@ -1594,6 +1594,11 @@ class InkShelf2Activity : AppCompatActivity() {
                         )
                     }
                     comic != null && !pulseExpanded && (!notificationsOpen || radarOpen) -> pageState.SaveableStateProvider("comic:${comic.source}:${comic.url}") {
+                        LaunchedEffect(comic.id, chapters, loadingIssues, shellForeground) {
+                            if (shellForeground && !loadingIssues && chapters.isNotEmpty()) {
+                                engine.markFollowingIssuesSeen(comic, chapters)
+                            }
+                        }
                         if (ArcAchievementShelf.enabled && !loadingIssues && chapters.isNotEmpty() && shellForeground) {
                             val challenge = ArcSeriesAchievement.fromTitle(comic.title)
                             val cover = challenge?.let { ArcCollectibleCover.forSeries(it) }
@@ -2136,7 +2141,9 @@ class InkShelf2Activity : AppCompatActivity() {
                         readingHistory = home?.history.orEmpty(),
                         padding = padding,
                         onRead = { openReader(it) },
+                        onResumeIssue = { manga, chapter -> openChapter(manga, chapter) },
                         onOpen = openComicDetails,
+                        loadFollowingUpdates = { engine.followingUpdates() },
                         loadOfflineStatus = { manga ->
                             downloadManager.awaitDownloadCacheReady()
                             val source = sourceManager.get(manga.source)

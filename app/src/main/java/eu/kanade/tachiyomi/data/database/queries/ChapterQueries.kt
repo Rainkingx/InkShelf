@@ -61,6 +61,21 @@ interface ChapterQueries : DbProvider {
         ).withGetResolver(MangaChapterGetResolver.INSTANCE)
         .prepare()
 
+    /** One local row per followed series (ties are harmless), not a source refresh. */
+    fun getLatestUnseenCandidates(after: Long) = db.get().listOfObjects(Chapter::class.java)
+        .withQuery(RawQuery.builder().query("""
+            SELECT c.* FROM chapters c JOIN (
+                SELECT ch.manga_id, MAX(ch.date_fetch) AS newest
+                FROM chapters ch JOIN mangas m ON m._id = ch.manga_id
+                WHERE m.favorite = 1 AND ch.read = 0
+                    AND ch.date_fetch > ${after.coerceAtLeast(0L)}
+                    AND ch.date_fetch > m.date_added
+                GROUP BY ch.manga_id
+            ) latest ON c.manga_id = latest.manga_id AND c.date_fetch = latest.newest
+            WHERE c.read = 0
+        """.trimIndent()).build())
+        .prepare()
+
     fun getChapter(id: Long) =
         db
             .get()

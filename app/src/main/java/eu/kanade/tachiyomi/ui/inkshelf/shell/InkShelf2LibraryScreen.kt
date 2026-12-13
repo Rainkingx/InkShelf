@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.inkshelf.shell
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -8,7 +9,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -37,6 +37,7 @@ import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material.icons.outlined.CheckCircleOutline
 import androidx.compose.material.icons.outlined.GridView
@@ -48,6 +49,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -66,6 +68,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -73,6 +77,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.kanade.tachiyomi.data.database.models.Manga
+import eu.kanade.tachiyomi.data.database.models.Chapter
+import eu.kanade.tachiyomi.source.LocalSource
 import java.util.Locale
 
 /** Four functional filters that reflect actual local J2K status, not mock values. */
@@ -98,6 +104,18 @@ private enum class ShelfFilter(val title: String) {
     ON_HOLD("On Hold"),
 }
 
+private enum class LibraryQuickShelf(val label: String, val empty: String) {
+    CONTINUE("Continue Reading", "Start a comic and pick it up here."),
+    DOWNLOADED("Downloaded", "Comics ready to read offline will appear here."),
+    FOLLOWING("Following", "Save a series to your Library to follow it."),
+}
+
+private data class LibraryShelfEntry(
+    val manga: Manga,
+    val reading: InkShelf2Engine.Reading? = null,
+    val unseen: Boolean = false,
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun InkShelf2LibraryScreen(
@@ -105,7 +123,9 @@ internal fun InkShelf2LibraryScreen(
     readingHistory: List<InkShelf2Engine.Reading>,
     padding: PaddingValues,
     onRead: (Manga) -> Unit,
+    onResumeIssue: (Manga, Chapter) -> Unit,
     onOpen: (Manga) -> Unit,
+    loadFollowingUpdates: suspend () -> Map<Long, Long>,
     onDiscover: () -> Unit,
     onComicAction: (Manga, Boolean, Boolean) -> Unit,
     loadOfflineStatus: suspend (Manga) -> ArcOfflineStatus,
@@ -132,6 +152,20 @@ internal fun InkShelf2LibraryScreen(
                 // Keep the last known badges; a failed scan is not a deletion.
             }
             delay(10_000L)
+        }
+    }
+    var newIssues by remember { mutableStateOf<Map<Long, Long>>(emptyMap()) }
+    LaunchedEffect(library, foreground) {
+        if (!foreground || library.isEmpty()) return@LaunchedEffect
+        while (true) {
+            try {
+                newIssues = loadFollowingUpdates()
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                // An unavailable local snapshot doesn't dismiss new-issue dots.
+            }
+            delay(30_000L)
         }
     }
     val selectedComic = menuComic
@@ -271,6 +305,66 @@ internal fun InkShelf2LibraryScreen(
         )
     }
 
+    val quickShelves = remember(library, readingHistory, offlineStatuses, newIssues) {
+        val byId = library.associateBy { it.manga.id }
+        mapOf(
+            LibraryQuickShelf.CONTINUE to readingHistory.mapNotNull { reading ->
+                val saved = reading.manga.id?.let(byId::get) ?: return@mapNotNull null
+                if (saved.state == InkShelf2ReadingState.COMPLETED) null
+                else LibraryShelfEntry(saved.manga, reading = reading)
+            },
+            LibraryQuickShelf.DOWNLOADED to library.mapNotNull { item ->
+                val status = offlineStatuses[item.manga.source to item.manga.url]
+                if ((status?.downloaded ?: 0) > 0 ||
+                    (item.manga.source == LocalSource.ID && item.totalChapters > 0)) {
+                    LibraryShelfEntry(item.manga)
+                } else null
+            },
+            LibraryQuickShelf.FOLLOWING to library.filter { it.manga.source != LocalSource.ID }
+                .sortedWith(compareByDescending<InkShelf2LibraryItem> { it.manga.id?.let(newIssues::get) ?: 0L }
+                    .thenBy { it.manga.title.lowercase(Locale.ROOT) })
+                .map { LibraryShelfEntry(it.manga, unseen = it.manga.id?.let(newIssues::containsKey) == true) },
+        )
+    }
+    var expandedShelf by rememberSaveable { mutableStateOf<String?>(null) }
+    val expanded = LibraryQuickShelf.entries.firstOrNull { it.name == expandedShelf }
+    val openShelfEntry: (LibraryShelfEntry) -> Unit = { entry ->
+        val reading = entry.reading
+        val issue = reading?.issue?.takeIf { !it.read && it.manga_id == entry.manga.id }
+        when {
+            issue != null -> onResumeIssue(entry.manga, issue)
+            reading != null -> onRead(entry.manga)
+            else -> onOpen(entry.manga)
+        }
+    }
+    BackHandler(enabled = expanded != null) { expandedShelf = null }
+    if (expanded != null) {
+        val entries = quickShelves[expanded].orEmpty()
+        Column(Modifier.fillMaxSize().inkShelf2Atmosphere().padding(padding)) {
+            Row(Modifier.fillMaxWidth().padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { expandedShelf = null }) {
+                    Icon(Icons.Outlined.ArrowBack, "Back to Library", tint = InkShelf2Colors.Text)
+                }
+                InkShelf2PageHeading(expanded.label)
+            }
+            if (entries.isEmpty()) {
+                Text(expanded.empty, Modifier.padding(16.dp), color = InkShelf2Colors.Muted)
+            } else {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(3),
+                    contentPadding = PaddingValues(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(9.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    gridItems(entries, key = { "${it.manga.source}:${it.manga.url}" }) { entry ->
+                        LibraryQuickCover(entry, width = null, onOpen = { openShelfEntry(entry) })
+                    }
+                }
+            }
+        }
+        return
+    }
+
     val groups = remember(library) { library.groupBy { it.state } }
     val readingCount = groups[InkShelf2ReadingState.READING].orEmpty().size
     val completedCount = groups[InkShelf2ReadingState.COMPLETED].orEmpty().size
@@ -358,14 +452,10 @@ internal fun InkShelf2LibraryScreen(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(top = 8.dp, bottom = 20.dp),
             ) {
-                if (readingHistory.isNotEmpty()) {
-                    item(key = "library-continue-reading") {
-                        InkShelf2LibraryContinueReading(
-                            history = readingHistory,
-                            gutter = 16.dp,
-                            onRead = onRead,
-                            onSeeAll = { selected = ShelfFilter.READING.name },
-                        )
+                if (active == ShelfFilter.ALL && library.isNotEmpty()) {
+                    item(key = "library-quick-shelves") {
+                        LibraryQuickShelves(quickShelves, onOpen = openShelfEntry,
+                            onSeeAll = { expandedShelf = it.name })
                     }
                 }
                 if (active == ShelfFilter.ALL && savedGuides.isNotEmpty()) {
@@ -392,17 +482,10 @@ internal fun InkShelf2LibraryScreen(
                 horizontalArrangement = Arrangement.spacedBy(9.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                if (readingHistory.isNotEmpty()) {
-                    item(
-                        key = "library-continue-reading",
-                        span = { GridItemSpan(maxLineSpan) },
-                    ) {
-                        InkShelf2LibraryContinueReading(
-                            history = readingHistory,
-                            gutter = 2.dp,
-                            onRead = onRead,
-                            onSeeAll = { selected = ShelfFilter.READING.name },
-                        )
+                if (active == ShelfFilter.ALL && library.isNotEmpty()) {
+                    item(key = "library-quick-shelves", span = { GridItemSpan(maxLineSpan) }) {
+                        LibraryQuickShelves(quickShelves, onOpen = openShelfEntry,
+                            onSeeAll = { expandedShelf = it.name })
                     }
                 }
                 if (active == ShelfFilter.ALL && savedGuides.isNotEmpty()) {
@@ -427,14 +510,10 @@ internal fun InkShelf2LibraryScreen(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(top = 8.dp, bottom = 20.dp),
             ) {
-                if (readingHistory.isNotEmpty()) {
-                    item(key = "library-continue-reading") {
-                        InkShelf2LibraryContinueReading(
-                            history = readingHistory,
-                            gutter = 16.dp,
-                            onRead = onRead,
-                            onSeeAll = { selected = ShelfFilter.READING.name },
-                        )
+                if (active == ShelfFilter.ALL && library.isNotEmpty()) {
+                    item(key = "library-quick-shelves") {
+                        LibraryQuickShelves(quickShelves, onOpen = openShelfEntry,
+                            onSeeAll = { expandedShelf = it.name })
                     }
                 }
                 if (active == ShelfFilter.ALL && savedGuides.isNotEmpty()) {
@@ -459,97 +538,55 @@ internal fun InkShelf2LibraryScreen(
     }
 }
 
-/**
- * The former Home Continue Reading shelf, now placed directly below the
- * Library counters inside the scroll content in both grid and list modes.
- * Uses the same recent-reading history and exact reader callback as before.
- */
 @Composable
-private fun InkShelf2LibraryContinueReading(
-    history: List<InkShelf2Engine.Reading>,
-    gutter: Dp,
-    onRead: (Manga) -> Unit,
-    onSeeAll: () -> Unit,
+private fun LibraryQuickShelves(
+    shelves: Map<LibraryQuickShelf, List<LibraryShelfEntry>>,
+    onOpen: (LibraryShelfEntry) -> Unit,
+    onSeeAll: (LibraryQuickShelf) -> Unit,
 ) {
-    if (history.isEmpty()) return
-    Column(modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = gutter),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                "Continue Reading",
-                color = InkShelf2Colors.Text,
-                fontSize = 19.sp,
-                fontWeight = FontWeight.Bold,
-            )
-            Text(
-                "See all  ›",
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable(onClick = onSeeAll)
-                    .padding(horizontal = 6.dp, vertical = 8.dp),
-                color = InkShelf2Colors.AccentLight,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-            )
-        }
-        // The carousel tracks the last opened ISSUE. The Library grid tracks
-        // the whole SERIES; their percentages should not look contradictory.
-        Text(
-            "Last opened issue progress · Series progress on library covers",
-            modifier = Modifier.padding(horizontal = gutter, vertical = 4.dp),
-            color = InkShelf2Colors.Muted,
-            fontSize = 11.sp,
-        )
-        Spacer(Modifier.height(7.dp))
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val coverWidth = (maxWidth - gutter * 2 - 20.dp) / 3
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = gutter),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+    Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+        LibraryQuickShelf.entries.forEach { section ->
+            val entries = shelves[section].orEmpty()
+            Row(
+                Modifier.fillMaxWidth().padding(start = 14.dp, end = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                items(
-                    items = history,
-                    key = { "${it.manga.source}:${it.manga.url}" },
-                ) { reading ->
-                    ComicCoverCard(
-                        manga = reading.manga,
-                        percent = reading.percent,
-                        percentLabel = "Issue",
-                        width = coverWidth,
-                        showTitle = false,
-                        libraryShape = true,
-                        onClick = { onRead(reading.manga) },
-                    )
+                Text(section.label, color = InkShelf2Colors.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                if (entries.isNotEmpty()) TextButton(onClick = { onSeeAll(section) }) {
+                    Text("See all  ›", color = InkShelf2Colors.AccentLight, fontSize = 12.sp)
+                }
+            }
+            if (entries.isEmpty()) {
+                Text(section.empty, Modifier.padding(start = 14.dp, top = 4.dp, bottom = 12.dp),
+                    color = InkShelf2Colors.Muted, fontSize = 12.sp)
+            } else {
+                LazyRow(
+                    contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(9.dp),
+                ) {
+                    items(entries.take(6), key = { "${it.manga.source}:${it.manga.url}" }) { entry ->
+                        LibraryQuickCover(entry, width = 80.dp, onOpen = { onOpen(entry) })
+                    }
                 }
             }
         }
-        val lastRead = history.first()
-        Row(
-            modifier = Modifier.fillMaxWidth()
-                .padding(horizontal = gutter, vertical = 10.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .clickable { onRead(lastRead.manga) },
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(9.dp),
-        ) {
-            Text(
-                text = "LAST READ  •  ${lastRead.manga.title}",
-                modifier = Modifier.weight(1f),
-                color = InkShelf2Colors.Muted,
-                fontSize = 11.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                "RESUME  ›",
-                color = InkShelf2Colors.AccentLight,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
+    }
+}
+
+@Composable
+private fun LibraryQuickCover(entry: LibraryShelfEntry, width: Dp?, onOpen: () -> Unit) {
+    Box(if (width == null) Modifier.fillMaxWidth() else Modifier.width(width)) {
+        ComicCoverCard(
+            manga = entry.manga, onClick = onOpen, percent = entry.reading?.percent,
+            percentLabel = "Issue", width = width, libraryShape = true,
+        )
+        if (entry.unseen) {
+            Box(
+                Modifier.align(Alignment.TopEnd).padding(5.dp).size(11.dp)
+                    .border(1.5.dp, Color(0xFF211A30), CircleShape)
+                    .background(Color(0xFFAE87FF), CircleShape)
+                    .semantics { contentDescription = "New issues" },
             )
         }
     }
