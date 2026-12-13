@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowBack
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -42,6 +44,8 @@ import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -56,12 +60,20 @@ internal enum class ArcCollectibleCover(val key: String, val title: String, val 
     MAIN_EVENT("main_event_v1", "The Main Event", "Finish the Essential reading order for an event.", "main_event"),
     OFFLINE("take_it_offline_v1", "Take It Offline", "Finish downloading an issue.", "offline"),
     ORIGIN("origin_story_v1", "Origin Story", "Finish reading an issue.", "origin"),
+    WOLVERINE("snikt_v1", "SNIKT! SNIKT!", "Wolverine (1982) #1–4", "wolverine"),
+    BATMAN("i_am_the_night_v1", "I Am the Night", "Batman (1940) #404–407", "batman"),
+    DREDD("i_am_the_law_v1", "I Am the Law", "America: Megazine 1.01–1.07", "dredd"),
     ;
 
     val artwork = "file:///android_asset/arc_" + asset + "_achievement_v1.webp"
 
     companion object {
         fun get(key: String?) = entries.firstOrNull { it.key == key }
+        fun forSeries(challenge: ArcSeriesAchievement) = when (challenge) {
+            ArcSeriesAchievement.WOLVERINE -> WOLVERINE
+            ArcSeriesAchievement.BATMAN -> BATMAN
+            ArcSeriesAchievement.DREDD -> DREDD
+        }
     }
 }
 
@@ -126,6 +138,17 @@ internal fun ArcAchievementsScreen(
         ArcAchievementRequirements.HULK_COUNT -> earned + ArcCollectibleCover.HULK
         else -> earned - ArcCollectibleCover.HULK
     }
+    var filter by rememberSaveable { mutableStateOf("All") }
+    val visibleCovers = ArcCollectibleCover.entries.filter {
+        when (filter) {
+            "Earned" -> it in shownEarned
+            "Locked" -> it !in shownEarned
+            else -> true
+        }
+    }
+    val columns = if (ArcCollectibleCover.entries.size >= 8 &&
+        LocalConfiguration.current.screenWidthDp >= 360 && LocalDensity.current.fontScale <= 1.15f
+    ) 3 else 2
     var fullCover by rememberSaveable { mutableStateOf<String?>(null) }
     ArcCollectibleCover.get(fullCover)?.takeIf { it in shownEarned }?.let {
         ArcFullCoverViewer(it.artwork, it.title) { fullCover = null }
@@ -147,7 +170,17 @@ internal fun ArcAchievementsScreen(
                 InkShelf2PageHeading("Achievements")
             }
         }
-        ArcCollectibleCover.entries.chunked(2).forEach { covers ->
+        item(key = "cover-filters") {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("All", "Earned", "Locked").forEach { option ->
+                    FilterChip(selected = filter == option, onClick = { filter = option }, label = { Text(option) })
+                }
+            }
+        }
+        if (visibleCovers.isEmpty()) {
+            item(key = "empty-filter") { Text("No covers here yet.", color = InkShelf2Colors.Muted) }
+        }
+        visibleCovers.chunked(columns).forEach { covers ->
             item(key = covers.first().key) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     covers.forEach { cover ->
@@ -176,6 +209,7 @@ internal fun ArcAchievementsScreen(
                                 color = InkShelf2Colors.Muted, fontSize = 12.sp)
                         }
                     }
+                    repeat(columns - covers.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }

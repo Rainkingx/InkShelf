@@ -1477,6 +1477,23 @@ class InkShelf2Activity : AppCompatActivity() {
                                 ArcCollectibleCover.HULK -> openHulkChallenge()
                                 ArcCollectibleCover.COLLECTION -> openTab(InkShelf2Tab.DISCOVER)
                                 ArcCollectibleCover.OFFLINE, ArcCollectibleCover.ORIGIN -> openTab(InkShelf2Tab.LIBRARY)
+                                ArcCollectibleCover.WOLVERINE, ArcCollectibleCover.BATMAN, ArcCollectibleCover.DREDD -> {
+                                    val challenge = when (cover) {
+                                        ArcCollectibleCover.WOLVERINE -> ArcSeriesAchievement.WOLVERINE
+                                        ArcCollectibleCover.BATMAN -> ArcSeriesAchievement.BATMAN
+                                        else -> ArcSeriesAchievement.DREDD
+                                    }
+                                    val localMatch = library.asSequence().map { it.manga }
+                                        .firstOrNull { challenge.matches(it.title) }
+                                    if (localMatch != null) {
+                                        openTab(InkShelf2Tab.LIBRARY)
+                                        openComicDetails(localMatch)
+                                    } else {
+                                        openComicSearch(challenge.title)
+                                        Toast.makeText(this@InkShelf2Activity,
+                                            "Choose " + challenge.edition, Toast.LENGTH_LONG).show()
+                                    }
+                                }
                                 ArcCollectibleCover.EDITOR -> {
                                     openTab(InkShelf2Tab.GUIDES)
                                     libraryGuideId = null
@@ -1509,6 +1526,17 @@ class InkShelf2Activity : AppCompatActivity() {
                         )
                     }
                     comic != null && !pulseExpanded && (!notificationsOpen || radarOpen) -> pageState.SaveableStateProvider("comic:${comic.source}:${comic.url}") {
+                        if (ArcAchievementShelf.enabled && !loadingIssues && chapters.isNotEmpty() && shellForeground) {
+                            val challenge = ArcSeriesAchievement.fromTitle(comic.title)
+                            val cover = challenge?.let { ArcCollectibleCover.forSeries(it) }
+                            if (challenge != null && cover != null && cover !in earnedCovers) {
+                                LaunchedEffect(comic.source, comic.url, chapters, refreshEpoch) {
+                                    if (withContext(Dispatchers.Default) { challenge.finished(comic.title, chapters) }) {
+                                        awardCovers(listOf(cover))
+                                    }
+                                }
+                            }
+                        }
                         var downloadedIds by remember(comic.source, comic.url) {
                             mutableStateOf<Set<Long>>(emptySet())
                         }

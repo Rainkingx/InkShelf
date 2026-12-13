@@ -14,6 +14,24 @@ class InkShelf2BatCaveGuidesTest {
     private val events = InkShelf2BatCaveGuides.verified()
 
     @Test
+    fun characterCoversCountOnlyTheOriginalDatedEditionAndExactIssueNumbers() {
+        fun issue(label: String) = eu.kanade.tachiyomi.data.database.models.Chapter.create().apply {
+            name = "Issue #" + label
+            url = "/issue/" + label
+            read = true
+        }
+        val wolverine = (1..4).map { issue(it.toString()) }
+        assertTrue(ArcSeriesAchievement.WOLVERINE.finished("Wolverine (1982)", wolverine))
+        assertFalse(ArcSeriesAchievement.WOLVERINE.finished("Wolverine (1988)", wolverine))
+        assertFalse(ArcSeriesAchievement.WOLVERINE.finished("Wolverine", wolverine))
+        assertFalse(ArcSeriesAchievement.WOLVERINE.finished("Wolverine (1982)", wolverine.dropLast(1)))
+        assertTrue(ArcSeriesAchievement.BATMAN.finished("Batman (1940–2011)", (404..407).map { issue(it.toString()) }))
+        val dredd = (1..7).map { issue("1.0" + it) }
+        assertTrue(ArcSeriesAchievement.DREDD.finished("Judge Dredd Megazine (1990)", dredd))
+        assertFalse(ArcSeriesAchievement.DREDD.finished("Judge Dredd Megazine (1990)", (1..7).map { issue(it.toString()) }))
+    }
+
+    @Test
     fun mainEventAchievementIgnoresTieInsButRejectsAnEmptyOrUnavailablePath() {
         val order = InkShelf2AdditionalEventOrders.events.single { it.slug == "world-war-hulk" }.entries.map { it.issue }
         val essential = order.filter { it.isEssential }
