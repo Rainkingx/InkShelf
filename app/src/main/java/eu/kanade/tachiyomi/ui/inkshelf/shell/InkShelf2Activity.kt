@@ -347,6 +347,13 @@ class InkShelf2Activity : AppCompatActivity() {
             var importOpen by rememberSaveable { mutableStateOf(false) }
             var settingsOpen by rememberSaveable { mutableStateOf(false) }
             var notificationsOpen by rememberSaveable { mutableStateOf(false) }
+            var achievementsOpen by rememberSaveable { mutableStateOf(false) }
+            var hulkEarned by remember {
+                mutableStateOf(ArcAchievementShelf.enabled && ArcAchievementShelf.earned(applicationContext))
+            }
+            var hulkPreviewCount by rememberSaveable { mutableStateOf<Int?>(null) }
+            var hulkPreviewRevealed by rememberSaveable { mutableStateOf(false) }
+            var hulkDialog by rememberSaveable { mutableStateOf<String?>(null) }
             var radarOpen by rememberSaveable { mutableStateOf(false) }
             var sourceHubMode by rememberSaveable { mutableStateOf("Sources") }
             var updateAllExtensionsRequested by remember { mutableStateOf(false) }
@@ -473,6 +480,7 @@ class InkShelf2Activity : AppCompatActivity() {
                 val saved_pulseExpanded = pulseExpanded
                 val saved_pulseStartsWithVideos = pulseStartsWithVideos
                 val saved_notificationsOpen = notificationsOpen
+                val saved_achievementsOpen = achievementsOpen
                 val saved_radarOpen = radarOpen
                 val saved_sourceHubOpen = sourceHubOpen
                 val saved_sourceHubMode = sourceHubMode
@@ -502,6 +510,7 @@ class InkShelf2Activity : AppCompatActivity() {
                     pulseExpanded = saved_pulseExpanded
                     pulseStartsWithVideos = saved_pulseStartsWithVideos
                     notificationsOpen = saved_notificationsOpen
+                    achievementsOpen = saved_achievementsOpen
                     radarOpen = saved_radarOpen
                     sourceHubOpen = saved_sourceHubOpen
                     sourceHubMode = saved_sourceHubMode
@@ -573,6 +582,7 @@ class InkShelf2Activity : AppCompatActivity() {
                 importOpen = false
                 settingsOpen = false
                 notificationsOpen = false
+                achievementsOpen = false
                 radarOpen = false
                 activeSourceId = null
                 selectedDay = null
@@ -584,6 +594,38 @@ class InkShelf2Activity : AppCompatActivity() {
                 openTab(InkShelf2Tab.DISCOVER)
                 discoverSearchPreset = query
                 searchFocusEpoch += 1
+            }
+
+            fun openHulkChallenge() {
+                val event = InkShelf2PersonalEvents.catalogue(applicationContext)
+                    .firstOrNull { it.batcaveSlug == ArcAchievementRequirements.HULK_SLUG }
+                if (event == null) {
+                    openComicSearch("World War Hulk")
+                } else {
+                    openTab(InkShelf2Tab.GUIDES)
+                    libraryGuideId = event.id
+                    guideReadError = null
+                }
+            }
+
+            fun onHulkProgress(finished: Boolean) {
+                if (!ArcAchievementShelf.enabled || achievementsOpen) return
+                val previewCount = hulkPreviewCount
+                if (previewCount != null) {
+                    if (previewCount == ArcAchievementRequirements.HULK_COUNT && !hulkPreviewRevealed) {
+                        hulkPreviewRevealed = true
+                        hulkDialog = "preview"
+                    }
+                } else if (finished && !hulkEarned) {
+                    ArcAchievementShelf.recordEarned(applicationContext)
+                    hulkEarned = true
+                    hulkDialog = "earned"
+                }
+            }
+
+            fun closeHulkDialog() {
+                if (hulkDialog == "earned") ArcAchievementShelf.dismissLogoHint(applicationContext)
+                hulkDialog = null
             }
 
             fun openPulse(videos: Boolean = false) {
@@ -1205,6 +1247,7 @@ class InkShelf2Activity : AppCompatActivity() {
                         cinematicSplash?.dismiss()
                         cinematicSplash = null
                     }
+                    achievementsOpen -> achievementsOpen = false
                     pulseExpanded -> closePulse()
                     radarOpen && selected != null -> backFromComicDetails()
                     radarOpen -> radarOpen = false
@@ -1336,7 +1379,20 @@ class InkShelf2Activity : AppCompatActivity() {
                 )
             }
 
+            hulkDialog?.let { kind ->
+                ArcHulkUnlockDialog(
+                    preview = kind == "preview",
+                    teachLogo = ArcAchievementShelf.showLogoHint(applicationContext),
+                    onClose = { closeHulkDialog() },
+                    onViewCovers = {
+                        closeHulkDialog()
+                        achievementsOpen = true
+                    },
+                )
+            }
+
             InkShelf2Shell(
+                onAchievements = if (ArcAchievementShelf.enabled) ({ achievementsOpen = true }) else null,
                 currentTab = tab,
                 showHeader = !welcomeOpen,
                 // Comic details keeps the same four-tab bar. The original
@@ -1362,6 +1418,18 @@ class InkShelf2Activity : AppCompatActivity() {
                         .toMap()
                 }
                 when {
+                    ArcAchievementShelf.enabled && achievementsOpen -> ArcAchievementsScreen(
+                        padding = padding,
+                        earned = hulkEarned,
+                        previewCount = hulkPreviewCount,
+                        onBack = { achievementsOpen = false },
+                        onReadChallenge = { openHulkChallenge() },
+                        onPreview = { count ->
+                            hulkPreviewCount = count
+                            hulkPreviewRevealed = false
+                            if (count == ArcAchievementRequirements.HULK_COUNT) openHulkChallenge()
+                        },
+                    )
                     radarOpen && comic == null -> pageState.SaveableStateProvider("release-radar") {
                         InkShelf2ReleaseRadarScreen(
                             padding = padding, library = library, history = readingHistory,
@@ -1820,6 +1888,7 @@ class InkShelf2Activity : AppCompatActivity() {
                         refreshEpoch = refreshEpoch,
                         prefetchedEventCovers = eventCoverUpdates,
                         onCatalogueVisibleChange = { eventCatalogueVisible = it },
+                        onHulkProgress = if (ArcAchievementShelf.enabled) ({ finished -> onHulkProgress(finished) }) else null,
                         initialGuideId = libraryGuideId,
                         onCloseInitialGuide = {
                             pageState.removeState("events:$libraryGuideId")
@@ -1977,6 +2046,7 @@ class InkShelf2Activity : AppCompatActivity() {
                     )
                     else -> InkShelf2MenuScreen(
                         padding = padding,
+                        onAchievements = if (ArcAchievementShelf.enabled) ({ achievementsOpen = true }) else null,
                         onBrowseSources = {
                             sourceHubMode = "Sources"
                             sourceHubOpen = true

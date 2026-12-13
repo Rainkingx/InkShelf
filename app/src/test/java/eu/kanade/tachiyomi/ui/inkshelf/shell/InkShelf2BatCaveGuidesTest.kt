@@ -14,6 +14,25 @@ class InkShelf2BatCaveGuidesTest {
     private val events = InkShelf2BatCaveGuides.verified()
 
     @Test
+    fun hulkAchievementRequiresItsSevenExactEssentials() {
+        val order = InkShelf2AdditionalEventOrders.events.single { it.slug == "world-war-hulk" }
+            .entries.map { it.issue }
+        val essentials = order.filter { it.isEssential }
+        val read = essentials.map { it.id.toString() }.toSet()
+        assertEquals(7, read.size)
+        assertTrue(ArcAchievementRequirements.hulkFinished(order, read))
+        val tieIn = order.first { !it.isEssential }
+        val lastId = essentials.last().id
+        assertFalse(ArcAchievementRequirements.hulkFinished(
+            order, (read - lastId.toString()) + tieIn.id.toString(),
+        ))
+        assertFalse(ArcAchievementRequirements.hulkFinished(
+            order.map { if (it.id == lastId) it.copy(number = "999") else it }, read,
+        ))
+        assertFalse(ArcAchievementRequirements.hulkFinished(emptyList(), read))
+    }
+
+    @Test
     fun spotlightStaysPutForTheDayButAllThreeSlotsRotateTomorrow() {
         val today = LocalDate.of(2026, 12, 13)
         val custom = events.first().copy(id = Int.MIN_VALUE, type = "CUSTOM")

@@ -85,6 +85,7 @@ internal fun InkShelf2MenuScreen(
     checkingAppUpdate: Boolean = false,
     appVersion: String = "",
     onCheckAppUpdate: () -> Unit = {},
+    onAchievements: (() -> Unit)? = null,
 ) {
     var expanded by rememberSaveable { mutableStateOf("") }
     var barcodeOpen by rememberSaveable { mutableStateOf(false) }
@@ -140,6 +141,10 @@ internal fun InkShelf2MenuScreen(
                         onNotifications,
                         inPanel = true,
                     )
+                    if (onAchievements != null) {
+                        MenuDivider()
+                        MenuEntry("Achievements", null, Icons.Outlined.AutoStories, onAchievements, inPanel = true)
+                    }
                 }
             }
         }

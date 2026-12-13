@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.ui.inkshelf.shell
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
@@ -226,6 +227,7 @@ fun InkShelf2Shell(
     modifier: Modifier = Modifier,
     showHeader: Boolean = true,
     showBottomNav: Boolean = true,
+    onAchievements: (() -> Unit)? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     InkShelf2Theme {
@@ -237,6 +239,7 @@ fun InkShelf2Shell(
                 if (showHeader) {
                     InkShelf2Header(
                         onSearch = onSearch,
+                        onAchievements = onAchievements,
                         onPulse = onPulse,
                         onMenu = { onTabSelected(InkShelf2Tab.ACCOUNT) },
                         menuActive = currentTab == InkShelf2Tab.ACCOUNT,
@@ -320,6 +323,7 @@ private fun ArcHeaderWordmark() {
 @Composable
 private fun InkShelf2Header(
     onSearch: () -> Unit,
+    onAchievements: (() -> Unit)?,
     onPulse: () -> Unit,
     onMenu: () -> Unit,
     menuActive: Boolean,
@@ -345,7 +349,18 @@ private fun InkShelf2Header(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            ArcHeaderWordmark()
+            if (onAchievements == null) {
+                ArcHeaderWordmark()
+            } else {
+                Box(
+                    Modifier.height(48.dp).clickable(
+                        onClickLabel = "Open Achievements", role = Role.Button, onClick = onAchievements,
+                    ),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    ArcHeaderWordmark()
+                }
+            }
         }
         IconButton(
             onClick = onPulse,

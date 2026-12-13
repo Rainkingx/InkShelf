@@ -104,6 +104,7 @@ internal fun InkShelf2GuidesScreen(
     downloadingGuideId: Int? = null,
     prefetchedEventCovers: Map<Int, String> = emptyMap(),
     onCatalogueVisibleChange: (Boolean) -> Unit = {},
+    onHulkProgress: ((Boolean) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     var catalogueRevision by remember { mutableStateOf(0) }
@@ -153,7 +154,7 @@ internal fun InkShelf2GuidesScreen(
     }
     var started by remember { mutableStateOf(InkShelf2GuidesData.startedGuides(context)) }
     var guideRevision by remember { mutableStateOf(0) }
-    var progressReady by remember { mutableStateOf(false) }
+    var progressReady by remember(refreshEpoch, installed, guideRevision, catalogueRevision) { mutableStateOf(false) }
     var progress by remember { mutableStateOf<Map<Int, InkShelf2GuideProgress.EventState>>(emptyMap()) }
     LaunchedEffect(refreshEpoch, installed, guideRevision, catalogueRevision) {
         progressReady = false
@@ -188,6 +189,19 @@ internal fun InkShelf2GuidesScreen(
         catalogue.firstOrNull { it.id == selectedGuide.id } ?: selectedGuide
     }
     if (selected != null) {
+        if (onHulkProgress != null && selected.batcaveSlug == ArcAchievementRequirements.HULK_SLUG) {
+            val eventProgress = progress[selected.id]
+            LaunchedEffect(progressReady, eventProgress, selected.id) {
+                if (progressReady) {
+                    val state = eventProgress ?: InkShelf2GuideProgress.EventState()
+                    val readIds = InkShelf2GuideProgress.effectiveRead(context, selected.id, state)
+                    val finished = ArcAchievementRequirements.hulkFinished(
+                        InkShelf2PersonalEvents.order(context, selected), readIds,
+                    )
+                    onHulkProgress(finished)
+                }
+            }
+        }
         InkShelf2GuideDetails(
             guide = selected,
             padding = padding,
