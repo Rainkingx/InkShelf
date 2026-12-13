@@ -1,6 +1,6 @@
 {
   "schema": 2,
-  "updated_at": "2026-11-25",
+  "updated_at": "2026-12-13",
   "description": "Up to six editorial event spotlights; Doom automatically becomes the lead slide from 1 December 2026 to 28 February 2027. Comic reading continues through installed sources. Check the edition and listed issue numbers.",
   "events": [
     {
@@ -330,7 +330,7 @@
       "title": "ULTIMATE UNIVERSE",
       "publisher": "Marvel",
       "label": "MARVEL'S NEW ULTIMATE ERA",
-      "summary": "Marvel's modern Ultimate Universe began with new versions of Spider-Man, Black Panther, the X-Men and the Ultimates. Follow their connected stories and the return of the Maker through Ultimate Endgame and Ultimate Universe: Finale.",
+      "summary": "New to Marvel’s modern Ultimate Universe (Earth-6160)? Start with Ultimate Invasion and Ultimate Universe #1, then explore the five main runs and their connected specials before Ultimate Endgame and Ultimate Universe: Finale.",
       "official_url": "https://share.marvel.com/comics/discover/2529/ultimate-endgame",
       "featured_from": "2026-11-01",
       "expires": "2027-12-31",
@@ -343,9 +343,28 @@
         "ultimate wolverine",
         "ultimates 2024",
         "the ultimates",
-        "ultimate universe finale"
+        "ultimate universe finale",
+        "ultimate invasion",
+        "ultimate spider-man incursion",
+        "ultimate hawkeye",
+        "ultimate universe one year in",
+        "ultimate universe two years in"
       ],
       "series": [
+        {
+          "id": "invasion",
+          "title": "Ultimate Invasion",
+          "year": 2023,
+          "issues": "#1–4",
+          "tagline": "START HERE: The Maker sets out to remake an entire universe."
+        },
+        {
+          "id": "ultimate-universe",
+          "title": "Ultimate Universe",
+          "year": 2023,
+          "issues": "#1",
+          "tagline": "START HERE: The one-shot that sets up the new Ultimate line."
+        },
         {
           "id": "spiderman",
           "title": "Ultimate Spider-Man",
@@ -371,10 +390,38 @@
           "tagline": "The heroes of this new universe assemble."
         },
         {
+          "id": "one-year-in",
+          "title": "Ultimate Universe: One Year In",
+          "year": 2024,
+          "issues": "#1",
+          "tagline": "The first-year special shifts the focus to the Maker’s Council."
+        },
+        {
           "id": "wolverine",
           "title": "Ultimate Wolverine",
           "year": 2025,
           "tagline": "A dangerous new beginning for Wolverine."
+        },
+        {
+          "id": "incursion",
+          "title": "Ultimate Spider-Man: Incursion",
+          "year": 2025,
+          "issues": "#1–5",
+          "tagline": "Miles Morales crosses into Earth-6160 to find his sister."
+        },
+        {
+          "id": "hawkeye",
+          "title": "Ultimate Hawkeye",
+          "year": 2025,
+          "issues": "#1",
+          "tagline": "Charli Ramsey takes the spotlight in a solo story spinning out of The Ultimates."
+        },
+        {
+          "id": "two-years-in",
+          "title": "Ultimate Universe: Two Years In",
+          "year": 2025,
+          "issues": "#1",
+          "tagline": "The final prelude to Ultimate Endgame."
         },
         {
           "id": "endgame",
