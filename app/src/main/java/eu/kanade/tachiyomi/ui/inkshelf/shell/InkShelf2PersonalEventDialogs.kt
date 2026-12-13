@@ -5,14 +5,20 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import eu.kanade.tachiyomi.data.database.models.Chapter
 import eu.kanade.tachiyomi.data.database.models.Manga
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 internal fun InkShelf2CreateEventDialog(onDismiss: () -> Unit, onCreated: (InkShelf2Guide) -> Unit) {
@@ -130,6 +136,116 @@ internal fun InkShelf2AddToEventDialog(manga: Manga, chapter: Chapter, onDismiss
                 } catch (_: Exception) { Toast.makeText(context, "Could not add issue (it may already be included)", Toast.LENGTH_LONG).show() }
             }) { Text("Add") } },
         dismissButton = { TextButton(onClick = { if (guide != null) selected = null else onDismiss() }) { Text(if (guide != null) "Back" else "Cancel") } })
+}
+
+@Composable
+internal fun InkShelf2AddRunToEventDialog(
+    manga: Manga, chapters: List<Chapter>, onDismiss: () -> Unit, onAdded: () -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val events = remember { InkShelf2PersonalEvents.catalogue(context)
+        .sortedWith(compareByDescending<InkShelf2Guide> { it.type == "CUSTOM" }.thenBy { it.name }) }
+    var selected by remember { mutableStateOf<InkShelf2Guide?>(null) }
+    var newEvent by remember { mutableStateOf(false) }
+    var name by remember { mutableStateOf("") }
+    var range by remember { mutableStateOf(false) }
+    var first by remember { mutableStateOf("") }
+    var last by remember { mutableStateOf("") }
+    var saving by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val start = first.trim().replace(',', '.').toFloatOrNull()
+    val end = last.trim().replace(',', '.').toFloatOrNull()
+    val selection = remember(manga.id, manga.url, chapters, range, start, end) {
+        if (!range) orderedRunChapters(manga, chapters)
+        else if (start != null && end != null) orderedRunChapters(manga, chapters, start, end)
+        else emptyList()
+    }
+    val chosen = selected
+    AlertDialog(
+        onDismissRequest = { if (!saving) onDismiss() },
+        title = { Text(if (chosen == null && !newEvent) "Add run to event" else chosen?.name ?: "Create event from run") },
+        text = {
+            if (chosen == null && !newEvent) {
+                Column {
+                    Text(manga.title, color = InkShelf2Colors.Muted)
+                    TextButton(onClick = {
+                        newEvent = true
+                        name = manga.title.take(100)
+                    }) { Text("+ Create Event") }
+                    LazyColumn(modifier = Modifier.heightIn(max = 300.dp)) {
+                        items(events, key = { it.id }) { event ->
+                            TextButton(onClick = { selected = event; error = null }) { Text(event.name) }
+                        }
+                    }
+                }
+            } else {
+                Column(
+                    Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(manga.title, color = InkShelf2Colors.Muted)
+                    if (newEvent) OutlinedTextField(name, { name = it.take(100) },
+                        enabled = !saving, label = { Text("Event name") }, singleLine = true)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = !range, enabled = !saving, onClick = { range = false },
+                            label = { Text("All issues") })
+                        FilterChip(selected = range, enabled = !saving, onClick = { range = true },
+                            label = { Text("Issue range") })
+                    }
+                    if (range) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(first, { first = it.take(10) }, Modifier.weight(1f),
+                                enabled = !saving, label = { Text("From #") }, singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                            OutlinedTextField(last, { last = it.take(10) }, Modifier.weight(1f),
+                                enabled = !saving, label = { Text("To #") }, singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                        }
+                    }
+                    Text(if (selection.isEmpty()) "No available issues in this selection." else
+                        "${selection.size} available issues. Appends in reading order and skips duplicates.")
+                    error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                }
+            }
+        },
+        confirmButton = {
+            if (chosen != null || newEvent) TextButton(
+                enabled = !saving && selection.isNotEmpty() && (!newEvent || name.isNotBlank()),
+                onClick = {
+                    saving = true
+                    error = null
+                    val eventName = name
+                    scope.launch {
+                        try {
+                            val result = withContext(Dispatchers.IO) {
+                                InkShelf2PersonalEvents.appendRun(context, chosen?.id, eventName, manga, selection)
+                            }
+                            val summary = when {
+                                result.added == 0 -> "These issues are already in ${result.eventName}."
+                                result.skipped > 0 -> "Added ${result.added} to ${result.eventName}; skipped ${result.skipped} duplicates."
+                                else -> "Added ${result.added} to ${result.eventName}."
+                            }
+                            Toast.makeText(context, summary, Toast.LENGTH_SHORT).show()
+                            onAdded()
+                        } catch (cancel: CancellationException) {
+                            throw cancel
+                        } catch (_: Exception) {
+                            error = "Could not save this run. Try again."
+                        } finally {
+                            saving = false
+                        }
+                    }
+                },
+            ) { Text(if (saving) "Adding…" else if (newEvent) "Create and add" else "Add") }
+        },
+        dismissButton = {
+            TextButton(enabled = !saving, onClick = {
+                if (chosen == null && !newEvent) onDismiss()
+                else { selected = null; newEvent = false; error = null }
+            }) { Text(if (chosen == null && !newEvent) "Cancel" else "Back") }
+        },
+    )
 }
 
 @Composable

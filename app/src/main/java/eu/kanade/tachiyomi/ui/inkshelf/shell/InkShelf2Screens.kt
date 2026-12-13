@@ -908,6 +908,13 @@ internal fun InkShelf2DetailsScreen(
             onEventChanged()
         })
     }
+    var addRunToEvent by remember(manga.source, manga.url) { mutableStateOf(false) }
+    if (addRunToEvent) {
+        InkShelf2AddRunToEventDialog(manga, chapters, onDismiss = { addRunToEvent = false }, onAdded = {
+            addRunToEvent = false
+            onEventChanged()
+        })
+    }
     val chosenIssue = issueActions
     if (chosenIssue != null) {
         val hasOffline = chosenIssue.id in downloadedChapterIds
@@ -1124,6 +1131,11 @@ internal fun InkShelf2DetailsScreen(
                     text = { Text("Refresh comic and issues") },
                     enabled = !isLoadingIssues,
                     onClick = { comicMenu = false; onRefresh() },
+                )
+                DropdownMenuItem(
+                    text = { Text("Add run to event") },
+                    enabled = manga.id != null && chapters.isNotEmpty() && !isLoadingIssues && !isRefreshingDetails,
+                    onClick = { comicMenu = false; addRunToEvent = true },
                 )
                 DropdownMenuItem(
                     text = { Text("Reset reading progress") },

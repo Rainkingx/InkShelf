@@ -86,7 +86,7 @@ internal object InkShelf2PersonalEvents {
         }
     }
 
-    private fun saveOrder(context: Context, id: Int, issues: List<InkShelf2GuideIssue>) {
+    private fun encodedOrder(issues: List<InkShelf2GuideIssue>): String {
         val data = JSONArray()
         issues.forEachIndexed { index, issue ->
             data.put(JSONObject().put("id", issue.id).put("position", index + 1).put("series", issue.series)
@@ -96,7 +96,68 @@ internal object InkShelf2PersonalEvents {
                 .put("source", issue.explicitSource?.toString().orEmpty())
                 .put("seriesUrl", issue.explicitSeriesUrl.orEmpty()).put("chapterUrl", issue.explicitChapterUrl.orEmpty()))
         }
-        check(prefs(context).edit().putString("order_" + id, data.toString()).commit())
+        return data.toString()
+    }
+
+    private fun saveOrder(context: Context, id: Int, issues: List<InkShelf2GuideIssue>) {
+        check(prefs(context).edit().putString("order_" + id, encodedOrder(issues)).commit())
+    }
+
+    data class RunResult(val eventName: String, val added: Int, val skipped: Int)
+
+    /** One atomic local edit; existing entries and their read-state IDs stay unchanged. */
+    @Synchronized
+    fun appendRun(
+        context: Context, eventId: Int?, newName: String, manga: Manga, chapters: List<Chapter>,
+    ): RunResult {
+        val mangaId = requireNotNull(manga.id)
+        val candidates = orderedRunChapters(manga, chapters)
+        require(candidates.isNotEmpty())
+        val p = prefs(context)
+        val catalogue = catalogue(context)
+        val existing = eventId?.let { target ->
+            catalogue.firstOrNull { it.id == target } ?: error("Event no longer exists")
+        }
+        val name = existing?.name ?: newName.trim().also { require(it.isNotBlank() && it.length <= 100) }
+        val id = existing?.id ?: run {
+            var next = p.getInt("next_event", Int.MIN_VALUE)
+            val used = catalogue.map { it.id }.toSet()
+            while (next in used) next++
+            require(next < -2_000_000_001)
+            next
+        }
+        val current = existing?.let { order(context, it) }.orEmpty()
+        val knownUrls = current.filter {
+            it.explicitSource == manga.source && it.explicitSeriesUrl == manga.url
+        }.mapNotNull { it.explicitChapterUrl }.toSet()
+        val knownIds = current.mapNotNull {
+            InkShelf2GuidesData.matchedChapter(context, id, it.id)?.takeIf { pair -> pair.first == mangaId }?.second
+        }.toSet()
+        val unique = candidates.filter { it.url !in knownUrls && requireNotNull(it.id) !in knownIds }
+        if (unique.isEmpty()) return RunResult(name, 0, candidates.size)
+        val start = maxOf(1_000_000, p.getInt("next_issue_" + id, 1_000_000),
+            (current.maxOfOrNull { it.id } ?: 0) + 1)
+        val year = InkShelf2GuideAutoMatch.year(manga.title)
+        val added = unique.mapIndexed { index, chapter ->
+            InkShelf2GuideIssue(
+                id = start + index, position = current.size + index + 1, series = manga.title,
+                volume = null, number = "", role = "Core Issue", yearBegan = year,
+                issueLabel = chapter.name, explicitSource = manga.source,
+                explicitSeriesUrl = manga.url, explicitChapterUrl = chapter.url,
+            )
+        }
+        val edit = p.edit().putString("order_" + id, encodedOrder(current + added))
+            .putInt("next_issue_" + id, start + added.size)
+        if (existing == null) {
+            val events = array(p.getString("events", null))
+            events.put(JSONObject().put("id", id).put("name", name).put("description", ""))
+            edit.putString("events", events.toString()).putInt("next_event", id + 1)
+        }
+        check(edit.commit())
+        InkShelf2GuidesData.rememberChapters(context, id, mangaId, added.indices.associate { index ->
+            added[index].id to requireNotNull(unique[index].id)
+        })
+        return RunResult(name, added.size, candidates.size - added.size)
     }
 
     @Synchronized
@@ -195,4 +256,20 @@ internal object InkShelf2PersonalEvents {
         if (!p.edit().putString(key, name).commit()) { target.delete(); error("Could not save event cover") }
         if (old != null && old.matches(Regex("event_-?[0-9]+_[0-9]+[.]img")) && old != name) File(dir, old).delete()
     }
+}
+
+
+internal fun orderedRunChapters(
+    manga: Manga, chapters: List<Chapter>, first: Float? = null, last: Float? = null,
+): List<Chapter> {
+    val id = manga.id ?: return emptyList()
+    if (manga.url.isBlank()) return emptyList()
+    val useRange = first != null || last != null
+    if (useRange && (first == null || last == null || !first.isFinite() ||
+            !last.isFinite() || first < 0f || first > last)) return emptyList()
+    return chapters.asSequence().filter { chapter ->
+        chapter.id != null && chapter.manga_id == id && chapter.url.isNotBlank() &&
+            (!useRange || (chapter.isRecognizedNumber && chapter.chapter_number.isFinite() &&
+                chapter.chapter_number >= requireNotNull(first) && chapter.chapter_number <= requireNotNull(last)))
+    }.sortedByDescending { it.source_order }.distinctBy { it.url }.toList()
 }

@@ -601,6 +601,14 @@ internal object InkShelf2GuidesData {
             .edit().putString("matched_" + guideId + "_" + issueId, "$mangaId:$chapterId").apply()
     }
 
+    fun rememberChapters(context: Context, guideId: Int, mangaId: Long, matches: Map<Int, Long>) {
+        val edit = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+        matches.forEach { (issueId, chapterId) ->
+            edit.putString("matched_" + guideId + "_" + issueId, "$mangaId:$chapterId")
+        }
+        edit.apply()
+    }
+
     fun matchedChapter(context: Context, guideId: Int, issueId: Int): Pair<Long, Long>? {
         val parts = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getString("matched_" + guideId + "_" + issueId, null)?.split(':') ?: return null
