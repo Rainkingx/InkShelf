@@ -909,6 +909,9 @@ internal fun InkShelf2DetailsScreen(
         })
     }
     var addRunToEvent by remember(manga.source, manga.url) { mutableStateOf(false) }
+    var addChoicesOpen by remember(manga.source, manga.url) { mutableStateOf(false) }
+    val canAddRunToEvent = manga.id != null && chapters.isNotEmpty() &&
+        !isLoadingIssues && !isRefreshingDetails
     if (addRunToEvent) {
         InkShelf2AddRunToEventDialog(manga, chapters, onDismiss = { addRunToEvent = false }, onAdded = {
             addRunToEvent = false
@@ -1019,7 +1022,44 @@ internal fun InkShelf2DetailsScreen(
             textContentColor = InkShelf2Colors.Muted,
         )
     }
-    // Use the same primary action row as Event Details without changing callbacks.
+    if (addChoicesOpen) {
+        AlertDialog(
+            onDismissRequest = { addChoicesOpen = false },
+            title = { Text("Add to") },
+            text = {
+                Column {
+                    TextButton(
+                        enabled = !manga.favorite,
+                        onClick = {
+                            addChoicesOpen = false
+                            onSave()
+                        },
+                    ) { Text(if (manga.favorite) "In Library" else "Library") }
+                    TextButton(
+                        enabled = canAddRunToEvent,
+                        onClick = {
+                            addChoicesOpen = false
+                            addRunToEvent = true
+                        },
+                    ) { Text("Event") }
+                    if (!canAddRunToEvent) {
+                        Text(
+                            "Event is available once this comic’s issues load.",
+                            color = InkShelf2Colors.Muted,
+                            fontSize = 12.sp,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { addChoicesOpen = false }) { Text("Cancel") }
+            },
+            containerColor = InkShelf2Colors.SurfaceRaised,
+            titleContentColor = InkShelf2Colors.Text,
+            textContentColor = InkShelf2Colors.Muted,
+        )
+    }
+    // Keep the three quick actions in the same positions as Event Details.
     val detailActions: @Composable () -> Unit = {
         // Three compact icon actions replace the former stacked pill
         // buttons, while retaining the original read/download/save
@@ -1060,11 +1100,10 @@ internal fun InkShelf2DetailsScreen(
                     pendingDownloads.isNotEmpty(),
             )
             InkShelf2DetailQuickAction(
-                label = if (manga.favorite) "In Library" else "Add to Library",
-                icon = if (manga.favorite) Icons.Outlined.CheckCircleOutline else Icons.Outlined.Add,
-                onClick = onSave,
+                label = "Add to",
+                icon = Icons.Outlined.Add,
+                onClick = { addChoicesOpen = true },
                 modifier = Modifier.weight(1f),
-                enabled = !manga.favorite,
             )
         }
         if (activeQueueCount > 0) Text("$activeQueueCount in download queue", color = InkShelf2Colors.AccentLight, fontSize = 12.sp)
@@ -1134,7 +1173,7 @@ internal fun InkShelf2DetailsScreen(
                 )
                 DropdownMenuItem(
                     text = { Text("Add run to event") },
-                    enabled = manga.id != null && chapters.isNotEmpty() && !isLoadingIssues && !isRefreshingDetails,
+                    enabled = canAddRunToEvent,
                     onClick = { comicMenu = false; addRunToEvent = true },
                 )
                 DropdownMenuItem(
