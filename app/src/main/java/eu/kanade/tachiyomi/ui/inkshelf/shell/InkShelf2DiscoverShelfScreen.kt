@@ -12,9 +12,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material3.Icon
@@ -25,19 +27,70 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.kanade.tachiyomi.data.database.models.Manga
+import eu.kanade.tachiyomi.data.preference.InkShelfDataSaver
+import eu.kanade.tachiyomi.source.CatalogueSource
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
+
+internal class InkShelf2WeeklyPager(
+    private val source: CatalogueSource,
+    private val engine: InkShelf2SourcesEngine,
+) {
+    var comics by mutableStateOf<List<Manga>>(emptyList())
+        private set
+    var loading by mutableStateOf(false)
+        private set
+    var failed by mutableStateOf(false)
+        private set
+    var hasMore by mutableStateOf(true)
+        private set
+    private var nextPage = 1
+
+    suspend fun loadNext() {
+        if (loading || !hasMore) return
+        loading = true
+        failed = false
+        try {
+            val page = withTimeoutOrNull(12_000L) {
+                engine.page(source, nextPage, query = "", latest = true)
+            }
+            if (page == null) {
+                failed = true
+                return
+            }
+            val merged = (comics + page.comics.filter { it.url.isNotBlank() })
+                .distinctBy { it.url }
+            // Some sources repeat their last page while still advertising another.
+            hasMore = page.hasMore && merged.size > comics.size
+            comics = merged
+            if (hasMore) nextPage++
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            failed = true
+        } finally {
+            loading = false
+        }
+    }
+}
 
 /**
  * Full cached Discover shelf behind See All.
@@ -54,9 +107,20 @@ internal fun InkShelf2DiscoverShelfScreen(
     onBack: () -> Unit,
     onOpen: (Manga) -> Unit,
     loading: Boolean = false,
+    weeklyPager: InkShelf2WeeklyPager? = null,
 ) {
-    val results = comics.filter { !it.thumbnail_url.isNullOrBlank() }
-        .distinctBy { "${it.source}:${it.url}" }
+    val sourceComics = weeklyPager?.comics.orEmpty()
+    val results = remember(comics, sourceComics, weeklyPager) {
+        if (weeklyPager == null) {
+            comics.filter { !it.thumbnail_url.isNullOrBlank() }.distinctBy { "${it.source}:${it.url}" }
+        } else {
+            (comics + sourceComics).distinctBy { "${it.source}:${it.url}" }
+                .distinctBy { it.title.trim().lowercase(Locale.ROOT) }
+        }
+    }
+    val gridState = rememberLazyGridState()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var reasonDialog by remember { mutableStateOf<String?>(null) }
     var genreFilter by rememberSaveable(title) { mutableStateOf("Any genre") }
     var yearFilter by rememberSaveable(title) { mutableStateOf("Any year") }
@@ -97,6 +161,25 @@ internal fun InkShelf2DiscoverShelfScreen(
         }
     }
 
+    val unfiltered = genreFilter == "Any genre" && yearFilter == "Any year" &&
+        publisherFilter == "Any publisher"
+    LaunchedEffect(weeklyPager, gridState, unfiltered) {
+        val pager = weeklyPager ?: return@LaunchedEffect
+        if (!unfiltered) return@LaunchedEffect
+        snapshotFlow {
+            val layout = gridState.layoutInfo
+            val last = layout.visibleItemsInfo.lastOrNull()?.index
+            last != null && last >= layout.totalItemsCount - 2 &&
+                pager.hasMore && !pager.failed && !pager.loading
+        }.collect { nearEnd ->
+            if (nearEnd && InkShelfDataSaver.allowsAutomaticNetwork(context)) {
+                // Launch separately so the collector sees loading transitions even when
+                // a page adds no rows to the visible grid.
+                scope.launch { pager.loadNext() }
+            }
+        }
+    }
+
     reasonDialog?.let { reason ->
         AlertDialog(
             onDismissRequest = { reasonDialog = null },
@@ -134,7 +217,7 @@ internal fun InkShelf2DiscoverShelfScreen(
             }
         }
 
-        if (results.isEmpty()) {
+        if (results.isEmpty() && weeklyPager == null) {
             if (loading) InkShelf2SkeletonShelf("Preparing collection…")
             else InkShelf2EmptyShelf("No source-backed comics available for this shelf yet.")
         } else {
@@ -155,10 +238,11 @@ internal fun InkShelf2DiscoverShelfScreen(
                 }
                 ShelfFilterMenu("Sort", sortOrder, sortOptions) { sortOrder = it }
             }
-            if (visible.isEmpty()) {
+            if (visible.isEmpty() && !unfiltered) {
                 InkShelf2EmptyShelf("No matches with these filters. Try another genre, year or publisher.")
             } else {
             LazyVerticalGrid(
+                state = gridState,
                 columns = GridCells.Fixed(if (recommendationReasons.isNotEmpty()) 2 else 3),
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
@@ -199,6 +283,29 @@ internal fun InkShelf2DiscoverShelfScreen(
                                     fontSize = 11.sp,
                                 )
                             }
+                    }
+                }
+                if (weeklyPager != null && (weeklyPager.hasMore || results.isEmpty())) {
+                    item(key = "weekly-more", span = { GridItemSpan(maxLineSpan) }) {
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            if (weeklyPager.hasMore) {
+                                TextButton(
+                                    enabled = !weeklyPager.loading,
+                                    onClick = { scope.launch { weeklyPager.loadNext() } },
+                                ) {
+                                    Text(
+                                        when {
+                                            weeklyPager.loading -> "Loading from BatCave…"
+                                            weeklyPager.failed -> "Couldn’t load more. Retry"
+                                            else -> "Load more from BatCave"
+                                        },
+                                        color = InkShelf2Colors.AccentLight,
+                                    )
+                                }
+                            } else {
+                                Text("No recent comics returned by BatCave.", color = InkShelf2Colors.Muted)
+                            }
+                        }
                     }
                 }
             }
