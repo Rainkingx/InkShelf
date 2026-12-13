@@ -349,6 +349,8 @@ class InkShelf2Activity : AppCompatActivity() {
             var settingsOpen by rememberSaveable { mutableStateOf(false) }
             var notificationsOpen by rememberSaveable { mutableStateOf(false) }
             var achievementsOpen by rememberSaveable { mutableStateOf(false) }
+            var achievementLookup by remember { mutableStateOf<ArcSeriesAchievement?>(null) }
+            var fromAchievementCover by remember { mutableStateOf(false) }
             var earnedCovers by remember {
                 mutableStateOf(if (ArcAchievementShelf.enabled) ArcAchievementShelf.earned(applicationContext) else emptySet())
             }
@@ -484,6 +486,7 @@ class InkShelf2Activity : AppCompatActivity() {
                 val saved_pulseStartsWithVideos = pulseStartsWithVideos
                 val saved_notificationsOpen = notificationsOpen
                 val saved_achievementsOpen = achievementsOpen
+                val saved_fromAchievementCover = fromAchievementCover
                 val saved_radarOpen = radarOpen
                 val saved_sourceHubOpen = sourceHubOpen
                 val saved_sourceHubMode = sourceHubMode
@@ -514,6 +517,7 @@ class InkShelf2Activity : AppCompatActivity() {
                     pulseStartsWithVideos = saved_pulseStartsWithVideos
                     notificationsOpen = saved_notificationsOpen
                     achievementsOpen = saved_achievementsOpen
+                    fromAchievementCover = saved_fromAchievementCover
                     radarOpen = saved_radarOpen
                     sourceHubOpen = saved_sourceHubOpen
                     sourceHubMode = saved_sourceHubMode
@@ -586,6 +590,8 @@ class InkShelf2Activity : AppCompatActivity() {
                 settingsOpen = false
                 notificationsOpen = false
                 achievementsOpen = false
+                achievementLookup = null
+                fromAchievementCover = false
                 achievementCreateRequested = false
                 radarOpen = false
                 activeSourceId = null
@@ -1279,6 +1285,10 @@ class InkShelf2Activity : AppCompatActivity() {
                 issuesError = null
                 loadingIssues = previousComic != null
                 selected = previousComic
+                if (previousComic == null && fromAchievementCover) {
+                    fromAchievementCover = false
+                    returnToPreviousRoute()
+                }
             }
 
             // Register at the shell root, so Back always navigates inside
@@ -1290,6 +1300,7 @@ class InkShelf2Activity : AppCompatActivity() {
                         cinematicSplash?.dismiss()
                         cinematicSplash = null
                     }
+                    achievementsOpen && achievementLookup != null -> achievementLookup = null
                     achievementsOpen -> achievementsOpen = false
                     pulseExpanded -> closePulse()
                     radarOpen && selected != null -> backFromComicDetails()
@@ -1422,6 +1433,31 @@ class InkShelf2Activity : AppCompatActivity() {
                 )
             }
 
+            // Lookups are user-initiated, cancel when the shelf closes, and
+            // never auto-add a comic or open a chapter in the reader.
+            LaunchedEffect(achievementsOpen, achievementLookup, enabledSourceIds, shellForeground) {
+                val challenge = achievementLookup ?: return@LaunchedEffect
+                if (!achievementsOpen || !shellForeground) return@LaunchedEffect
+                val allowed = enabledSourceIds + LocalSource.ID
+                val local = challenge.directMatch(library.map { it.manga }, allowed)
+                    ?: challenge.directMatch(readingHistory.map { it.manga }, allowed)
+                val exact = local ?: challenge.directMatch(
+                    sourcesEngine.searchAcross(enabledSources.take(4), challenge.searchQuery, sourceTimeoutMillis = 4_500L)
+                        .results.map { it.manga },
+                    enabledSourceIds,
+                )
+                if (!achievementsOpen || achievementLookup != challenge || !shellForeground) return@LaunchedEffect
+                achievementLookup = null
+                if (exact != null) {
+                    openTab(InkShelf2Tab.LIBRARY)
+                    fromAchievementCover = true
+                    openComicDetails(exact)
+                } else {
+                    openComicSearch(challenge.searchQuery)
+                    Toast.makeText(this@InkShelf2Activity, challenge.searchHint, Toast.LENGTH_LONG).show()
+                }
+            }
+
             coverReveal?.let { keys ->
                 val preview = keys == "preview"
                 val covers = if (preview) listOf(ArcCollectibleCover.HULK)
@@ -1467,58 +1503,51 @@ class InkShelf2Activity : AppCompatActivity() {
                         .toMap()
                 }
                 when {
-                    ArcAchievementShelf.enabled && achievementsOpen -> ArcAchievementsScreen(
-                        padding = padding,
-                        earned = earnedCovers,
-                        previewCount = hulkPreviewCount,
-                        onBack = { achievementsOpen = false },
-                        onReadChallenge = { cover ->
-                            when (cover) {
-                                ArcCollectibleCover.HULK -> openHulkChallenge()
-                                ArcCollectibleCover.COLLECTION -> openTab(InkShelf2Tab.DISCOVER)
-                                ArcCollectibleCover.OFFLINE, ArcCollectibleCover.ORIGIN -> openTab(InkShelf2Tab.LIBRARY)
-                                ArcCollectibleCover.WOLVERINE, ArcCollectibleCover.BATMAN,
-                                ArcCollectibleCover.DREDD, ArcCollectibleCover.HELLBOY,
-                                ArcCollectibleCover.INVINCIBLE, ArcCollectibleCover.HALO -> {
-                                    val challenge = when (cover) {
-                                        ArcCollectibleCover.WOLVERINE -> ArcSeriesAchievement.WOLVERINE
-                                        ArcCollectibleCover.BATMAN -> ArcSeriesAchievement.BATMAN
-                                        ArcCollectibleCover.HELLBOY -> ArcSeriesAchievement.HELLBOY
-                                        ArcCollectibleCover.INVINCIBLE -> ArcSeriesAchievement.INVINCIBLE
-                                        ArcCollectibleCover.HALO -> ArcSeriesAchievement.HALO
-                                        else -> ArcSeriesAchievement.DREDD
-                                    }
-                                    val localMatch = library.asSequence().map { it.manga }
-                                        .firstOrNull {
-                                            if (challenge == ArcSeriesAchievement.BATMAN) challenge.isYearOne(it.title)
-                                            else challenge.matches(it.title)
+                    ArcAchievementShelf.enabled && achievementsOpen -> pageState.SaveableStateProvider("achievement-shelf") {
+                        ArcAchievementsScreen(
+                            padding = padding,
+                            earned = earnedCovers,
+                            previewCount = hulkPreviewCount,
+                            openingCover = achievementLookup?.let { ArcCollectibleCover.forSeries(it) },
+                            onBack = {
+                                if (achievementLookup != null) achievementLookup = null else achievementsOpen = false
+                            },
+                            onReadChallenge = { cover ->
+                                when (cover) {
+                                    ArcCollectibleCover.HULK -> openHulkChallenge()
+                                    ArcCollectibleCover.COLLECTION -> openTab(InkShelf2Tab.DISCOVER)
+                                    ArcCollectibleCover.OFFLINE, ArcCollectibleCover.ORIGIN -> openTab(InkShelf2Tab.LIBRARY)
+                                    ArcCollectibleCover.WOLVERINE, ArcCollectibleCover.BATMAN,
+                                    ArcCollectibleCover.DREDD, ArcCollectibleCover.HELLBOY,
+                                    ArcCollectibleCover.INVINCIBLE, ArcCollectibleCover.HALO -> {
+                                        val challenge = when (cover) {
+                                            ArcCollectibleCover.WOLVERINE -> ArcSeriesAchievement.WOLVERINE
+                                            ArcCollectibleCover.BATMAN -> ArcSeriesAchievement.BATMAN
+                                            ArcCollectibleCover.HELLBOY -> ArcSeriesAchievement.HELLBOY
+                                            ArcCollectibleCover.INVINCIBLE -> ArcSeriesAchievement.INVINCIBLE
+                                            ArcCollectibleCover.HALO -> ArcSeriesAchievement.HALO
+                                            else -> ArcSeriesAchievement.DREDD
                                         }
-                                    if (localMatch != null) {
-                                        openTab(InkShelf2Tab.LIBRARY)
-                                        openComicDetails(localMatch)
-                                    } else {
-                                        openComicSearch(challenge.searchQuery)
-                                        Toast.makeText(this@InkShelf2Activity,
-                                            challenge.searchHint, Toast.LENGTH_LONG).show()
+                                        achievementLookup = challenge
+                                    }
+                                    ArcCollectibleCover.EDITOR -> {
+                                        openTab(InkShelf2Tab.GUIDES)
+                                        libraryGuideId = null
+                                        achievementCreateRequested = true
+                                    }
+                                    ArcCollectibleCover.MAIN_EVENT -> {
+                                        openTab(InkShelf2Tab.GUIDES)
+                                        libraryGuideId = null
                                     }
                                 }
-                                ArcCollectibleCover.EDITOR -> {
-                                    openTab(InkShelf2Tab.GUIDES)
-                                    libraryGuideId = null
-                                    achievementCreateRequested = true
-                                }
-                                ArcCollectibleCover.MAIN_EVENT -> {
-                                    openTab(InkShelf2Tab.GUIDES)
-                                    libraryGuideId = null
-                                }
-                            }
-                        },
-                        onPreview = { count ->
-                            hulkPreviewCount = count
-                            hulkPreviewRevealed = false
-                            if (count == ArcAchievementRequirements.HULK_COUNT) openHulkChallenge()
-                        },
-                    )
+                            },
+                            onPreview = { count ->
+                                hulkPreviewCount = count
+                                hulkPreviewRevealed = false
+                                if (count == ArcAchievementRequirements.HULK_COUNT) openHulkChallenge()
+                            },
+                        )
+                    }
                     radarOpen && comic == null -> pageState.SaveableStateProvider("release-radar") {
                         InkShelf2ReleaseRadarScreen(
                             padding = padding, library = library, history = readingHistory,

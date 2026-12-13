@@ -165,6 +165,7 @@ internal fun ArcAchievementsScreen(
     padding: PaddingValues,
     earned: Set<ArcCollectibleCover>,
     previewCount: Int?,
+    openingCover: ArcCollectibleCover?,
     onBack: () -> Unit,
     onReadChallenge: (ArcCollectibleCover) -> Unit,
     onPreview: (Int?) -> Unit,
@@ -232,13 +233,14 @@ internal fun ArcAchievementsScreen(
                                         .clip(shape)
                                         .border(1.dp, InkShelf2Colors.Border, shape)
                                         .clickable(
+                                            enabled = openingCover == null,
                                             role = Role.Button,
                                             onClickLabel = if (collected) "View cover full-screen" else "Open reading challenge",
                                         ) { if (collected) fullCover = cover.key else onReadChallenge(cover) },
                                 ) {
                                     ArcCollectibleArtwork(cover, Modifier.fillMaxSize(), dimmed = !collected)
                                     if (!collected) {
-                                        Text("Locked", color = Color.White, fontWeight = FontWeight.Bold,
+                                        Text(if (openingCover == cover) "Finding…" else "Locked", color = Color.White, fontWeight = FontWeight.Bold,
                                             modifier = Modifier.align(Alignment.BottomStart).padding(8.dp)
                                                 .background(Color.Black.copy(alpha = 0.84f), RoundedCornerShape(6.dp))
                                                 .padding(horizontal = 8.dp, vertical = 5.dp))

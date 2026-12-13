@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.ui.inkshelf.shell
 
 import eu.kanade.tachiyomi.data.database.models.Chapter
+import eu.kanade.tachiyomi.data.database.models.Manga
 
 /** Exact editions and individually identifiable issues; never fuzzy title matches. */
 internal enum class ArcSeriesAchievement(val title: String, val startYear: Int, val numbers: List<String>) {
@@ -29,6 +30,15 @@ internal enum class ArcSeriesAchievement(val title: String, val startYear: Int, 
 
     fun matches(candidate: String) = isYearOne(candidate) ||
         InkShelf2ComicIdentity.isVerifiedAlternative(edition, candidate)
+
+    // The original Batman run can earn the cover, but the shortcut points to
+    // Year One itself rather than dumping the reader into the entire run.
+    fun directMatch(candidates: List<Manga>, allowedSourceIds: Set<Long>): Manga? =
+        candidates.filter {
+            it.source in allowedSourceIds && it.url.isNotBlank() &&
+                (if (this == BATMAN) isYearOne(it.title) else matches(it.title))
+        }.distinctBy { it.source to it.url }
+            .groupBy { it.source }.values.firstNotNullOfOrNull { it.singleOrNull() }
 
     fun finished(candidate: String, chapters: List<Chapter>): Boolean {
         if (!matches(candidate)) return false

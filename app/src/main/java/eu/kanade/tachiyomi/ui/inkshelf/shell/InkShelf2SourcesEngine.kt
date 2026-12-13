@@ -83,6 +83,7 @@ internal class InkShelf2SourcesEngine {
     suspend fun searchAcross(
         catalogues: List<CatalogueSource>,
         query: String,
+        sourceTimeoutMillis: Long = 12_000L,
     ): GlobalSearchResults = supervisorScope {
         if (query.isBlank() || catalogues.isEmpty()) {
             return@supervisorScope GlobalSearchResults(emptyList(), 0, 0)
@@ -92,7 +93,7 @@ internal class InkShelf2SourcesEngine {
             async {
                 limiter.withPermit {
                     try {
-                        val found = withTimeoutOrNull(12_000L) {
+                        val found = withTimeoutOrNull(sourceTimeoutMillis) {
                             page(source, 1, query).comics
                         }
                         if (found == null) emptyList<SourceResult>() to true

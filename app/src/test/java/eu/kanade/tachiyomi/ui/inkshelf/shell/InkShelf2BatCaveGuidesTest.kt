@@ -81,6 +81,25 @@ class InkShelf2BatCaveGuidesTest {
     }
 
     @Test
+    fun lockedCoverDirectRouteNeedsAnExactUnambiguousEnabledEdition() {
+        fun comic(title: String, url: String, source: Long = 5L) =
+            eu.kanade.tachiyomi.data.database.models.Manga.create(url, title, source)
+        val yearOne = ArcSeriesAchievement.BATMAN
+        val exact = comic("Batman: Year One (1987)", "/year-one")
+        val giantRun = comic("Batman (1940)", "/batman")
+        val wrongComic = comic("Batman and Robin: Year One (2024)", "/batman-and-robin")
+        val unknownEdition = comic("Batman: Year One", "/yearless")
+        val alt = comic("Batman: Year One (1987)", "/alt")
+        assertEquals(exact, yearOne.directMatch(listOf(giantRun, wrongComic, unknownEdition, exact), setOf(5L)))
+        assertTrue(yearOne.directMatch(listOf(giantRun, wrongComic, unknownEdition), setOf(5L)) == null)
+        assertTrue(yearOne.directMatch(listOf(exact, alt), setOf(5L)) == null)
+        assertTrue(yearOne.directMatch(listOf(exact), setOf(6L)) == null)
+        val invincible = comic("Invincible (2003)", "/invincible")
+        val spinoff = comic("Invincible Universe (2003)", "/universe")
+        assertEquals(invincible, ArcSeriesAchievement.INVINCIBLE.directMatch(listOf(spinoff, invincible), setOf(5L)))
+    }
+
+    @Test
     fun mainEventAchievementIgnoresTieInsButRejectsAnEmptyOrUnavailablePath() {
         val order = InkShelf2AdditionalEventOrders.events.single { it.slug == "world-war-hulk" }.entries.map { it.issue }
         val essential = order.filter { it.isEssential }
