@@ -104,7 +104,7 @@ internal fun InkShelf2GuidesScreen(
     downloadingGuideId: Int? = null,
     prefetchedEventCovers: Map<Int, String> = emptyMap(),
     onCatalogueVisibleChange: (Boolean) -> Unit = {},
-    onAchievementProgress: ((InkShelf2Guide, List<InkShelf2GuideIssue>, Set<String>) -> Unit)? = null,
+    onAchievementProgress: ((InkShelf2Guide, List<InkShelf2GuideIssue>, Set<String>, Set<String>) -> Unit)? = null,
     createRequested: Boolean = false,
     onCreateRequestHandled: () -> Unit = {},
 ) {
@@ -203,7 +203,7 @@ internal fun InkShelf2GuidesScreen(
                 if (progressReady) {
                     val state = eventProgress ?: InkShelf2GuideProgress.EventState()
                     val readIds = InkShelf2GuideProgress.effectiveRead(context, selected.id, state)
-                    onAchievementProgress(selected, InkShelf2PersonalEvents.order(context, selected), readIds)
+                    onAchievementProgress(selected, InkShelf2PersonalEvents.order(context, selected), readIds, state.readIds.intersect(readIds))
                 }
             }
         }

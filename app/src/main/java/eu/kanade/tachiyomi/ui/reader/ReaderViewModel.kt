@@ -28,6 +28,9 @@ import eu.kanade.tachiyomi.source.SourceManager
 import eu.kanade.tachiyomi.source.isIncognitoModeForSource
 import eu.kanade.tachiyomi.ui.inkshelf.shell.ArcAchievementShelf
 import eu.kanade.tachiyomi.ui.inkshelf.shell.ArcCollectibleCover
+import eu.kanade.tachiyomi.ui.inkshelf.shell.ArcAchievementRequirements
+import eu.kanade.tachiyomi.ui.inkshelf.shell.ArcSeriesAchievement
+import eu.kanade.tachiyomi.ui.inkshelf.shell.isArcOnHoldCategory
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.ui.manga.chapter.ChapterItem
@@ -208,7 +211,12 @@ class ReaderViewModel(
      */
     fun onSaveInstanceState() {
         val currentChapter = getCurrentChapter() ?: return
-        saveChapterProgress(currentChapter)
+        val id = currentChapter.chapter.id
+        if (ArcAchievementShelf.enabled && id != null && id in finishedIssuesForAchievement) {
+            saveReadingProgress(currentChapter)
+        } else {
+            saveChapterProgress(currentChapter)
+        }
     }
 
     /**
@@ -658,18 +666,47 @@ class ReaderViewModel(
      * Called when reader chapter is changed in reader or when activity is paused.
      */
     private fun saveReadingProgress(readerChapter: ReaderChapter) {
+        val comic = manga
+        val id = readerChapter.chapter.id
+        val reachedEnd = ArcAchievementShelf.enabled && id != null && id in finishedIssuesForAchievement &&
+            readerChapter.chapter.read && !isIncognitoModeForSource(comic?.source, preferences)
+        val possibleVault = if (reachedEnd && comic != null) {
+            runCatching { checkVaultCandidate(comic) }.getOrNull()
+        } else null
         db.inTransaction {
             saveChapterProgress(readerChapter)
             saveChapterHistory(readerChapter)
         }
-        val id = readerChapter.chapter.id
-        if (ArcAchievementShelf.enabled && id != null && finishedIssuesForAchievement.remove(id) &&
-            readerChapter.chapter.read && !isIncognitoModeForSource(manga?.source, preferences)
-        ) {
+        if (reachedEnd && id != null && finishedIssuesForAchievement.remove(id)) {
             runCatching {
                 ArcAchievementShelf.recordSignal(preferences.context, ArcCollectibleCover.ORIGIN)
+                if (possibleVault != null && comic != null) {
+                    val (story, batCaveIds) = possibleVault
+                    val finished = story.finished(comic, db.getChapters(comic).executeAsBlocking(), batCaveIds)
+                    if (ArcAchievementRequirements.vaultFinished(true, false, false, finished)) {
+                        ArcAchievementShelf.recordSignal(preferences.context, ArcCollectibleCover.VAULT)
+                    }
+                }
             }.onFailure { Timber.w(it, "Could not record reading achievement") }
         }
+    }
+
+    // Called only on an actual reader completion. Being recategorised or
+    // opening a previously completed edition cannot unlock this cover.
+    private fun checkVaultCandidate(comic: Manga): Pair<ArcSeriesAchievement, Set<Long>>? {
+        val id = comic.id ?: return null
+        val context = preferences.context
+        if (!comic.favorite || ArcCollectibleCover.VAULT in ArcAchievementShelf.earned(context)) return null
+        val batCaveIds = if (sourceManager.get(comic.source)?.name?.contains("batcave", ignoreCase = true) == true)
+            setOf(comic.source) else emptySet()
+        val story = ArcSeriesAchievement.fromManga(comic, batCaveIds) ?: return null
+        if (!ArcAchievementShelf.wasOnHold(context, id, story)) return null
+        val latest = db.getManga(id).executeAsBlocking() ?: return null
+        if (!latest.favorite || db.getCategoriesForManga(latest).executeAsBlocking().any { isArcOnHoldCategory(it.name) }) {
+            return null
+        }
+        if (story.finished(latest, db.getChapters(latest).executeAsBlocking(), batCaveIds)) return null
+        return story to batCaveIds
     }
 
     fun saveCurrentChapterReadingProgress() = getCurrentChapter()?.let { saveReadingProgress(it) }

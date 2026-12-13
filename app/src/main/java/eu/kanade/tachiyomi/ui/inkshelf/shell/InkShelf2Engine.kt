@@ -28,6 +28,22 @@ internal class InkShelf2Engine(private val context: Context) {
     private val sourceManager: SourceManager = Injekt.get()
     private val libraryWriteMutex = Mutex()
 
+    suspend fun observePausedAchievements(items: List<InkShelf2LibraryItem>) = withContext(Dispatchers.IO) {
+        for (item in items) {
+            if (item.state != InkShelf2ReadingState.ON_HOLD || (item.progress ?: 0) <= 0) continue
+            val comic = item.manga
+            val id = comic.id ?: continue
+            val batCave = sourceManager.get(comic.source)?.name?.contains("batcave", ignoreCase = true) == true
+            val batCaveIds = if (batCave) setOf(comic.source) else emptySet()
+            val story = ArcSeriesAchievement.fromManga(comic, batCaveIds) ?: continue
+            if (story.miniPublisher == null || ArcAchievementShelf.wasOnHold(context, id, story)) continue
+            val chapters = database.getChapters(comic).executeAsBlocking()
+            if (story.startedButIncomplete(comic, chapters, batCaveIds)) {
+                ArcAchievementShelf.rememberOnHold(context, id, story)
+            }
+        }
+    }
+
     data class Reading(val manga: Manga, val percent: Int?, val issue: Chapter? = null)
     data class Day(
         val calendarDay: Int,

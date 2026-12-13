@@ -32,6 +32,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.appcompat.app.AppCompatActivity
@@ -350,6 +353,7 @@ class InkShelf2Activity : AppCompatActivity() {
             var notificationsOpen by rememberSaveable { mutableStateOf(false) }
             var achievementsOpen by rememberSaveable { mutableStateOf(false) }
             var achievementLookup by remember { mutableStateOf<ArcSeriesAchievement?>(null) }
+            var readingChallengePicker by remember { mutableStateOf<ArcCollectibleCover?>(null) }
             var fromAchievementCover by remember { mutableStateOf(false) }
             var earnedCovers by remember {
                 mutableStateOf(if (ArcAchievementShelf.enabled) ArcAchievementShelf.earned(applicationContext) else emptySet())
@@ -595,6 +599,7 @@ class InkShelf2Activity : AppCompatActivity() {
                 notificationsOpen = false
                 achievementsOpen = false
                 achievementLookup = null
+                readingChallengePicker = null
                 fromAchievementCover = false
                 achievementCreateRequested = false
                 radarOpen = false
@@ -634,7 +639,9 @@ class InkShelf2Activity : AppCompatActivity() {
                 }
             }
 
-            fun onEventAchievementProgress(guide: InkShelf2Guide, order: List<InkShelf2GuideIssue>, readIds: Set<String>) {
+            fun onEventAchievementProgress(
+                guide: InkShelf2Guide, order: List<InkShelf2GuideIssue>, readIds: Set<String>, actualReadIds: Set<String>,
+            ) {
                 if (!ArcAchievementShelf.enabled || achievementsOpen) return
                 val hulk = guide.batcaveSlug == ArcAchievementRequirements.HULK_SLUG
                 val previewCount = hulkPreviewCount
@@ -651,6 +658,10 @@ class InkShelf2Activity : AppCompatActivity() {
                     if (guide.type != "CUSTOM" && ArcAchievementRequirements.essentialFinished(order, readIds)) {
                         add(ArcCollectibleCover.MAIN_EVENT)
                     }
+                    if (ArcCollectibleCover.LONG_WAY !in earnedCovers && ArcAchievementRequirements.completeFinished(
+                            InkShelf2PersonalEvents.completeAchievementOrder(applicationContext, guide), order, actualReadIds,
+                        )
+                    ) add(ArcCollectibleCover.LONG_WAY)
                 })
             }
 
@@ -1014,6 +1025,17 @@ class InkShelf2Activity : AppCompatActivity() {
                         if (refreshedLibrary.isNotEmpty()) {
                             // Existing collections earn the cover quietly on upgrade.
                             awardCovers(listOf(ArcCollectibleCover.COLLECTION), reveal = achievementLibrarySeen && !welcomeOpen)
+                        }
+                        if (ArcCollectibleCover.VAULT !in earnedCovers) {
+                            lifecycleScope.launch {
+                                try {
+                                    engine.observePausedAchievements(refreshedLibrary)
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (e: Exception) {
+                                    android.util.Log.w("InkShelf2", "Could not observe paused reading challenges", e)
+                                }
+                            }
                         }
                         achievementLibrarySeen = true
                     }
@@ -1464,18 +1486,43 @@ class InkShelf2Activity : AppCompatActivity() {
                 )
             }
 
+            val batCaveAchievementSources = remember(enabledSources) {
+                enabledSources.filter { it.name.contains("batcave", ignoreCase = true) }.map { it.id }.toSet()
+            }
+            readingChallengePicker?.takeIf { achievementsOpen }?.let { goal ->
+                AlertDialog(
+                    onDismissRequest = { readingChallengePicker = null },
+                    title = { Text(goal.title) },
+                    text = {
+                        Column(Modifier.verticalScroll(rememberScrollState())) {
+                            Text(goal.requirement)
+                            ArcSeriesAchievement.entries.filter { it.miniPublisher != null }.forEach { story ->
+                                TextButton(onClick = {
+                                    readingChallengePicker = null
+                                    achievementLookup = story
+                                }) {
+                                    Text("${story.title} · ${story.miniPublisher}")
+                                }
+                            }
+                        }
+                    },
+                    confirmButton = { TextButton(onClick = { readingChallengePicker = null }) { Text("Close") } },
+                )
+            }
+
             // Lookups are user-initiated, cancel when the shelf closes, and
             // never auto-add a comic or open a chapter in the reader.
             LaunchedEffect(achievementsOpen, achievementLookup, enabledSourceIds, shellForeground) {
                 val challenge = achievementLookup ?: return@LaunchedEffect
                 if (!achievementsOpen || !shellForeground) return@LaunchedEffect
                 val allowed = enabledSourceIds + LocalSource.ID
-                val local = challenge.directMatch(library.map { it.manga }, allowed)
-                    ?: challenge.directMatch(readingHistory.map { it.manga }, allowed)
+                val local = challenge.directMatch(library.map { it.manga }, allowed, batCaveAchievementSources)
+                    ?: challenge.directMatch(readingHistory.map { it.manga }, allowed, batCaveAchievementSources)
                 val exact = local ?: challenge.directMatch(
                     sourcesEngine.searchAcross(enabledSources.take(4), challenge.searchQuery, sourceTimeoutMillis = 4_500L)
                         .results.map { it.manga },
                     enabledSourceIds,
+                    batCaveAchievementSources,
                 )
                 if (!achievementsOpen || achievementLookup != challenge || !shellForeground) return@LaunchedEffect
                 achievementLookup = null
@@ -1548,25 +1595,24 @@ class InkShelf2Activity : AppCompatActivity() {
                                     ArcCollectibleCover.HULK -> openHulkChallenge()
                                     ArcCollectibleCover.COLLECTION -> openTab(InkShelf2Tab.DISCOVER)
                                     ArcCollectibleCover.OFFLINE, ArcCollectibleCover.ORIGIN -> openTab(InkShelf2Tab.LIBRARY)
-                                    ArcCollectibleCover.WOLVERINE, ArcCollectibleCover.BATMAN,
-                                    ArcCollectibleCover.DREDD, ArcCollectibleCover.HELLBOY,
-                                    ArcCollectibleCover.INVINCIBLE, ArcCollectibleCover.HALO -> {
-                                        val challenge = when (cover) {
-                                            ArcCollectibleCover.WOLVERINE -> ArcSeriesAchievement.WOLVERINE
-                                            ArcCollectibleCover.BATMAN -> ArcSeriesAchievement.BATMAN
-                                            ArcCollectibleCover.HELLBOY -> ArcSeriesAchievement.HELLBOY
-                                            ArcCollectibleCover.INVINCIBLE -> ArcSeriesAchievement.INVINCIBLE
-                                            ArcCollectibleCover.HALO -> ArcSeriesAchievement.HALO
-                                            else -> ArcSeriesAchievement.DREDD
-                                        }
-                                        achievementLookup = challenge
+                                    ArcCollectibleCover.WOLVERINE, ArcCollectibleCover.BATMAN, ArcCollectibleCover.DREDD,
+                                    ArcCollectibleCover.HELLBOY, ArcCollectibleCover.INVINCIBLE, ArcCollectibleCover.HALO,
+                                    ArcCollectibleCover.CAP, ArcCollectibleCover.IRON, ArcCollectibleCover.SUPERMAN,
+                                    ArcCollectibleCover.WONDER, ArcCollectibleCover.KLAUS, ArcCollectibleCover.SPAWN ->
+                                        achievementLookup = ArcCollectibleCover.seriesFor(cover)
+                                    ArcCollectibleCover.ACROSS, ArcCollectibleCover.SHORT_BOX -> readingChallengePicker = cover
+                                    ArcCollectibleCover.VAULT -> {
+                                        openTab(InkShelf2Tab.LIBRARY)
+                                        Toast.makeText(this@InkShelf2Activity,
+                                            "Finish a started, verified miniseries after moving it off On Hold.",
+                                            Toast.LENGTH_LONG).show()
                                     }
                                     ArcCollectibleCover.EDITOR -> {
                                         openTab(InkShelf2Tab.GUIDES)
                                         libraryGuideId = null
                                         achievementCreateRequested = true
                                     }
-                                    ArcCollectibleCover.MAIN_EVENT -> {
+                                    ArcCollectibleCover.MAIN_EVENT, ArcCollectibleCover.LONG_WAY -> {
                                         openTab(InkShelf2Tab.GUIDES)
                                         libraryGuideId = null
                                     }
@@ -1600,12 +1646,16 @@ class InkShelf2Activity : AppCompatActivity() {
                             }
                         }
                         if (ArcAchievementShelf.enabled && !loadingIssues && chapters.isNotEmpty() && shellForeground) {
-                            val challenge = ArcSeriesAchievement.fromTitle(comic.title)
+                            val challenge = ArcSeriesAchievement.fromManga(comic, batCaveAchievementSources)
                             val cover = challenge?.let { ArcCollectibleCover.forSeries(it) }
-                            if (challenge != null && cover != null && cover !in earnedCovers) {
+                            if (challenge != null && cover != null) {
                                 LaunchedEffect(comic.source, comic.url, chapters, refreshEpoch) {
-                                    if (withContext(Dispatchers.Default) { challenge.finished(comic.title, chapters) }) {
-                                        awardCovers(listOf(cover))
+                                    if (withContext(Dispatchers.Default) {
+                                            challenge.finished(comic, chapters, batCaveAchievementSources)
+                                        }
+                                    ) {
+                                        val milestones = ArcAchievementShelf.finishStory(applicationContext, challenge)
+                                        awardCovers(listOf(cover) + milestones)
                                     }
                                 }
                             }

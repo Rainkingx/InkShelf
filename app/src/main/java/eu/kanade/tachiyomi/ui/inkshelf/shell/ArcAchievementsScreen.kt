@@ -58,6 +58,7 @@ import eu.kanade.tachiyomi.BuildConfig
 internal enum class ArcAchievementSection(val label: String) {
     FIRSTS("Firsts"),
     EVENTS("Events"),
+    READING("Reading Challenges"),
     CHARACTER_STORIES("Character Stories"),
 }
 
@@ -74,12 +75,23 @@ internal enum class ArcCollectibleCover(val key: String, val title: String, val 
     HELLBOY("right_hand_of_doom_v1", "Right Hand of Doom", "Hellboy: Seed of Destruction #1–4", "hellboy"),
     INVINCIBLE("family_matters_v1", "Family Matters", "Invincible (2003) #1–4", "invincible"),
     HALO("anyone_could_have_done_it_v1", "Anyone Could Have Done It", "Halo Jones: Book One • 2000 AD #376–385", "halo"),
+    LONG_WAY("long_way_round_v1", "The Long Way Round", "Read a supported Complete event, including tie-ins.", "round"),
+    ACROSS("across_multiverse_v1", "Across the Multiverse", "Finish verified stories from Marvel, DC and Dark Horse.", "across"),
+    VAULT("back_from_vault_v1", "Back From the Vault", "Move an eligible started series off On Hold, then finish it.", "vault"),
+    SHORT_BOX("short_box_v1", "Short Box", "Finish three eligible miniseries of six issues or fewer.", "short"),
+    CAP("i_can_do_this_all_day_v1", "I Can Do This All Day", "Captain America: Man Out of Time #1–5", "cap"),
+    IRON("i_am_iron_man_v1", "I Am Iron Man", "Extremis • The Invincible Iron Man (2004) #1–6", "iron"),
+    SUPERMAN("look_up_v1", "Look Up", "Superman For All Seasons (1998) #1–4", "superman"),
+    WONDER("great_hera_v1", "Great Hera!", "Wonder Woman: Dead Earth (2019) #1–4", "wonder"),
+    KLAUS("i_see_dead_people_v1", "I See Dead People", "You Look Like Death (2020) #1–6", "klaus"),
+    SPAWN("back_from_hell_v1", "Back From Hell", "Spawn (1992) • First four issues", "spawn"),
     ;
 
     val section get() = when (this) {
         COLLECTION, ORIGIN, OFFLINE, EDITOR -> ArcAchievementSection.FIRSTS
-        MAIN_EVENT, HULK -> ArcAchievementSection.EVENTS
-        WOLVERINE, BATMAN, DREDD, HELLBOY, INVINCIBLE, HALO -> ArcAchievementSection.CHARACTER_STORIES
+        MAIN_EVENT, HULK, LONG_WAY -> ArcAchievementSection.EVENTS
+        ACROSS, VAULT, SHORT_BOX -> ArcAchievementSection.READING
+        WOLVERINE, BATMAN, DREDD, HELLBOY, INVINCIBLE, HALO, CAP, IRON, SUPERMAN, WONDER, KLAUS, SPAWN -> ArcAchievementSection.CHARACTER_STORIES
     }
 
     val artwork = "file:///android_asset/arc_" + asset + "_achievement_v1.webp"
@@ -93,7 +105,14 @@ internal enum class ArcCollectibleCover(val key: String, val title: String, val 
             ArcSeriesAchievement.HELLBOY -> HELLBOY
             ArcSeriesAchievement.INVINCIBLE -> INVINCIBLE
             ArcSeriesAchievement.HALO -> HALO
+            ArcSeriesAchievement.CAP -> CAP
+            ArcSeriesAchievement.IRON -> IRON
+            ArcSeriesAchievement.SUPERMAN -> SUPERMAN
+            ArcSeriesAchievement.WONDER -> WONDER
+            ArcSeriesAchievement.KLAUS -> KLAUS
+            ArcSeriesAchievement.SPAWN -> SPAWN
         }
+        fun seriesFor(cover: ArcCollectibleCover) = ArcSeriesAchievement.entries.firstOrNull { forSeries(it) == cover }
     }
 }
 
@@ -152,6 +171,29 @@ internal object ArcAchievementShelf {
         }
         prefs.registerOnSharedPreferenceChangeListener(listener)
         return { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+
+    /**
+     * Store only bounded recipe keys, not reading history or source URLs. A
+     * second source for the same story cannot count as another miniseries.
+     */
+    @Synchronized
+    fun finishStory(context: Context, story: ArcSeriesAchievement): Set<ArcCollectibleCover> {
+        if (!enabled || story.miniPublisher == null) return emptySet()
+        val prefs = prefs(context)
+        val previous = prefs.getStringSet("finished_verified_minis_v1", emptySet()).orEmpty()
+        val stories = previous + story.name
+        if (story.name !in previous) prefs.edit().putStringSet("finished_verified_minis_v1", stories).apply()
+        return ArcAchievementRequirements.readingGoals(ArcSeriesAchievement.entries.filter { it.name in stories }.toSet())
+    }
+
+    fun wasOnHold(context: Context, mangaId: Long, story: ArcSeriesAchievement) =
+        enabled && prefs(context).getBoolean("vault_paused_v1_${mangaId}_${story.name}", false)
+
+    fun rememberOnHold(context: Context, mangaId: Long, story: ArcSeriesAchievement) {
+        if (enabled && story.miniPublisher != null && !wasOnHold(context, mangaId, story)) {
+            prefs(context).edit().putBoolean("vault_paused_v1_${mangaId}_${story.name}", true).apply()
+        }
     }
 
     fun showLogoHint(context: Context) = !prefs(context).getBoolean("logo_hint_seen", false)

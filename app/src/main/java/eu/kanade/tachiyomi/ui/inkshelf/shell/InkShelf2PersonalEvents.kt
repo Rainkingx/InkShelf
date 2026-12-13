@@ -26,6 +26,13 @@ internal object InkShelf2PersonalEvents {
     private fun publishedOrder(slug: String) = InkShelf2EditorialEvents.event(slug)?.issues
         ?: InkShelf2BundledEventOrders.get(slug, 1)?.issues
 
+    fun completeAchievementOrder(context: Context, guide: InkShelf2Guide): List<InkShelf2GuideIssue> {
+        if (guide.type == "CUSTOM" || prefs(context).contains("order_" + guide.id)) return emptyList()
+        val slug = guide.batcaveSlug ?: return emptyList()
+        return InkShelf2EditorialEvents.event(slug)?.issues
+            ?: InkShelf2BundledEventOrders.get(slug, 1)?.takeUnless { it.more }?.issues.orEmpty()
+    }
+
     @Synchronized
     fun create(context: Context, name: String, description: String): InkShelf2Guide {
         require(name.isNotBlank() && name.length <= 100 && description.length <= 1500)

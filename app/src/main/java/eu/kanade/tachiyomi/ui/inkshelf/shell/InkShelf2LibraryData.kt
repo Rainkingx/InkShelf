@@ -12,6 +12,9 @@ import kotlin.math.roundToInt
  * Display-only state derived from J2K library, categories and cached chapters.
  * This file never changes reading progress, categories or the existing database.
  */
+internal fun isArcOnHoldCategory(name: String): Boolean =
+    name.lowercase(Locale.ROOT).replace(Regex("[^a-z]"), "") in setOf("onhold", "paused")
+
 internal enum class InkShelf2ReadingState {
     UNSTARTED,
     READING,

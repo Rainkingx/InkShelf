@@ -15,6 +15,25 @@ internal object ArcAchievementRequirements {
         return essential.isNotEmpty() && essential.all { !it.sourceUnavailable && it.id.toString() in readIds }
     }
 
+    /** Only an unchanged, validated complete order can count. Actual issue read ticks are required. */
+    fun completeFinished(
+        canonical: List<InkShelf2GuideIssue>, order: List<InkShelf2GuideIssue>, actualReadIds: Set<String>,
+    ): Boolean = canonical == order && canonical.map { it.id }.distinct().size == canonical.size &&
+        canonical.any { it.isEssential } && canonical.any { !it.isEssential } &&
+        canonical.all { !it.sourceUnavailable && it.explicitSource == null && it.id.toString() in actualReadIds }
+
+    fun readingGoals(finished: Set<ArcSeriesAchievement>): Set<ArcCollectibleCover> {
+        val verified = finished.filter { it.miniPublisher != null && it.numbers.size in 1..6 }
+        val publishers = verified.mapNotNull { it.miniPublisher }.toSet()
+        return buildSet {
+            if (verified.size >= 3) add(ArcCollectibleCover.SHORT_BOX)
+            if (publishers.size >= 3) add(ArcCollectibleCover.ACROSS)
+        }
+    }
+
+    fun vaultFinished(armed: Boolean, stillOnHold: Boolean, alreadyComplete: Boolean, nowComplete: Boolean): Boolean =
+        armed && !stillOnHold && !alreadyComplete && nowComplete
+
     fun hulkFinished(order: List<InkShelf2GuideIssue>, readIds: Set<String>): Boolean {
         if (required.size != HULK_COUNT) return false
         val actual = order.groupBy { it.id }

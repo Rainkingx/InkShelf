@@ -246,4 +246,77 @@ class InkShelf2BundledEventOrdersTest {
         assertEquals(listOf(3, 15, 23, 39, 43, 60), war.filter { it.isEssential }.map { it.position })
     }
 
+    @Test
+    fun completeAchievementDoesNotAcceptEssentialOnlyEditsMissingSlotsOrUnreadTies() {
+        val first = InkShelf2GuideIssue(11, 1, "Series A", null, "1", "Core Issue", 2012)
+        val tie = InkShelf2GuideIssue(12, 2, "Series B", null, "3", "Optional tie-in", 2014)
+        val canonical = listOf(first, tie)
+        val read = setOf("11", "12")
+        assertTrue(ArcAchievementRequirements.completeFinished(canonical, canonical, read))
+        assertFalse(ArcAchievementRequirements.completeFinished(canonical, canonical, setOf("11")))
+        assertFalse(ArcAchievementRequirements.completeFinished(canonical, listOf(first), read))
+        assertFalse(ArcAchievementRequirements.completeFinished(listOf(first), listOf(first), read))
+        assertFalse(ArcAchievementRequirements.completeFinished(canonical, listOf(first, tie.copy(series = "Replacement")), read))
+        val missing = listOf(first, tie.copy(sourceUnavailable = true))
+        assertFalse(ArcAchievementRequirements.completeFinished(missing, missing, read))
+        val duplicates = listOf(first, tie.copy(id = 11))
+        assertFalse(ArcAchievementRequirements.completeFinished(duplicates, duplicates, read))
+    }
+
+    @Test
+    fun shortBoxUsesUniqueVerifiedMinisAndMultiverseCountsPublishersNotBooks() {
+        val threeStoriesTwoPublishers = setOf(
+            ArcSeriesAchievement.CAP, ArcSeriesAchievement.WOLVERINE, ArcSeriesAchievement.SUPERMAN,
+        )
+        assertEquals(setOf(ArcCollectibleCover.SHORT_BOX), ArcAchievementRequirements.readingGoals(threeStoriesTwoPublishers))
+        assertEquals(setOf(ArcCollectibleCover.SHORT_BOX, ArcCollectibleCover.ACROSS),
+            ArcAchievementRequirements.readingGoals(threeStoriesTwoPublishers + ArcSeriesAchievement.KLAUS))
+        assertTrue(ArcAchievementRequirements.readingGoals(setOf(ArcSeriesAchievement.CAP,
+            ArcSeriesAchievement.SUPERMAN, ArcSeriesAchievement.SPAWN, ArcSeriesAchievement.IRON)).isEmpty())
+    }
+
+    @Test
+    fun vaultRequiresNewCompletionAfterLeavingHold() {
+        assertTrue(ArcAchievementRequirements.vaultFinished(true, false, false, true))
+        assertFalse(ArcAchievementRequirements.vaultFinished(false, false, false, true))
+        assertFalse(ArcAchievementRequirements.vaultFinished(true, true, false, true))
+        assertFalse(ArcAchievementRequirements.vaultFinished(true, false, true, true))
+        assertFalse(ArcAchievementRequirements.vaultFinished(true, false, false, false))
+    }
+
+    @Test
+    fun newCharacterCoversRequireExactEditionsAndDistinctReadIssues() {
+        val challenges = listOf(ArcSeriesAchievement.CAP, ArcSeriesAchievement.IRON, ArcSeriesAchievement.SUPERMAN,
+            ArcSeriesAchievement.WONDER, ArcSeriesAchievement.KLAUS, ArcSeriesAchievement.SPAWN)
+        for (story in challenges) {
+            val chapters = story.numbers.map { number ->
+                eu.kanade.tachiyomi.data.database.models.Chapter.create().apply {
+                    url = "/issue-" + number
+                    name = "#$number"
+                    read = true
+                }
+            }
+            assertTrue(story.edition, story.finished(story.edition, chapters))
+            assertFalse(story.finished(story.title + " (2025)", chapters))
+            assertFalse(story.finished(story.title + " Annual (" + story.startYear + ")", chapters))
+            assertFalse(story.finished(story.edition, chapters.dropLast(1)))
+            chapters.last().url = chapters.first().url
+            assertFalse(story.finished(story.edition, chapters))
+        }
+        assertTrue(ArcSeriesAchievement.CAP.matches("Captain America: Man Out of Time (2011)"))
+        assertTrue(ArcSeriesAchievement.KLAUS.matches("Tales from the Umbrella Academy: You Look Like Death (2020)"))
+        assertFalse(ArcSeriesAchievement.IRON.matches("The Invincible Iron Man (2008)"))
+    }
+
+    @Test
+    fun knownYearlessCapSourceIsExactAndDoesNotTrustAnotherSource() {
+        val story = ArcSeriesAchievement.CAP
+        val comic = eu.kanade.tachiyomi.data.database.models.Manga.create(
+            "/11109-captain-america-man-out-of-time.html", story.title, 100L,
+        )
+        assertTrue(story.matches(comic, setOf(100L)))
+        assertFalse(story.matches(comic, setOf(200L)))
+        comic.url = "/11701-something-else.html"
+        assertFalse(story.matches(comic, setOf(100L)))
+    }
 }
