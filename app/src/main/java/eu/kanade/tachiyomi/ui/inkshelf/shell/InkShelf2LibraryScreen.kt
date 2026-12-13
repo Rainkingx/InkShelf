@@ -500,6 +500,7 @@ internal fun InkShelf2LibraryScreen(
                     ShelfCover(
                         item,
                         offline = offlineStatuses[item.manga.source to item.manga.url],
+                        unseen = item.manga.id?.let(newIssues::containsKey) == true,
                         onClick = { onOpen(item.manga) },
                         onLongClick = { menuComic = item.manga },
                     )
@@ -525,6 +526,7 @@ internal fun InkShelf2LibraryScreen(
                     ShelfListRow(
                         item,
                         offline = offlineStatuses[item.manga.source to item.manga.url],
+                        unseen = item.manga.id?.let(newIssues::containsKey) == true,
                         onClick = { onOpen(item.manga) },
                         onLongClick = { menuComic = item.manga },
                     )
@@ -552,11 +554,16 @@ private fun LibraryQuickShelves(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(section.label, color = InkShelf2Colors.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                if (entries.isNotEmpty()) TextButton(onClick = { onSeeAll(section) }) {
+                Text(
+                    section.label,
+                    modifier = if (section == LibraryQuickShelf.FOLLOWING) Modifier.padding(vertical = 7.dp) else Modifier,
+                    color = InkShelf2Colors.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                )
+                if (section != LibraryQuickShelf.FOLLOWING && entries.isNotEmpty()) TextButton(onClick = { onSeeAll(section) }) {
                     Text("See all  ›", color = InkShelf2Colors.AccentLight, fontSize = 12.sp)
                 }
             }
+            if (section == LibraryQuickShelf.FOLLOWING) return@forEach
             if (entries.isEmpty()) {
                 Text(section.empty, Modifier.padding(start = 14.dp, top = 4.dp, bottom = 12.dp),
                     color = InkShelf2Colors.Muted, fontSize = 12.sp)
@@ -581,15 +588,18 @@ private fun LibraryQuickCover(entry: LibraryShelfEntry, width: Dp?, onOpen: () -
             manga = entry.manga, onClick = onOpen, percent = entry.reading?.percent,
             percentLabel = "Issue", width = width, libraryShape = true,
         )
-        if (entry.unseen) {
-            Box(
-                Modifier.align(Alignment.TopEnd).padding(5.dp).size(11.dp)
-                    .border(1.5.dp, Color(0xFF211A30), CircleShape)
-                    .background(Color(0xFFAE87FF), CircleShape)
-                    .semantics { contentDescription = "New issues" },
-            )
-        }
+        if (entry.unseen) LibraryNewIssueDot(Modifier.align(Alignment.TopEnd).padding(5.dp))
     }
+}
+
+@Composable
+private fun LibraryNewIssueDot(modifier: Modifier = Modifier) {
+    Box(
+        modifier.size(11.dp)
+            .border(1.5.dp, Color(0xFF211A30), CircleShape)
+            .background(Color(0xFFAE87FF), CircleShape)
+            .semantics { contentDescription = "New issues" },
+    )
 }
 
 @Composable
@@ -628,7 +638,7 @@ private fun ShelfFilterPill(text: String, active: Boolean, modifier: Modifier = 
 }
 
 @Composable
-private fun ShelfCover(item: InkShelf2LibraryItem, offline: ArcOfflineStatus?, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun ShelfCover(item: InkShelf2LibraryItem, offline: ArcOfflineStatus?, unseen: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
     val shape = RoundedCornerShape(9.dp)
     Box(
         modifier = Modifier
@@ -647,6 +657,9 @@ private fun ShelfCover(item: InkShelf2LibraryItem, offline: ArcOfflineStatus?, o
         )
         if (offline != null && (offline.downloaded > 0 || offline.local)) {
             ArcOfflineCoverBadge(offline, Modifier.align(Alignment.TopEnd).padding(5.dp))
+            if (unseen) LibraryNewIssueDot(Modifier.align(Alignment.TopStart).padding(5.dp))
+        } else if (unseen) {
+            LibraryNewIssueDot(Modifier.align(Alignment.TopEnd).padding(5.dp))
         }
         if (item.state != InkShelf2ReadingState.UNSTARTED) {
             Box(
@@ -738,7 +751,7 @@ private fun ShelfStatus(item: InkShelf2LibraryItem, modifier: Modifier = Modifie
 }
 
 @Composable
-private fun ShelfListRow(item: InkShelf2LibraryItem, offline: ArcOfflineStatus?, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun ShelfListRow(item: InkShelf2LibraryItem, offline: ArcOfflineStatus?, unseen: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -746,12 +759,15 @@ private fun ShelfListRow(item: InkShelf2LibraryItem, offline: ArcOfflineStatus?,
             .padding(horizontal = 16.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        InkShelf2LoadingArtwork(
-            model = item.manga,
-            contentDescription = null,
-            modifier = Modifier.size(61.dp, 86.dp).clip(RoundedCornerShape(7.dp)),
-            contentScale = ContentScale.Crop,
-        )
+        Box(Modifier.size(61.dp, 86.dp).clip(RoundedCornerShape(7.dp))) {
+            InkShelf2LoadingArtwork(
+                model = item.manga,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+            )
+            if (unseen) LibraryNewIssueDot(Modifier.align(Alignment.TopEnd).padding(4.dp))
+        }
         Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
             if (offline != null && (offline.downloaded > 0 || offline.local)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
