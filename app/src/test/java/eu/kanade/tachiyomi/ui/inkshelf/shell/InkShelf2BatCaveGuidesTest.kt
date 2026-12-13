@@ -64,6 +64,23 @@ class InkShelf2BatCaveGuidesTest {
     }
 
     @Test
+    fun achievementSectionsStayOrderedAndFilterTheWholeShelf() {
+        val earned = setOf(ArcCollectibleCover.COLLECTION, ArcCollectibleCover.BATMAN)
+        val all = visibleArcAchievementSections(earned, "All")
+        assertEquals(ArcAchievementSection.entries.toList(), all.keys.toList())
+        assertEquals(4, all[ArcAchievementSection.FIRSTS]?.size)
+        assertEquals(2, all[ArcAchievementSection.EVENTS]?.size)
+        assertEquals(ArcCollectibleCover.entries.toSet(), all.values.flatten().toSet())
+
+        val earnedSections = visibleArcAchievementSections(earned, "Earned")
+        assertEquals(listOf(ArcAchievementSection.FIRSTS, ArcAchievementSection.CHARACTER_STORIES), earnedSections.keys.toList())
+        assertEquals(earned, earnedSections.values.flatten().toSet())
+        assertEquals(ArcCollectibleCover.entries.toSet() - earned,
+            visibleArcAchievementSections(earned, "Locked").values.flatten().toSet())
+        assertTrue(visibleArcAchievementSections(emptySet(), "Earned").isEmpty())
+    }
+
+    @Test
     fun mainEventAchievementIgnoresTieInsButRejectsAnEmptyOrUnavailablePath() {
         val order = InkShelf2AdditionalEventOrders.events.single { it.slug == "world-war-hulk" }.entries.map { it.issue }
         val essential = order.filter { it.isEssential }

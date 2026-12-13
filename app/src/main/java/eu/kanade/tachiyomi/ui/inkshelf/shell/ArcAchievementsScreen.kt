@@ -44,6 +44,8 @@ import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -52,6 +54,12 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
 import eu.kanade.tachiyomi.BuildConfig
+
+internal enum class ArcAchievementSection(val label: String) {
+    FIRSTS("Firsts"),
+    EVENTS("Events"),
+    CHARACTER_STORIES("Character Stories"),
+}
 
 internal enum class ArcCollectibleCover(val key: String, val title: String, val requirement: String, asset: String) {
     HULK("hulk_smash_v1", "Hulk Smash!", "Read all 7 Essential issues of World War Hulk.", "hulk"),
@@ -68,6 +76,12 @@ internal enum class ArcCollectibleCover(val key: String, val title: String, val 
     HALO("anyone_could_have_done_it_v1", "Anyone Could Have Done It", "Halo Jones: Book One • 2000 AD #376–385", "halo"),
     ;
 
+    val section get() = when (this) {
+        COLLECTION, ORIGIN, OFFLINE, EDITOR -> ArcAchievementSection.FIRSTS
+        MAIN_EVENT, HULK -> ArcAchievementSection.EVENTS
+        WOLVERINE, BATMAN, DREDD, HELLBOY, INVINCIBLE, HALO -> ArcAchievementSection.CHARACTER_STORIES
+    }
+
     val artwork = "file:///android_asset/arc_" + asset + "_achievement_v1.webp"
 
     companion object {
@@ -81,6 +95,22 @@ internal enum class ArcCollectibleCover(val key: String, val title: String, val 
             ArcSeriesAchievement.HALO -> HALO
         }
     }
+}
+
+internal fun visibleArcAchievementSections(
+    earned: Set<ArcCollectibleCover>,
+    filter: String,
+): Map<ArcAchievementSection, List<ArcCollectibleCover>> {
+    val visible = ArcCollectibleCover.entries.filter {
+        when (filter) {
+            "Earned" -> it in earned
+            "Locked" -> it !in earned
+            else -> true
+        }
+    }.groupBy { it.section }
+    return ArcAchievementSection.entries.mapNotNull { section ->
+        visible[section]?.let { section to it }
+    }.toMap()
 }
 
 internal object ArcAchievementShelf {
@@ -145,13 +175,7 @@ internal fun ArcAchievementsScreen(
         else -> earned - ArcCollectibleCover.HULK
     }
     var filter by rememberSaveable { mutableStateOf("All") }
-    val visibleCovers = ArcCollectibleCover.entries.filter {
-        when (filter) {
-            "Earned" -> it in shownEarned
-            "Locked" -> it !in shownEarned
-            else -> true
-        }
-    }
+    val visibleSections = remember(shownEarned, filter) { visibleArcAchievementSections(shownEarned, filter) }
     val columns = if (ArcCollectibleCover.entries.size >= 8 &&
         LocalConfiguration.current.screenWidthDp >= 360 && LocalDensity.current.fontScale <= 1.15f
     ) 3 else 2
@@ -183,39 +207,50 @@ internal fun ArcAchievementsScreen(
                 }
             }
         }
-        if (visibleCovers.isEmpty()) {
+        if (visibleSections.isEmpty()) {
             item(key = "empty-filter") { Text("No covers here yet.", color = InkShelf2Colors.Muted) }
         }
-        visibleCovers.chunked(columns).forEach { covers ->
-            item(key = covers.first().key) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    covers.forEach { cover ->
-                        val collected = cover in shownEarned
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            val shape = RoundedCornerShape(12.dp)
-                            Box(
-                                Modifier.fillMaxWidth().aspectRatio(2f / 3f)
-                                    .clip(shape)
-                                    .border(1.dp, InkShelf2Colors.Border, shape)
-                                    .clickable(
-                                        role = Role.Button,
-                                        onClickLabel = if (collected) "View cover full-screen" else "Open reading challenge",
-                                    ) { if (collected) fullCover = cover.key else onReadChallenge(cover) },
-                            ) {
-                                ArcCollectibleArtwork(cover, Modifier.fillMaxSize(), dimmed = !collected)
-                                if (!collected) {
-                                    Text("Locked", color = Color.White, fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.align(Alignment.BottomStart).padding(8.dp)
-                                            .background(Color.Black.copy(alpha = 0.84f), RoundedCornerShape(6.dp))
-                                            .padding(horizontal = 8.dp, vertical = 5.dp))
+        visibleSections.forEach { (section, sectionCovers) ->
+            item(key = "cover-section-${section.name}") {
+                Text(
+                    section.label,
+                    color = InkShelf2Colors.AccentLight,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp,
+                    modifier = Modifier.padding(top = 6.dp).semantics { heading() },
+                )
+            }
+            sectionCovers.chunked(columns).forEach { covers ->
+                item(key = covers.first().key) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        covers.forEach { cover ->
+                            val collected = cover in shownEarned
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                val shape = RoundedCornerShape(12.dp)
+                                Box(
+                                    Modifier.fillMaxWidth().aspectRatio(2f / 3f)
+                                        .clip(shape)
+                                        .border(1.dp, InkShelf2Colors.Border, shape)
+                                        .clickable(
+                                            role = Role.Button,
+                                            onClickLabel = if (collected) "View cover full-screen" else "Open reading challenge",
+                                        ) { if (collected) fullCover = cover.key else onReadChallenge(cover) },
+                                ) {
+                                    ArcCollectibleArtwork(cover, Modifier.fillMaxSize(), dimmed = !collected)
+                                    if (!collected) {
+                                        Text("Locked", color = Color.White, fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.align(Alignment.BottomStart).padding(8.dp)
+                                                .background(Color.Black.copy(alpha = 0.84f), RoundedCornerShape(6.dp))
+                                                .padding(horizontal = 8.dp, vertical = 5.dp))
+                                    }
                                 }
+                                Text(cover.title, color = InkShelf2Colors.Text, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                Text(if (collected) "Collected" else cover.requirement,
+                                    color = InkShelf2Colors.Muted, fontSize = 12.sp)
                             }
-                            Text(cover.title, color = InkShelf2Colors.Text, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                            Text(if (collected) "Collected" else cover.requirement,
-                                color = InkShelf2Colors.Muted, fontSize = 12.sp)
                         }
+                        repeat(columns - covers.size) { Spacer(Modifier.weight(1f)) }
                     }
-                    repeat(columns - covers.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
