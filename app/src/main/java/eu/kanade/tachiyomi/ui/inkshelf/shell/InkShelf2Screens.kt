@@ -706,16 +706,28 @@ internal fun InkShelf2DetailPage(
                                 fontSize = if (compactComicHero) 22.sp else 25.sp,
                                 lineHeight = if (compactComicHero) 26.sp else 28.sp,
                                 fontWeight = FontWeight.Bold,
+                                maxLines = if (compactComicHero) 3 else Int.MAX_VALUE,
+                                overflow = TextOverflow.Ellipsis,
                             )
                             if (subtitle.isNotBlank()) Text(
                                 subtitle,
                                 color = InkShelf2Colors.Muted,
                                 fontSize = 11.sp,
+                                maxLines = if (compactComicHero) 2 else Int.MAX_VALUE,
+                                overflow = TextOverflow.Ellipsis,
                             )
                             if (attribution.isNotBlank()) Text(
                                 text = attribution,
                                 color = InkShelf2Colors.AccentLight,
                                 fontSize = 11.sp,
+                            )
+                            if (creatorCredits.isNotBlank()) Text(
+                                creatorCredits,
+                                color = InkShelf2Colors.Muted,
+                                fontSize = 11.sp,
+                                lineHeight = 15.sp,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
@@ -1000,7 +1012,7 @@ internal fun InkShelf2DetailsScreen(
             textContentColor = InkShelf2Colors.Muted,
         )
     }
-    // Both layouts share the same actions and callbacks; only their placement differs.
+    // Use the same primary action row as Event Details without changing callbacks.
     val detailActions: @Composable () -> Unit = {
         // Three compact icon actions replace the former stacked pill
         // buttons, while retaining the original read/download/save
@@ -1017,7 +1029,6 @@ internal fun InkShelf2DetailsScreen(
                     else -> "Read Now"
                 },
                 icon = Icons.Filled.PlayArrow,
-                compactLayout = compactLayout,
                 onClick = onRead,
                 modifier = Modifier.weight(1f),
                 highlight = true,
@@ -1036,7 +1047,6 @@ internal fun InkShelf2DetailsScreen(
                     else -> "Download Issues"
                 },
                 icon = Icons.Outlined.FileDownload,
-                compactLayout = compactLayout,
                 onClick = { downloadChoicesOpen = true },
                 modifier = Modifier.weight(1f),
                 enabled = canDownload && offlineChecked && !isLoadingIssues &&
@@ -1045,19 +1055,13 @@ internal fun InkShelf2DetailsScreen(
             InkShelf2DetailQuickAction(
                 label = if (manga.favorite) "In Library" else "Add to Library",
                 icon = if (manga.favorite) Icons.Outlined.CheckCircleOutline else Icons.Outlined.Add,
-                compactLayout = compactLayout,
                 onClick = onSave,
                 modifier = Modifier.weight(1f),
                 enabled = !manga.favorite,
             )
         }
-        Spacer(Modifier.height(4.dp))
-        if (isLocalComic || (offlineChecked && knownIssueIds.isNotEmpty())) {
-            Text(arcOfflineLabel(savedIssueCount, knownIssueIds.size, isLocalComic),
-                color = InkShelf2Colors.Muted, fontSize = 12.sp)
-            if (activeQueueCount > 0) Text("$activeQueueCount in download queue", color = InkShelf2Colors.AccentLight, fontSize = 12.sp)
-            if (failedDownloadCount > 0) Text("$failedDownloadCount failed · Tap Download / Retry", color = InkShelf2Colors.Muted, fontSize = 12.sp)
-        }
+        if (activeQueueCount > 0) Text("$activeQueueCount in download queue", color = InkShelf2Colors.AccentLight, fontSize = 12.sp)
+        if (failedDownloadCount > 0) Text("$failedDownloadCount failed · Tap Download / Retry", color = InkShelf2Colors.Muted, fontSize = 12.sp)
         if (queuedChapterIds.isNotEmpty()) {
             if (waitingForWifi) {
                 Text(
@@ -1090,26 +1094,19 @@ internal fun InkShelf2DetailsScreen(
         coverRevision = coverRevision,
         onOpenCover = { showFullCover = true },
         title = manga.title,
-        subtitle = manga.getGenres()?.take(3)?.joinToString(" • ").orEmpty(),
-        attribution = if (sourceName.isNullOrBlank()) "Source not installed" else "Source: $sourceName",
+        subtitle = listOfNotNull(
+            sourceName?.takeIf { it.isNotBlank() } ?: "Source not installed",
+            manga.getGenres()?.take(2)?.joinToString(" • ")?.takeIf { it.isNotBlank() },
+        ).joinToString(" · "),
+        attribution = listOfNotNull(
+            if (chapters.isEmpty()) null else "${chapters.count { it.read }} of ${chapters.size} read",
+            when {
+                isLocalComic -> "Available offline"
+                offlineChecked && savedIssueCount > 0 -> "$savedIssueCount offline"
+                else -> null
+            },
+        ).joinToString(" · "),
         compactComicHero = true,
-        compactLayout = compactLayout,
-        compactHeroActions = {
-            detailActions()
-            if (chapters.isNotEmpty()) {
-                HorizontalDivider(color = InkShelf2Colors.Border.copy(alpha = 0.35f),
-                    modifier = Modifier.padding(vertical = 8.dp))
-                val completed = chapters.count { it.read }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Reading progress", color = InkShelf2Colors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    Text("$completed of ${chapters.size} issues", color = InkShelf2Colors.Muted, fontSize = 12.sp)
-                }
-                LinearProgressIndicator(progress = { completed.toFloat() / chapters.size },
-                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp).height(4.dp),
-                    color = InkShelf2Colors.AccentLight, trackColor = InkShelf2Colors.SurfaceRaised)
-            }
-            Spacer(Modifier.height(4.dp))
-        },
         creatorCredits = listOfNotNull(
             manga.author?.takeIf { it.isNotBlank() }?.let { "Written by $it" },
             manga.artist?.takeIf { it.isNotBlank() }?.let { "Art by $it" },
@@ -1138,7 +1135,7 @@ internal fun InkShelf2DetailsScreen(
     ) {
         item {
             Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-                if (!compactLayout) detailActions()
+                detailActions()
                 if (sourceLinkError != null) {
                     Spacer(Modifier.height(9.dp))
                     InkShelf2RetryCard(
@@ -1159,7 +1156,7 @@ internal fun InkShelf2DetailsScreen(
                 }
                 if (compactLayout) {
                     HorizontalDivider(color = InkShelf2Colors.Border.copy(alpha = 0.35f),
-                        modifier = Modifier.padding(vertical = 12.dp))
+                        modifier = Modifier.padding(vertical = 8.dp))
                     Text("Synopsis", color = InkShelf2Colors.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 } else {
                     Spacer(Modifier.height(8.dp))
@@ -1171,7 +1168,7 @@ internal fun InkShelf2DetailsScreen(
                     color = InkShelf2Colors.Muted,
                     fontSize = 14.sp,
                     lineHeight = 21.sp,
-                    maxLines = if (synopsisExpanded) Int.MAX_VALUE else 4,
+                    maxLines = if (synopsisExpanded) Int.MAX_VALUE else 2,
                     overflow = TextOverflow.Ellipsis,
                     onTextLayout = { result ->
                         if (!synopsisExpanded) {
