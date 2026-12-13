@@ -69,7 +69,10 @@ class InkShelf2BatCaveGuidesTest {
         val all = visibleArcAchievementSections(earned, "All")
         assertEquals(ArcAchievementSection.entries.toList(), all.keys.toList())
         assertEquals(4, all[ArcAchievementSection.FIRSTS]?.size)
-        assertEquals(2, all[ArcAchievementSection.EVENTS]?.size)
+        assertEquals(3, all[ArcAchievementSection.EVENTS]?.size)
+        assertEquals(3, all[ArcAchievementSection.READING]?.size)
+        assertEquals(12, all[ArcAchievementSection.CHARACTER_STORIES]?.size)
+        assertEquals(22, all.values.sumOf { it.size })
         assertEquals(ArcCollectibleCover.entries.toSet(), all.values.flatten().toSet())
 
         val earnedSections = visibleArcAchievementSections(earned, "Earned")
