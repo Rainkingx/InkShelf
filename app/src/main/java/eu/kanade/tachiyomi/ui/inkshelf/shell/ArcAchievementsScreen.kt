@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -177,7 +176,7 @@ internal fun ArcHulkUnlockDialog(
             Text(if (preview) "Preview · cover unlocked" else "Cover unlocked",
                 color = InkShelf2Colors.AccentLight, fontWeight = FontWeight.Bold, fontSize = 17.sp)
             ArcHulkCover(
-                Modifier.fillMaxWidth().heightIn(max = 390.dp).aspectRatio(2f / 3f)
+                Modifier.widthIn(max = 224.dp).fillMaxWidth().aspectRatio(2f / 3f)
                     .graphicsLayer { scaleX = scale; scaleY = scale },
             )
             InkShelf2ActionButton("View my covers", onClick = onViewCovers, modifier = Modifier.fillMaxWidth())
