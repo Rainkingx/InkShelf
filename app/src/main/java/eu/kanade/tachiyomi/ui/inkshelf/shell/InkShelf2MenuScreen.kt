@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -113,16 +114,40 @@ internal fun InkShelf2MenuScreen(
             }
         }
         item(key = "reading") {
-            MenuSection("READING") {
-                MenuEntry("Downloads", "Saved comics and download queue", Icons.Outlined.Download, onDownloads)
-                MenuEntry("Scan Comic Barcode", "Identify a physical comic using VerseDB", Icons.Outlined.QrCodeScanner, { barcodeOpen = true })
-                MenuEntry("Reading History", "Recently read comics", Icons.Outlined.History, onHistory)
-                MenuEntry("Notifications", if (extensionUpdateCount > 0) "$extensionUpdateCount source update(s) available" else "App and source alerts",
-                    Icons.Outlined.NotificationsNone, onNotifications)
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                MenuSectionLabel("Quick access", modifier = Modifier.padding(start = 4.dp))
+                val shape = RoundedCornerShape(14.dp)
+                Column(
+                    Modifier.fillMaxWidth()
+                        .clip(shape)
+                        .background(InkShelf2Colors.SurfaceRaised.copy(alpha = 0.55f))
+                        .border(1.dp, InkShelf2Colors.Border.copy(alpha = 0.35f), shape),
+                ) {
+                    MenuEntry("Downloads", null, Icons.Outlined.Download, onDownloads, inPanel = true)
+                    MenuDivider()
+                    MenuEntry("Scan Comic Barcode", null, Icons.Outlined.QrCodeScanner,
+                        { barcodeOpen = true }, inPanel = true)
+                    MenuDivider()
+                    MenuEntry("Reading History", null, Icons.Outlined.History, onHistory, inPanel = true)
+                    MenuDivider()
+                    MenuEntry(
+                        "Notifications",
+                        if (extensionUpdateCount > 0) "$extensionUpdateCount source update(s) available" else null,
+                        Icons.Outlined.NotificationsNone,
+                        onNotifications,
+                        inPanel = true,
+                    )
+                }
             }
         }
+        item(key = "manage-heading") {
+            MenuSectionLabel("Manage ARC", modifier = Modifier.padding(start = 18.dp, top = 12.dp))
+        }
         item(key = "personalisation") {
-            ArcMenuGroup("Personalisation", "Themes and your profile", Icons.Outlined.Palette,
+            ArcMenuGroup("Personalisation", null, Icons.Outlined.Palette,
                 expanded == "personal", { expanded = if (expanded == "personal") "" else "personal" }) {
                 MenuEntry("Themes", "Change ARC's appearance", Icons.Outlined.Palette, onThemes)
                 MenuEntry("Profile & Setup", if (profileName.isBlank()) "Your name and guided setup" else "Edit your profile: $profileName",
@@ -130,7 +155,7 @@ internal fun InkShelf2MenuScreen(
             }
         }
         item(key = "sources") {
-            ArcMenuGroup("Comic Sources", if (extensionUpdateCount > 0) "$extensionUpdateCount update(s) available" else "Find and manage comic sources",
+            ArcMenuGroup("Comic Sources", if (extensionUpdateCount > 0) "$extensionUpdateCount update(s) available" else null,
                 Icons.Outlined.AutoStories, expanded == "sources",
                 { expanded = if (expanded == "sources") "" else "sources" }) {
                 MenuEntry("Browse Sources", "Explore installed comic sources", Icons.Outlined.AutoStories, onBrowseSources)
@@ -141,7 +166,7 @@ internal fun InkShelf2MenuScreen(
             }
         }
         item(key = "settings") {
-            ArcMenuGroup("Settings", "Reading preferences, backups and updates", Icons.Outlined.Settings,
+            ArcMenuGroup("Settings", null, Icons.Outlined.Settings,
                 expanded == "settings", { expanded = if (expanded == "settings") "" else "settings" }) {
                 MenuEntry("Reading & App Settings", "Reader, library and downloads", Icons.Outlined.Settings, onSettings)
                 MenuEntry("Beyond the Panel", "Video preferences", Icons.Outlined.PlayCircleOutline, { videoSettingsOpen = true })
@@ -162,7 +187,7 @@ internal fun InkShelf2MenuScreen(
 }
 
 @Composable
-private fun ArcMenuGroup(title: String, subtitle: String, icon: ImageVector,
+private fun ArcMenuGroup(title: String, subtitle: String?, icon: ImageVector,
     expanded: Boolean, toggle: () -> Unit, content: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -208,40 +233,45 @@ internal fun InkShelf2MenuMetronScreen(
 }
 
 @Composable
-private fun MenuSection(
-    title: String,
-    content: @Composable () -> Unit,
-) {
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(7.dp),
-    ) {
-        Text(
-            title,
-            modifier = Modifier.padding(start = 5.dp, bottom = 2.dp),
-            color = InkShelf2Colors.AccentLight,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.3.sp,
-        )
-        content()
-    }
+private fun MenuSectionLabel(title: String, modifier: Modifier = Modifier) {
+    Text(
+        title,
+        modifier = modifier,
+        color = InkShelf2Colors.AccentLight,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 0.6.sp,
+    )
+}
+
+@Composable
+private fun MenuDivider() {
+    Spacer(
+        Modifier.fillMaxWidth()
+            .padding(start = 50.dp, end = 14.dp)
+            .height(1.dp)
+            .background(InkShelf2Colors.Border.copy(alpha = 0.40f)),
+    )
 }
 
 @Composable
 private fun MenuEntry(
     title: String,
-    subtitle: String,
+    subtitle: String?,
     icon: ImageVector,
     onClick: () -> Unit,
     expanded: Boolean? = null,
+    inPanel: Boolean = false,
 ) {
     val shape = RoundedCornerShape(14.dp)
+    val surface = if (inPanel) Modifier else Modifier
+        .clip(shape)
+        .background(InkShelf2Colors.SurfaceRaised.copy(alpha = 0.62f))
+        .border(1.dp, InkShelf2Colors.Border.copy(alpha = 0.38f), shape)
     Row(
         modifier = Modifier.fillMaxWidth()
-            .clip(shape)
-            .background(InkShelf2Colors.SurfaceRaised.copy(alpha = 0.76f))
-            .border(1.dp, InkShelf2Colors.Border.copy(alpha = 0.52f), shape)
+            .then(surface)
+            .heightIn(min = 54.dp)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -255,8 +285,10 @@ private fun MenuEntry(
         Spacer(Modifier.width(13.dp))
         Column(Modifier.weight(1f)) {
             Text(title, color = InkShelf2Colors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(3.dp))
-            Text(subtitle, color = InkShelf2Colors.Muted, fontSize = 11.sp, lineHeight = 15.sp)
+            if (subtitle != null) {
+                Spacer(Modifier.height(3.dp))
+                Text(subtitle, color = InkShelf2Colors.Muted, fontSize = 11.sp, lineHeight = 15.sp)
+            }
         }
         Spacer(Modifier.width(8.dp))
         Icon(
