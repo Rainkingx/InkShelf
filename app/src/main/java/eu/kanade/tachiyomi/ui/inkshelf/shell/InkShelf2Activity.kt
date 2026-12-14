@@ -2283,6 +2283,7 @@ class InkShelf2Activity : AppCompatActivity() {
                     )
                     tab == InkShelf2Tab.ACCOUNT && themesOpen -> InkShelf2ThemesScreen(
                         padding = padding,
+                        library = library,
                         onBack = { themesOpen = false },
                     )
                     else -> InkShelf2MenuScreen(
