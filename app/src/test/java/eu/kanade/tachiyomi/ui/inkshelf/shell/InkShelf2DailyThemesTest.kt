@@ -1,10 +1,6 @@
 package eu.kanade.tachiyomi.ui.inkshelf.shell
 
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import java.util.Calendar
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -45,46 +41,5 @@ class InkShelf2DailyThemesTest {
     @Test fun superSundayMatchesSupermanFamilyOnly() {
         accepted(Calendar.SUNDAY, "Superman", "Action Comics (1938-)", "Supergirl", "Super Sons", "Lois Lane")
         rejected(Calendar.SUNDAY, "Eight Billion Genies (2022-)", "Midnight Spider-Man (2026-)", "The Ultimates (2002-2004)", "Batman", "Justice League")
-    }
-
-    @Test fun coverPaletteProducesSeparateLightAndDarkStartingPoints() {
-        val green = 0xFF72BD43.toInt()
-        val purple = 0xFF9F52CF.toInt()
-        val colours = requireNotNull(arcCoverColours(listOf(green, purple, 0xFF25222B.toInt())))
-        assertEquals(Color(green), colours.accent)
-        assertEquals(Color(purple), colours.highlight)
-        assertTrue(colours.background(light = false).luminance() <= 0.20f)
-        assertTrue(colours.background(light = true).luminance() >= 0.45f)
-        for (light in listOf(true, false)) {
-            val style = colours.style(light)
-            assertEquals(Color(green), style[ArcThemePart.PRIMARY_BUTTON])
-            assertTrue(arcContrast(requireNotNull(style[ArcThemePart.HEADER_TEXT]),
-                requireNotNull(style[ArcThemePart.HEADER_BACKGROUND])) >= 4.5f)
-        }
-        assertNull(arcCoverColours(emptyList()))
-    }
-
-    @Test fun independentColoursKeepSurfacesAndButtonsLegible() {
-        val bright = Color(0xFFF8E8B2)
-        val dark = Color(0xFF10101D)
-        val base = InkShelf2Themes.custom(Color.Magenta, Color.Cyan, dark)
-        val style = mapOf(
-            ArcThemePart.CARDS to Color.White,
-            ArcThemePart.HEADER_BACKGROUND to bright,
-            ArcThemePart.HEADER_TEXT to Color.Yellow,
-            ArcThemePart.PRIMARY_BUTTON to Color.Green,
-            ArcThemePart.SECONDARY_BUTTON to Color.Blue,
-        )
-        val edited = InkShelf2Themes.custom(base.accent, base.highlight, base.background, style)
-        assertEquals(dark, edited.background)
-        assertEquals(base.accent, edited.accent)
-        assertEquals(bright, edited.headerBackground)
-        assertEquals(Color.Green, edited.primaryButton)
-        assertEquals(Color.Blue, edited.secondaryButton)
-        assertTrue(arcContrast(edited.headerText, bright) >= 4.5f)
-        assertTrue(arcContrast(edited.surface, edited.text) >= 4.5f)
-        assertTrue(arcContrast(edited.surfaceRaised, edited.text) >= 4.5f)
-        assertTrue(arcContrast(arcReadable(Color.Black, Color.Blue), Color.Blue) >= 4.5f)
-        assertEquals(base, InkShelf2Themes.custom(base.accent, base.highlight, base.background, emptyMap()))
     }
 }

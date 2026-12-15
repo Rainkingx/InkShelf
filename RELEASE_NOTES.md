@@ -1,6 +1,9 @@
-# ARC v2.2.2
+## ARC v2.2.3
 
-- Fixed a memory crash that could occur when refreshing Discover. Cached genre tags no longer duplicate on repeated refreshes, and the affected cache is rebuilt safely.
-- This is a maintenance update. No changes to sources, library, downloads or reading progress.
+- **Discover and Search:** More results in New This Week, Trending and curated shelves, plus related events and characters in Search.
+- **Library:** Continue Reading and Downloaded shelves, with a new-issue dot on followed comics.
+- **Events:** Daily spotlight rotation and the option to add a whole comic run or a range of issues to a personal event.
+- **Comic details:** A cleaner layout with issue dates where available, tap-to-view covers and an Add to menu for Library and Events.
+- **Fixes:** Manually chosen series covers update in place, and Christmas Spotlight has cleaner cards and more reliable cover artwork.
 
-Install `InkShelf.apk` over your existing stable ARC installation. Do not uninstall or clear app data. ARC Dev is a separate installation.
+Achievement covers and the cover-based theme editor remain in ARC Dev for testing.

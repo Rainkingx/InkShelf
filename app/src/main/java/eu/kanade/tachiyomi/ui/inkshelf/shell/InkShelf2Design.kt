@@ -140,14 +140,11 @@ internal fun InkShelf2ActionButton(
     leadingIcon: ImageVector? = null,
 ) {
     val skin = InkShelf2Themes.eventSkin
-    val palette = InkShelf2Themes.current
-    val buttonColour = if (outlined) palette.secondaryButton else palette.primaryButton
     val shape = if (skin != null) RoundedCornerShape(8.dp) else InkShelf2Metrics.ButtonCorner
     val background = when {
         skin != null && enabled && outlined -> Brush.verticalGradient(listOf(skin.metalLight, skin.metal, InkShelf2Colors.Background))
         skin != null && enabled -> Brush.verticalGradient(listOf(Color(0xFF9BF4BF), InkShelf2Colors.Accent, Color(0xFF249F63)))
         !enabled -> Brush.horizontalGradient(listOf(InkShelf2Colors.Surface, InkShelf2Colors.Surface))
-        buttonColour != null -> Brush.horizontalGradient(listOf(buttonColour, buttonColour))
         outlined -> Brush.horizontalGradient(listOf(InkShelf2Colors.Surface, InkShelf2Colors.SurfaceRaised))
         else -> InkShelf2Colors.AccentGradient
     }
@@ -168,7 +165,6 @@ internal fun InkShelf2ActionButton(
                     !enabled -> InkShelf2Colors.Border
                     skin != null && outlined -> skin.gold
                     skin != null -> skin.metalLight
-                    buttonColour != null && !outlined -> buttonColour
                     outlined -> InkShelf2Colors.AccentLight
                     else -> InkShelf2Colors.AccentLight.copy(alpha = 0.75f)
                 },
@@ -184,7 +180,6 @@ internal fun InkShelf2ActionButton(
         ) {
             val fg = when {
                 !enabled -> InkShelf2Colors.Muted
-                buttonColour != null -> arcReadable(if (outlined) palette.text else Color.Black, buttonColour)
                 outlined -> InkShelf2Colors.Text
                 else -> InkShelf2Colors.OnAccent
             }
@@ -260,7 +255,7 @@ internal fun InkShelf2PageHeading(text: String, modifier: Modifier = Modifier) {
             Text(text, color = skin.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
         }
     } else {
-        Text(text = text, modifier = modifier, color = InkShelf2Themes.current.headingText,
+        Text(text = text, modifier = modifier, color = InkShelf2Colors.Text,
             fontSize = 24.sp, fontWeight = FontWeight.Bold)
     }
 }
@@ -287,7 +282,7 @@ internal fun InkShelf2SectionHeading(
         Text(
             text = text,
             modifier = Modifier.weight(1f).padding(end = 8.dp),
-            color = InkShelf2Themes.eventSkin?.gold ?: InkShelf2Themes.current.headingText,
+            color = InkShelf2Themes.eventSkin?.gold ?: InkShelf2Colors.Text,
             fontSize = 19.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 2,

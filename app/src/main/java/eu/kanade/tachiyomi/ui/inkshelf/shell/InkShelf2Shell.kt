@@ -168,27 +168,24 @@ fun InkShelf2Theme(content: @Composable () -> Unit) {
     SideEffect {
         (view.context as? Activity)?.window?.let { window ->
             WindowInsetsControllerCompat(window, view).apply {
-                isAppearanceLightStatusBars = if (palette.hasCustomHeader) {
-                    arcContrast(Color.Black, palette.headerBackground) >= arcContrast(Color.White, palette.headerBackground)
-                } else palette.isLight
+                isAppearanceLightStatusBars = palette.isLight
                 isAppearanceLightNavigationBars = palette.isLight
             }
         }
     }
-    val fineTuned = palette.customStyle.isNotEmpty()
     val scheme = if (palette.isLight) lightColorScheme(
-            primary = palette.accent, onPrimary = if (fineTuned) arcReadable(Color.White, palette.accent) else Color.White,
+            primary = palette.accent, onPrimary = Color.White,
             primaryContainer = palette.surfaceRaised, onPrimaryContainer = palette.text,
-            secondary = palette.highlight, onSecondary = if (fineTuned) arcReadable(Color.White, palette.highlight) else Color.White,
+            secondary = palette.highlight, onSecondary = Color.White,
             secondaryContainer = palette.surfaceRaised, onSecondaryContainer = palette.text,
-            tertiary = palette.highlight, onTertiary = if (fineTuned) arcReadable(Color.White, palette.highlight) else Color.White,
+            tertiary = palette.highlight, onTertiary = Color.White,
             background = palette.background, onBackground = palette.text,
             surface = palette.surface, onSurface = palette.text,
             surfaceVariant = palette.surfaceRaised, onSurfaceVariant = palette.muted,
             outline = palette.border, surfaceTint = palette.accent,
         ) else darkColorScheme(
             primary = palette.accent,
-            onPrimary = if (fineTuned) arcReadable(palette.text, palette.accent) else InkShelf2Colors.Text,
+            onPrimary = InkShelf2Colors.Text,
             secondary = palette.highlight,
             background = palette.background,
             onBackground = InkShelf2Colors.Text,
@@ -273,8 +270,7 @@ fun InkShelf2Shell(
 private fun ArcHeaderWordmark() {
     val light = InkShelf2Themes.current.isLight
     val trim = InkShelf2Colors.Trim
-    val palette = InkShelf2Themes.current
-    val text = if (palette.hasCustomHeader) palette.headerText else InkShelf2Colors.Text
+    val text = InkShelf2Colors.Text
     val letters = remember {
         Path().apply {
             // Open triangular A.
@@ -311,11 +307,7 @@ private fun ArcHeaderWordmark() {
         val factor = minOf(size.width / 663f, size.height / 198f)
         scale(factor, factor, pivot = Offset.Zero) {
             drawPath(letters, brush = Brush.verticalGradient(
-                colors = when {
-                    palette.hasCustomHeader -> listOf(text, arcReadable(trim, palette.headerBackground))
-                    light -> listOf(text, trim)
-                    else -> listOf(Color.White, text, trim)
-                },
+                colors = if (light) listOf(text, trim) else listOf(Color.White, text, trim),
                 startY = 0f, endY = 150f,
             ))
             // A fine luminous line, with a brighter central point; no tagline.
@@ -340,16 +332,12 @@ private fun InkShelf2Header(
     notificationCount: Int,
 ) {
     val skin = InkShelf2Themes.eventSkin
-    val palette = InkShelf2Themes.current
-    val headerText = if (palette.hasCustomHeader) palette.headerText else InkShelf2Colors.Text
-    val headerAccent = if (palette.hasCustomHeader) arcReadable(palette.highlight, palette.headerBackground)
-        else InkShelf2Colors.AccentLight
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .background(Brush.verticalGradient(if (skin != null)
                 listOf(skin.metal, InkShelf2Colors.Background)
-                else listOf(palette.headerBackground, palette.headerBackground)))
+                else listOf(InkShelf2Colors.Background, InkShelf2Colors.Background)))
             .drawBehind {
                 if (skin != null) drawLine(skin.gold.copy(alpha = 0.70f),
                     Offset(0f, size.height - 1.dp.toPx()),
@@ -398,7 +386,8 @@ private fun InkShelf2Header(
                     }
                     drawPath(
                         path = shape,
-                        color = if (pulseActive) headerAccent else headerText,
+                        color = if (pulseActive) InkShelf2Colors.AccentLight
+                            else InkShelf2Colors.Text,
                         style = Stroke(
                             width = 2.1.dp.toPx(),
                             cap = StrokeCap.Round,
@@ -421,14 +410,14 @@ private fun InkShelf2Header(
             Icon(
                 imageVector = Icons.Outlined.Search,
                 contentDescription = "Search comics",
-                tint = headerText,
+                tint = InkShelf2Colors.Text,
             )
         }
         IconButton(onClick = onMenu, modifier = Modifier.size(40.dp)) {
             Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
                 Icon(Icons.Outlined.Menu, contentDescription = if (notificationCount > 0)
                     "Menu, $notificationCount extension updates" else "Menu",
-                    tint = if (menuActive) headerAccent else headerText)
+                    tint = if (menuActive) InkShelf2Colors.AccentLight else InkShelf2Colors.Text)
                 if (notificationCount > 0) Box(Modifier.align(Alignment.TopEnd)
                     .offset(x = (-1).dp, y = 1.dp).size(7.dp)
                     .clip(RoundedCornerShape(50)).background(InkShelf2Colors.AccentLight))

@@ -9,7 +9,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
-import eu.kanade.tachiyomi.BuildConfig
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -27,21 +26,11 @@ internal data class InkShelf2Palette(
     val accent: Color,
     val highlight: Color,
     val border: Color,
-    val customStyle: Map<ArcThemePart, Color> = emptyMap(),
 ) {
     val isLight: Boolean get() = background.luminance() > 0.35f
     val text: Color get() = if (isLight) Color(0xFF24212B) else Color(0xFFFBF8FF)
     val muted: Color get() = if (isLight) Color(0xFF514B5C) else Color(0xFFBCB1C7)
     val onAccent: Color get() = if (isLight) Color.White else Color(0xFF08060D)
-    val headerBackground: Color get() = customStyle[ArcThemePart.HEADER_BACKGROUND] ?: background
-    val headerText: Color get() = if (hasCustomHeader) {
-        arcReadable(customStyle[ArcThemePart.HEADER_TEXT] ?: text, headerBackground)
-    } else text
-    val hasCustomHeader: Boolean get() =
-        customStyle.keys.any { it == ArcThemePart.HEADER_BACKGROUND || it == ArcThemePart.HEADER_TEXT }
-    val primaryButton: Color? get() = customStyle[ArcThemePart.PRIMARY_BUTTON]
-    val secondaryButton: Color? get() = customStyle[ArcThemePart.SECONDARY_BUTTON]
-    val headingText: Color get() = customStyle[ArcThemePart.HEADER_TEXT]?.let { arcReadable(it, background) } ?: text
 }
 
 internal data class InkShelf2Preset(
@@ -59,7 +48,6 @@ internal data class InkShelf2EventSkin(
 internal object InkShelf2Themes {
     const val DOOM_ID = "doom_latveria"
     const val SYSTEM_ID = "system"
-    val coverEditorEnabled: Boolean get() = BuildConfig.DEBUG && BuildConfig.FLAVOR == "dev"
     const val DEFAULT_LIGHT_ID = "spider_gwen"
     private val doomSkin = InkShelf2EventSkin(
         Color(0xFF20252B), Color(0xFF353C43), Color(0xFFC2A66D),
@@ -208,34 +196,17 @@ internal object InkShelf2Themes {
         customColor(context, CUSTOM_PRIMARY, original.accent),
         customColor(context, CUSTOM_HIGHLIGHT, original.highlight),
         customColor(context, CUSTOM_BACKGROUND, original.background),
-        if (coverEditorEnabled) {
-            val prefs = preferences(context)
-            ArcThemePart.entries.mapNotNull { part ->
-                val key = part.preferenceKey
-                if (prefs.contains(key)) part to Color(prefs.getInt(key, 0)) else null
-            }.toMap()
-        } else emptyMap(),
     )
 
-    fun custom(
-        primary: Color,
-        secondary: Color,
-        bg: Color,
-        style: Map<ArcThemePart, Color> = emptyMap(),
-    ): InkShelf2Palette {
-        val card = style[ArcThemePart.CARDS]
-        return InkShelf2Palette(
+    fun custom(primary: Color, secondary: Color, bg: Color): InkShelf2Palette =
+        InkShelf2Palette(
             background = bg,
-            surface = card?.let { arcCardSurface(it, bg) } ?: lerp(bg, primary, 0.11f).copy(alpha = 1f),
-            surfaceRaised = card?.let {
-                arcCardSurface(lerp(it, primary, 0.12f), bg)
-            } ?: lerp(bg, primary, 0.19f).copy(alpha = 1f),
+            surface = lerp(bg, primary, 0.11f).copy(alpha = 1f),
+            surfaceRaised = lerp(bg, primary, 0.19f).copy(alpha = 1f),
             accent = primary,
             highlight = secondary,
             border = lerp(bg, secondary, 0.48f).copy(alpha = 1f),
-            customStyle = style.toMap(),
         )
-    }
 
     fun restore(context: Context) {
         refreshScheduledEvent(context)
@@ -274,25 +245,18 @@ internal object InkShelf2Themes {
     }
 
     /** Unsaved editor changes affect only the running Compose preview. */
-    fun previewCustom(primary: Color, secondary: Color, background: Color, style: Map<ArcThemePart, Color>) {
-        current = custom(primary, secondary, background, style)
+    fun previewCustom(primary: Color, secondary: Color, background: Color) {
+        current = custom(primary, secondary, background)
     }
 
-    fun saveCustom(
-        context: Context, primary: Color, secondary: Color, background: Color, style: Map<ArcThemePart, Color>,
-    ) {
-        val editor = preferences(context).edit()
+    fun saveCustom(context: Context, primary: Color, secondary: Color, background: Color) {
+        preferences(context).edit()
             .putInt(CUSTOM_PRIMARY, primary.toArgb())
             .putInt(CUSTOM_HIGHLIGHT, secondary.toArgb())
             .putInt(CUSTOM_BACKGROUND, background.toArgb())
             .putString(SELECTED, "custom")
-        if (coverEditorEnabled) ArcThemePart.entries.forEach { part ->
-            val colour = style[part]
-            if (colour == null) editor.remove(part.preferenceKey)
-            else editor.putInt(part.preferenceKey, colour.toArgb())
-        }
-        editor.apply()
+            .apply()
         selectedId = "custom"
-        current = custom(primary, secondary, background, style)
+        current = custom(primary, secondary, background)
     }
 }
