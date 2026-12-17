@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -83,6 +85,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Shadow
@@ -126,6 +129,12 @@ internal fun InkShelf2HomeScreen(
     onCharactersSeeAll: () -> Unit = {},
     initialPulseVideos: Boolean = false,
 ) {
+    val configuration = LocalConfiguration.current
+    val compactTabletHero = ArcTabletLayout.useCompactHero(
+        configuration.screenWidthDp,
+        configuration.screenHeightDp,
+        configuration.smallestScreenWidthDp,
+    )
     val slides = home?.days.orEmpty()
     val currentDay = Calendar.getInstance().get(Calendar.DAY_OF_WEEK)
     val initial = slides.indexOfFirst { it.calendarDay == currentDay }.coerceAtLeast(0)
@@ -191,7 +200,7 @@ internal fun InkShelf2HomeScreen(
             top = padding.calculateTopPadding() + 8.dp,
             bottom = padding.calculateBottomPadding() + 22.dp,
         ),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+        verticalArrangement = Arrangement.spacedBy(if (compactTabletHero) 12.dp else 18.dp),
     ) {
         item(key = "home-greeting") {
             val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
@@ -240,7 +249,7 @@ internal fun InkShelf2HomeScreen(
                     }
                     Text("◆", color = InkShelf2Colors.AccentLight, fontSize = 22.sp)
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(if (compactTabletHero) 8.dp else 12.dp))
             }
             if (slides.isNotEmpty()) {
                 HorizontalPager(
@@ -253,7 +262,10 @@ internal fun InkShelf2HomeScreen(
                     val heroShape = RoundedCornerShape(if (InkShelf2Themes.eventSkin != null) 10.dp else 20.dp)
                     Box(
                         modifier = Modifier.fillMaxWidth()
-                            .height(316.dp)
+                            .then(
+                                if (compactTabletHero) Modifier.heightIn(min = 190.dp)
+                                else Modifier.height(316.dp),
+                            )
                             .padding(horizontal = 16.dp)
                             // Soft, stationary purple halo.
                             .shadow(
@@ -274,43 +286,53 @@ internal fun InkShelf2HomeScreen(
                             // button clicks retain their own actions.
                             .clickable { onDayPicks(day) },
                     ) {
-                        AsyncImage(
-                            model = day.artwork.imageUrl,
-                            contentDescription = day.artwork.credit,
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Crop,
-                            // A gentle lift to contrast, saturation and brightness
-                            // keeps the genuine publisher artwork punchy without
-                            // modifying the image file or overwhelming white text.
-                            colorFilter = ColorFilter.colorMatrix(
-                                ColorMatrix(
-                                    floatArrayOf(
-                                        1.075f, -0.020f, -0.007f, 0f, 8f,
-                                        -0.014f, 1.080f, -0.010f, 0f, 8f,
-                                        -0.012f, -0.020f, 1.110f, 0f, 8f,
-                                        0f, 0f, 0f, 1f, 0f,
+                        Box(
+                            modifier = Modifier.matchParentSize(),
+                            contentAlignment = Alignment.CenterEnd,
+                        ) {
+                            AsyncImage(
+                                model = day.artwork.imageUrl,
+                                contentDescription = day.artwork.credit,
+                                modifier = if (compactTabletHero) Modifier.fillMaxWidth(0.58f).fillMaxHeight()
+                                else Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Crop,
+                                // Lift the publisher art without changing the source file.
+                                colorFilter = ColorFilter.colorMatrix(
+                                    ColorMatrix(
+                                        floatArrayOf(
+                                            1.075f, -0.020f, -0.007f, 0f, 8f,
+                                            -0.014f, 1.080f, -0.010f, 0f, 8f,
+                                            -0.012f, -0.020f, 1.110f, 0f, 8f,
+                                            0f, 0f, 0f, 1f, 0f,
+                                        ),
                                     ),
                                 ),
-                            ),
-                        )
-                        // Reserve contrast for the lower text/buttons; allow
-                        // bright authentic cover artwork to remain vivid above.
+                            )
+                        }
                         Box(
-                            modifier = Modifier.fillMaxSize().background(
-                                Brush.verticalGradient(
-                                    colorStops = arrayOf(
+                            modifier = Modifier.matchParentSize().background(
+                                if (compactTabletHero) {
+                                    Brush.horizontalGradient(
+                                        0f to InkShelf2Colors.Surface,
+                                        0.42f to InkShelf2Colors.Surface,
+                                        0.72f to InkShelf2Colors.Surface.copy(alpha = 0.24f),
+                                        1f to Color.Transparent,
+                                    )
+                                } else {
+                                    Brush.verticalGradient(
                                         0f to Color.Black.copy(alpha = 0.04f),
                                         0.35f to Color.Black.copy(alpha = 0.03f),
                                         0.65f to InkShelf2Colors.Background.copy(alpha = 0.56f),
                                         1f to InkShelf2Colors.Background.copy(alpha = 0.94f),
-                                    ),
-                                ),
+                                    )
+                                },
                             ),
                         )
                         Column(
                             modifier = Modifier.align(Alignment.BottomStart)
+                                .then(if (compactTabletHero) Modifier.widthIn(max = 432.dp) else Modifier)
                                 .fillMaxWidth()
-                                .padding(horizontal = 18.dp, vertical = 19.dp),
+                                .padding(horizontal = 18.dp, vertical = if (compactTabletHero) 12.dp else 19.dp),
                         ) {
                             Text(
                                 text = if (InkShelf2Themes.eventSkin != null) "DOOM’S DAILY DECREE" else "TODAY'S FEATURE",
@@ -320,11 +342,11 @@ internal fun InkShelf2HomeScreen(
                                 letterSpacing = 1.2.sp,
                                 maxLines = 1,
                             )
-                            Spacer(Modifier.height(9.dp))
+                            Spacer(Modifier.height(if (compactTabletHero) 5.dp else 9.dp))
                             // Keep the distinctive day-of-week theme, but do
                             // not print a randomly chosen comic series title.
                             InkShelf2ComicTitle(day.title)
-                            Spacer(Modifier.height(12.dp))
+                            Spacer(Modifier.height(if (compactTabletHero) 6.dp else 12.dp))
                             Text(
                                 text = if (day.picks.isEmpty()) "Explore today's selection"
                                 else "${day.picks.size} ${if (day.picks.size == 1) "pick" else "picks"} selected for you",
@@ -334,7 +356,7 @@ internal fun InkShelf2HomeScreen(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            Spacer(Modifier.height(16.dp))
+                            Spacer(Modifier.height(if (compactTabletHero) 9.dp else 16.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 InkShelf2ActionButton(
                                     // The hero promotes the complete daily selection.
@@ -364,7 +386,7 @@ internal fun InkShelf2HomeScreen(
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth()
-                        .padding(top = 12.dp, bottom = 5.dp),
+                        .padding(top = if (compactTabletHero) 8.dp else 12.dp, bottom = 5.dp),
                     horizontalArrangement = Arrangement.Center,
                 ) {
                     slides.indices.forEach { index ->

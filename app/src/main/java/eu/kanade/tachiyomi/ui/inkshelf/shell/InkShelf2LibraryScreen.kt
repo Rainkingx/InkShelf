@@ -68,6 +68,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -135,6 +136,11 @@ internal fun InkShelf2LibraryScreen(
     savedGuides: List<InkShelf2Guide> = emptyList(),
     onOpenGuide: (Int) -> Unit = {},
 ) {
+    val configuration = LocalConfiguration.current
+    val gridColumns = ArcTabletLayout.libraryColumns(
+        configuration.screenWidthDp,
+        configuration.smallestScreenWidthDp,
+    )
     var grid by rememberSaveable { mutableStateOf(true) }
     var selected by rememberSaveable { mutableStateOf(ShelfFilter.ALL.name) }
     var menuComic by androidx.compose.runtime.remember { mutableStateOf<Manga?>(null) }
@@ -351,7 +357,7 @@ internal fun InkShelf2LibraryScreen(
                 Text(expanded.empty, Modifier.padding(16.dp), color = InkShelf2Colors.Muted)
             } else {
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(3),
+                    columns = GridCells.Fixed(gridColumns),
                     contentPadding = PaddingValues(14.dp),
                     horizontalArrangement = Arrangement.spacedBy(9.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -476,7 +482,7 @@ internal fun InkShelf2LibraryScreen(
             }
         } else if (grid) {
             LazyVerticalGrid(
-                columns = GridCells.Fixed(3),
+                columns = GridCells.Fixed(gridColumns),
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 11.dp, bottom = 22.dp),
                 horizontalArrangement = Arrangement.spacedBy(9.dp),
