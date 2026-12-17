@@ -25,8 +25,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoStories
@@ -51,7 +49,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -81,6 +78,8 @@ import eu.kanade.tachiyomi.ui.source.InkShelfDiscoverCache
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.ZoneOffset
 import java.util.concurrent.TimeUnit
 
 private data class DiscoverPreviews(
@@ -145,12 +144,26 @@ internal fun InkShelf2DiscoverScreen(
     var autoAttempted by remember { mutableStateOf(false) }
     var activeSpotlightId by rememberSaveable { mutableStateOf<String?>(null) }
     var spotlightEvents by remember { mutableStateOf(InkShelf2Spotlight.starter()) }
-    val activeSpotlight = spotlightEvents.firstOrNull { it.id == activeSpotlightId }
     var appliedSearchRequest by rememberSaveable { mutableStateOf<String?>(null) }
     var showOtherGuideEditions by remember(guideIssueTarget?.id) { mutableStateOf(false) }
     var attemptedAutoGuideMatch by remember(guideIssueTarget?.id) { mutableStateOf<String?>(null) }
     var foundQuery by remember { mutableStateOf("") }
     val context = LocalContext.current
+    var spotlightDay by remember { mutableStateOf(LocalDate.now(ZoneOffset.UTC)) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000L)
+            spotlightDay = LocalDate.now(ZoneOffset.UTC)
+        }
+    }
+    val christmasSpotlight = remember(context, spotlightDay, spotlightEvents) {
+        if (ArcDiscoverSpotlightRotation.isChristmas(spotlightDay)) {
+            InkShelf2Spotlight.bundledChristmas(context, spotlightDay.toString())
+                ?: spotlightEvents.firstOrNull { it.id == "comic-christmas" && spotlightDay.toString() in it.featuredFrom..it.expires }
+        } else null
+    }
+    val activeSpotlight = christmasSpotlight?.takeIf { it.id == activeSpotlightId }
+        ?: spotlightEvents.firstOrNull { it.id == activeSpotlightId }
     val searchHistory = remember(context) { ArcSearchHistory(context) }
     var recentSearches by remember { mutableStateOf(searchHistory.read()) }
     var searchFocused by remember { mutableStateOf(false) }
@@ -352,9 +365,6 @@ internal fun InkShelf2DiscoverScreen(
             .filter { it.source in enabledSourceIds && !it.thumbnail_url.isNullOrBlank() }
             .distinctBy { "${it.source}:${it.url}" }
     }
-    // The featured carousel has its own current, date-expiring publisher lineup.
-    // Popular extension results remain below; they never define the hero.
-    val heroSpotlight = spotlightEvents.take(InkShelf2Spotlight.MAX_ACTIVE)
     val newest = remember(discover, enabledSourceIds) {
         discover?.newest.orEmpty()
             .filter { it.source in enabledSourceIds && !it.thumbnail_url.isNullOrBlank() }
@@ -387,21 +397,24 @@ internal fun InkShelf2DiscoverScreen(
             }
             DiscoverPreviews(newestCards, personalCards, acclaimedCards, hiddenCards, trendingCards, art)
         }
-    val heroPager = rememberPagerState(pageCount = { heroSpotlight.size.coerceAtLeast(1) })
-    val highQualityHeroArt = remember { mutableStateMapOf<String, String>() }
-    val heroKeys = heroSpotlight.map { it.id }
-    LaunchedEffect(heroKeys) {
-        heroSpotlight.forEach { feature ->
-            val cover = InkShelf2HeroArtwork.findCover(context,
-                InkShelf2Spotlight.metronTitle(feature.leadSeries))
-            if (cover != null) highQualityHeroArt[feature.id] = cover
-        }
+    val dailySpotlightStore = remember(context) { ArcDiscoverSpotlightStore(context) }
+    val spotlightPools = remember(newest, acclaimed, hiddenGems) {
+        mapOf(
+            ArcDiscoverSpotlightRotation.Shelf.NEW_THIS_WEEK to newest,
+            ArcDiscoverSpotlightRotation.Shelf.CRITICALLY_ACCLAIMED to acclaimed?.comics.orEmpty(),
+            ArcDiscoverSpotlightRotation.Shelf.HIDDEN_GEMS to hiddenGems?.comics.orEmpty(),
+        )
     }
-    // Swipe remains manual, but the editorial feature also advances gently.
-    LaunchedEffect(heroSpotlight.size) {
-        while (heroSpotlight.size > 1) {
-            delay(8_000L)
-            heroPager.animateScrollToPage((heroPager.currentPage + 1) % heroSpotlight.size)
+    var dailySpotlight by remember(spotlightDay, enabledSourceIds) {
+        mutableStateOf<ArcDiscoverSpotlightStore.Card?>(null)
+    }
+    LaunchedEffect(spotlightDay, enabledSourceIds, spotlightPools, christmasSpotlight,
+        curatedLoading, refreshingDiscover, query) {
+        if (christmasSpotlight == null && query.isBlank()) {
+            dailySpotlight = dailySpotlightStore.today(
+                spotlightDay, enabledSourceIds, spotlightPools,
+                allowNewPick = !curatedLoading && !refreshingDiscover,
+            )
         }
     }
 
@@ -907,55 +920,38 @@ internal fun InkShelf2DiscoverScreen(
         } else {
             // Fixed item indices keep mock-up category shortcuts functional.
             item(key = "trending-hero") {
-                if (heroSpotlight.isNotEmpty()) {
-                    HorizontalPager(
-                        state = heroPager,
-                        modifier = Modifier.fillMaxWidth().arcHeroEntrance(),
-                        pageSpacing = 10.dp,
-                    ) { index ->
-                        val feature = heroSpotlight[index]
-                        val metronArt = highQualityHeroArt[feature.id]
-                        // The DC publisher montage is very wide and the Midnight
-                        // announcement is predominantly type. Prefer their verified
-                        // lead-series covers when available; publisher art is the
-                        // offline-configured fallback. Other spotlights keep their
-                        // official art first. Never substitute a different event.
-                        val artCandidates = remember(feature.id, feature.artworkUrl, metronArt) {
-                            (if (feature.id in setOf("dc-absolute", "marvel-midnight"))
-                                listOfNotNull(metronArt, feature.artworkUrl)
-                            else listOfNotNull(feature.artworkUrl, metronArt)).distinct()
-                        }
-                        var failedArt by remember(feature.id, artCandidates) {
-                            mutableStateOf(emptySet<String>())
-                        }
-                        val heroImage = artCandidates.firstOrNull { it !in failedArt }
-                        InkShelf2SpotlightCard(
-                            eyebrow = "FEATURED SPOTLIGHT",
-                            title = feature.title,
-                            subtitle = if (feature.id == "doom-essential")
-                                "${feature.series.size} essential reads"
-                                else if (feature.id == "comic-christmas") "Marvel · DC · Indie · 12 festive reads"
-                                else "${feature.publisher} · ${feature.series.size} series",
-                            artwork = heroImage,
-                            actionLabel = if (feature.id == "doom-essential") "Start Reading" else "Explore Spotlight",
-                            artworkAlignment = if (feature.id == "dc-absolute" && heroImage == feature.artworkUrl)
-                                Alignment.CenterEnd else Alignment.Center,
-                            onArtworkError = { if (heroImage != null) failedArt = failedArt + heroImage },
-                            onOpen = {
-                                activeSpotlightId = feature.id
-                                focusManager.clearFocus(force = true)
-                                keyboard?.hide()
-                            },
-                        )
-                    }
-                    Spacer(Modifier.height(11.dp))
-                    InkShelf2SpotlightIndicators(
-                        count = heroSpotlight.size,
-                        selectedIndex = heroPager.currentPage,
-                        onSelected = { index -> scope.launch { heroPager.animateScrollToPage(index) } },
+                val christmas = christmasSpotlight
+                val daily = dailySpotlight
+                if (christmas != null) {
+                    InkShelf2SpotlightCard(
+                        eyebrow = "CHRISTMAS COMICS",
+                        title = christmas.title,
+                        subtitle = "${christmas.series.size} festive reads",
+                        artwork = christmas.artworkUrl,
+                        actionLabel = "See Christmas picks",
+                        onOpen = {
+                            activeSpotlightId = christmas.id
+                            focusManager.clearFocus(force = true)
+                            keyboard?.hide()
+                        },
                     )
+                } else if (daily != null) {
+                    InkShelf2SpotlightCard(
+                        eyebrow = "DAILY SPOTLIGHT",
+                        title = daily.comic.title,
+                        subtitle = daily.shelf.label,
+                        artwork = daily.comic.thumbnail_url,
+                        actionLabel = "View Comic",
+                        onOpen = {
+                            focusManager.clearFocus(force = true)
+                            keyboard?.hide()
+                            onOpen(daily.comic)
+                        },
+                    )
+                } else if (curatedLoading || refreshingDiscover) {
+                    InkShelf2SkeletonShelf("Finding today’s spotlight…")
                 } else {
-                    InkShelf2EmptyShelf("No current editorial features. The Spotlight will return with the next verified launches.")
+                    InkShelf2EmptyShelf("Today's spotlight will appear when a comic is available.")
                 }
             }
             item(key = "shortcuts") {

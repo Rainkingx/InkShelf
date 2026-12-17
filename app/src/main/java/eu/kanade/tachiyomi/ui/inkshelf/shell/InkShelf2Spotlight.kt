@@ -192,6 +192,13 @@ internal object InkShelf2Spotlight {
 
     fun starter(): List<Event> = active(fallback())
 
+    fun bundledChristmas(context: Context, today: String): Event? =
+        runCatching {
+            context.assets.open("inkshelf/discover-christmas.json").bufferedReader().use { reader ->
+                selectVisible(parse(reader.readText()), today).firstOrNull { it.id == "comic-christmas" }
+            }
+        }.getOrNull()
+
     data class LoadResult(val events: List<Event>, val fetched: Boolean)
 
     suspend fun load(context: Context): List<Event> = loadWithStatus(context).events
