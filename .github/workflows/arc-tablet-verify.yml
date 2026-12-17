@@ -1,0 +1,32 @@
+name: Verify ARC Dev 822 tablet layout
+on:
+  push:
+    branches: [arc-dev/tablet-verification]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  tablet:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Download the already verified ARC Dev 822 APK
+        uses: actions/download-artifact@v4
+        with:
+          name: ARC-Dev-build-822
+          path: tablet-apk
+          github-token: ${{ github.token }}
+          run-id: 50071245316
+      - name: Verify ARC Home in portrait and landscape
+        run: bash .github/runner-files/arc-tablet-smoke.sh tablet-apk/ARC-Dev-build-822.apk tablet-screens
+      - name: Upload verified tablet screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: ARC-Dev-822-Tablet-Screens
+          path: tablet-screens/*.png
+          if-no-files-found: error
+          retention-days: 2

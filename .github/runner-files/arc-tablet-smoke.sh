@@ -10,9 +10,12 @@ test -c /dev/kvm
 sudo chown "$(id -un)" /dev/kvm
 image='system-images;android-32;default;x86_64'
 sdkmanager --install "$image"
-printf 'no\n' | avdmanager create avd --force --name arc_tablet_smoke --package "$image"
-avd_dir=${ANDROID_AVD_HOME:-${ANDROID_USER_HOME:-$HOME/.android}/avd}
-config="$avd_dir/arc_tablet_smoke.avd/config.ini"
+export ANDROID_AVD_HOME="${RUNNER_TEMP:-/tmp}/arc-avd"
+mkdir -p "$ANDROID_AVD_HOME"
+avd_path="$ANDROID_AVD_HOME/arc_tablet_smoke.avd"
+printf 'no\n' | avdmanager create avd --force --name arc_tablet_smoke --package "$image" --path "$avd_path"
+config="$avd_path/config.ini"
+test -s "$config"
 python3 - "$config" <<'PY'
 import sys
 from pathlib import Path
@@ -28,7 +31,7 @@ PY
 emulator -avd arc_tablet_smoke -accel on -no-window -noaudio -no-boot-anim -no-snapshot -gpu swiftshader_indirect \
     >"${RUNNER_TEMP:-/tmp}/arc-tablet-emulator.log" 2>&1 &
 emulator_pid=$!
-trap 'kill "$emulator_pid" 2>/dev/null || true' EXIT
+trap 'status=$?; if (( status )); then tail -50 "${RUNNER_TEMP:-/tmp}/arc-tablet-emulator.log" || true; fi; kill "$emulator_pid" 2>/dev/null || true' EXIT
 timeout 150 adb wait-for-device
 booted=''
 for attempt in {1..90}; do
