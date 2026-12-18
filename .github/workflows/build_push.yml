@@ -6,6 +6,7 @@ on:
       - main
       - arc-dev/discover-spotlight
       - arc-dev/tablet-layout
+      - arc-dev/reading-status
   pull_request:
     branches:
       - main
@@ -71,7 +72,7 @@ jobs:
           done
 
       - name: Test InkShelf 2.0 news and BatCave reading guides
-        run: ./gradlew :app:testDevDebugUnitTest --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2DailyThemesTest' --tests 'eu.kanade.tachiyomi.ui.reader.viewer.pager.PanelBoundaryDetectorTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2PulseMatcherTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2BatCaveGuidesTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2GuideReadingSelectionTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2BundledEventOrdersTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2GuideAutoMatchTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2DiscoverCurationTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.ArcDiscoverSpotlightRotationTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.ArcTabletLayoutTest' --tests 'eu.kanade.tachiyomi.data.cache.ArcSeriesCoverRevisionsTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2IssueDatesTest' --tests 'eu.kanade.tachiyomi.network.ArcMetronPolicyTest' -x :app:formatKotlinMain
+        run: ./gradlew :app:testDevDebugUnitTest --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2DailyThemesTest' --tests 'eu.kanade.tachiyomi.ui.reader.viewer.pager.PanelBoundaryDetectorTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2PulseMatcherTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2BatCaveGuidesTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2GuideReadingSelectionTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2BundledEventOrdersTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2GuideAutoMatchTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2DiscoverCurationTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.ArcDiscoverSpotlightRotationTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.ArcTabletLayoutTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.ArcReadingStatusTest' --tests 'eu.kanade.tachiyomi.data.cache.ArcSeriesCoverRevisionsTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2IssueDatesTest' --tests 'eu.kanade.tachiyomi.network.ArcMetronPolicyTest' -x :app:formatKotlinMain
 
       - name: Prepare ARC Dev APK
         run: |
@@ -95,7 +96,7 @@ jobs:
           name: ARC-Dev-build-${{ github.run_number }}
           path: dist/ARC-Dev-build-*.apk
           if-no-files-found: error
-          retention-days: ${{ (github.ref_name == 'arc-dev/discover-spotlight' || github.ref_name == 'arc-dev/tablet-layout') && '2' || '14' }}
+          retention-days: ${{ (github.ref_name == 'arc-dev/discover-spotlight' || github.ref_name == 'arc-dev/tablet-layout' || github.ref_name == 'arc-dev/reading-status') && '2' || '14' }}
       - name: Verify Home on a virtual tablet
         id: tablet_home
         if: github.ref_name == 'arc-dev/tablet-layout'
