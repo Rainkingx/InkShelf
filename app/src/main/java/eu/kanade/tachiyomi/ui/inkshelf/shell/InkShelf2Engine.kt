@@ -148,6 +148,9 @@ internal class InkShelf2Engine(private val context: Context) {
     suspend fun loadLibrary(libraryRows: List<LibraryManga>? = null): List<InkShelf2LibraryItem> =
         loadInkShelf2Library(database, libraryRows)
 
+    suspend fun changeReadingStatus(manga: Manga, status: ArcReadingStatus) =
+        setArcReadingStatus(database, manga, status)
+
     suspend fun mangaById(id: Long): Manga? = withContext(Dispatchers.IO) {
         if (id <= 0) null else runCatching { database.getManga(id).executeAsBlocking() }.getOrNull()
     }

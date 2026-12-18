@@ -7,6 +7,7 @@ on:
     branches:
       - main
       - arc/rc-v2.2.3
+      - arc/ship-v2.2.4
 
 permissions:
   contents: write
@@ -14,7 +15,7 @@ permissions:
 jobs:
   release:
     # Publish only the explicitly approved stable release; ordinary pushes do not publish.
-    if: github.ref == 'refs/heads/arc/rc-v2.2.3' || github.ref == 'refs/tags/v2.2.3' || github.ref == 'refs/tags/v2.2.2' || (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Publish ARC stable 2.2.2')
+    if: github.ref == 'refs/heads/arc/ship-v2.2.4' || github.ref == 'refs/heads/arc/rc-v2.2.3' || github.ref == 'refs/tags/v2.2.3' || github.ref == 'refs/tags/v2.2.2' || (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Publish ARC stable 2.2.2')
     name: Build signed ARC APK
     runs-on: ubuntu-24.04
 
@@ -44,6 +45,8 @@ jobs:
             tag="$GITHUB_REF_NAME"
           elif [[ "$GITHUB_REF_NAME" == "arc/rc-v2.2.3" ]]; then
             tag="v2.2.3"
+          elif [[ "$GITHUB_REF_NAME" == "arc/ship-v2.2.4" ]]; then
+            tag="v2.2.4"
           else
             tag="v2.2.2"
           fi
@@ -83,7 +86,7 @@ jobs:
           done
 
       - name: Run existing regression tests
-        run: ./gradlew :app:testDevDebugUnitTest --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2DailyThemesTest' --tests 'eu.kanade.tachiyomi.ui.reader.viewer.pager.PanelBoundaryDetectorTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2PulseMatcherTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2BatCaveGuidesTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2GuideReadingSelectionTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2BundledEventOrdersTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2GuideAutoMatchTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2GuideChapterFinderTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2EventTimelineTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.ArcNavigationHistoryTest' --tests 'eu.kanade.tachiyomi.network.ArcMetronPolicyTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2DiscoverCurationTest' -x :app:formatKotlinMain
+        run: ./gradlew :app:testDevDebugUnitTest --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2DailyThemesTest' --tests 'eu.kanade.tachiyomi.ui.reader.viewer.pager.PanelBoundaryDetectorTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2PulseMatcherTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2BatCaveGuidesTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2GuideReadingSelectionTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2BundledEventOrdersTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2GuideAutoMatchTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2GuideChapterFinderTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2EventTimelineTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.ArcNavigationHistoryTest' --tests 'eu.kanade.tachiyomi.network.ArcMetronPolicyTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2DiscoverCurationTest' --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.ArcReadingStatusTest' -x :app:formatKotlinMain
 
       - name: Prepare universal APK
         run: |
@@ -110,6 +113,9 @@ jobs:
           elif [[ "$RELEASE_TAG" == "v2.2.3" ]]; then
             previous_tag=v2.2.2
             expected_code=231
+          elif [[ "$RELEASE_TAG" == "v2.2.4" ]]; then
+            previous_tag=v2.2.3
+            expected_code=232
           else
             exit 1
           fi
@@ -176,6 +182,10 @@ jobs:
                   --notes-file RELEASE_NOTES.md \
                   --latest || true
               else
+                if [[ "$RELEASE_TAG" == "v2.2.4" ]] && gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG" --silent 2>/dev/null; then
+                  echo "Tag already exists without a GitHub release; refusing to publish against an unverified ref."
+                  exit 1
+                fi
                 gh release create "$RELEASE_TAG" dist/InkShelf.apk \
                   --target "$GITHUB_SHA" \
                   --title "ARC $RELEASE_TAG" \

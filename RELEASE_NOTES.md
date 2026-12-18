@@ -1,9 +1,7 @@
-## ARC v2.2.3
+## ARC v2.2.4
 
-- **Discover and Search:** More results in New This Week, Trending and curated shelves, plus related events and characters in Search.
-- **Library:** Continue Reading and Downloaded shelves, with a new-issue dot on followed comics.
-- **Events:** Daily spotlight rotation and the option to add a whole comic run or a range of issues to a personal event.
-- **Comic details:** A cleaner layout with issue dates where available, tap-to-view covers and an Add to menu for Library and Events.
-- **Fixes:** Manually chosen series covers update in place, and Christmas Spotlight has cleaner cards and more reliable cover artwork.
+- **Library:** Tap a cover to open the comic, or use the visible three-dot menu in grid and list view. Long-press still works.
+- **Reading status:** Set a saved comic to Reading, On Hold, Completed or Automatic from Library or comic details. Changing status does not reset reading progress or delete downloads.
+- **Cleaner menus:** Use **Add to → Event** to add a run. Removing a comic from Library and deleting its offline downloads remain separate actions.
 
 Achievement covers and the cover-based theme editor remain in ARC Dev for testing.

@@ -40,7 +40,6 @@ import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.CheckCircleOutline
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.GridView
-import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.pullrefresh.PullRefreshIndicator
 import androidx.compose.material.pullrefresh.pullRefresh
 import androidx.compose.material.pullrefresh.rememberPullRefreshState
@@ -777,6 +776,7 @@ internal fun InkShelf2DetailsScreen(
     onResumeDownloads: () -> Unit,
     onDeleteIssueDownload: (Chapter) -> Unit,
     onSave: () -> Unit,
+    onChangeReadingStatus: (ArcReadingStatus) -> Unit,
     onResetReading: (Long?) -> Unit = {},
     onEventChanged: () -> Unit = {},
     similarComics: List<InkShelf2SimilarPick>,
@@ -881,6 +881,17 @@ internal fun InkShelf2DetailsScreen(
     var issueActions by remember(manga.source, manga.url) { mutableStateOf<Chapter?>(null) }
     var issueToRemove by remember(manga.source, manga.url) { mutableStateOf<Chapter?>(null) }
     var comicMenu by remember(manga.source, manga.url) { mutableStateOf(false) }
+    var editReadingStatus by remember(manga.source, manga.url) { mutableStateOf(false) }
+    if (editReadingStatus) {
+        ArcReadingStatusDialog(
+            comicTitle = manga.title,
+            onDismiss = { editReadingStatus = false },
+            onSelect = { choice ->
+                editReadingStatus = false
+                onChangeReadingStatus(choice)
+            },
+        )
+    }
     var resetSeries by remember(manga.source, manga.url) { mutableStateOf(false) }
     var resetIssue by remember(manga.source, manga.url) { mutableStateOf<Chapter?>(null) }
     if (resetSeries || resetIssue != null) {
@@ -1162,25 +1173,25 @@ internal fun InkShelf2DetailsScreen(
         refreshing = isRefreshingDetails,
         onRefresh = { if (!isLoadingIssues) onRefresh() },
         topActions = {
-            IconButton(onClick = { comicMenu = true }) {
-                Icon(Icons.Outlined.MoreVert, "Comic options", tint = InkShelf2Colors.Text)
-            }
+            ArcComicOptionsButton(comicTitle = manga.title, onClick = { comicMenu = true })
             DropdownMenu(expanded = comicMenu, onDismissRequest = { comicMenu = false }) {
+                if (manga.favorite) {
+                    DropdownMenuItem(
+                        text = { Text(ArcChangeReadingStatusLabel) },
+                        onClick = { comicMenu = false; editReadingStatus = true },
+                    )
+                }
                 DropdownMenuItem(
                     text = { Text("Refresh comic and issues") },
-                    enabled = !isLoadingIssues,
+                    enabled = !isLoadingIssues && !isRefreshingDetails,
                     onClick = { comicMenu = false; onRefresh() },
                 )
-                DropdownMenuItem(
-                    text = { Text("Add run to event") },
-                    enabled = canAddRunToEvent,
-                    onClick = { comicMenu = false; addRunToEvent = true },
-                )
-                DropdownMenuItem(
-                    text = { Text("Reset reading progress") },
-                    enabled = chapters.isNotEmpty() && !isLoadingIssues,
-                    onClick = { comicMenu = false; resetSeries = true },
-                )
+                if (hasReadingProgress && !isLoadingIssues) {
+                    DropdownMenuItem(
+                        text = { Text("Reset reading progress") },
+                        onClick = { comicMenu = false; resetSeries = true },
+                    )
+                }
             }
         },
     ) {

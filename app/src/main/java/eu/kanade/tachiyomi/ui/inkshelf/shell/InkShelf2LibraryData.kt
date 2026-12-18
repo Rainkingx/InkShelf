@@ -13,7 +13,7 @@ import kotlin.math.roundToInt
  * This file never changes reading progress, categories or the existing database.
  */
 internal fun isArcOnHoldCategory(name: String): Boolean =
-    name.lowercase(Locale.ROOT).replace(Regex("[^a-z]"), "") in setOf("onhold", "paused")
+    arcCategoryReadingStatus(name) == ArcReadingStatus.ON_HOLD
 
 internal enum class InkShelf2ReadingState {
     UNSTARTED,
@@ -46,18 +46,8 @@ internal suspend fun loadInkShelf2Library(
         val memberships = raw.groupBy { it.id!! }
         val categories = runCatching { database.getCategories().executeAsBlocking() }
             .getOrDefault(emptyList())
-        fun normalized(name: String) =
-            name.lowercase(Locale.ROOT).replace(Regex("[^a-z]"), "")
-
-        val categoryTypes = categories.mapNotNull { category ->
-            val id = category.id ?: return@mapNotNull null
-            val type = when (normalized(category.name)) {
-                "onhold", "paused" -> InkShelf2ReadingState.ON_HOLD
-                "completed", "finished" -> InkShelf2ReadingState.COMPLETED
-                "reading", "currentlyreading" -> InkShelf2ReadingState.READING
-                else -> null
-            }
-            if (type == null) null else id to type
+        val categoryNames = categories.mapNotNull { category ->
+            category.id?.let { it to category.name }
         }.toMap()
 
         val representative = memberships.values.map { rows -> rows.first() }
@@ -85,21 +75,12 @@ internal suspend fun loadInkShelf2Library(
         val entries = representative.map { manga: LibraryManga ->
             val id = manga.id!!
             val membershipTypes = memberships[id].orEmpty()
-                .mapNotNull { categoryTypes[it.category] }
+                .mapNotNull { categoryNames[it.category]?.let(::arcCategoryReadingStatus) }
                 .toSet()
             val total = manga.totalChapters.coerceAtLeast(0)
             val read = manga.read.coerceIn(0, total)
             val part = partialChapters[id] ?: 0.0
-            val state = when {
-                InkShelf2ReadingState.ON_HOLD in membershipTypes -> InkShelf2ReadingState.ON_HOLD
-                InkShelf2ReadingState.COMPLETED in membershipTypes ->
-                    InkShelf2ReadingState.COMPLETED
-                total > 0 && read == total -> InkShelf2ReadingState.COMPLETED
-                InkShelf2ReadingState.READING in membershipTypes ->
-                    InkShelf2ReadingState.READING
-                read > 0 || part > 0.0 -> InkShelf2ReadingState.READING
-                else -> InkShelf2ReadingState.UNSTARTED
-            }
+            val state = resolveArcReadingState(membershipTypes, total, read, part)
             val progress = if (total > 0) {
                 (((read + part) / total) * 100.0).roundToInt().coerceIn(0, 100)
             } else null
