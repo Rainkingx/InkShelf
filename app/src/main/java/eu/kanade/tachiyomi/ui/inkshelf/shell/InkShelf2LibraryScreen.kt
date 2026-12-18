@@ -34,7 +34,6 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.CloudOff
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.ArrowBack
@@ -86,7 +85,6 @@ import java.util.Locale
 private enum class ComicAction(val title: String, val explanation: String) {
     REMOVE("Remove from Library", "The comic leaves your Library. Reading progress and downloaded issues are kept."),
     DELETE_DOWNLOADS("Delete offline downloads", "The comic stays in your Library, but its downloaded issues and queued downloads will be removed."),
-    REMOVE_AND_DELETE("Remove comic and downloads", "The comic leaves your Library and its downloaded issues are deleted. Reading history is kept."),
 }
 
 internal data class ArcOfflineStatus(
@@ -248,12 +246,12 @@ internal fun InkShelf2LibraryScreen(
                 val canDownloadMore = status?.canDownload == true && !status.local &&
                     (total == 0 || status.downloaded < total)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ArcComicActionTile("Read comic", Icons.Outlined.AutoStories, true, Modifier.weight(1f)) {
+                    ArcComicActionTile("Read now", Icons.Outlined.AutoStories, true, Modifier.weight(1f)) {
                         menuComic = null
                         onRead(selectedComic)
                     }
                     if (canDownloadMore) {
-                        ArcComicActionTile(if (downloadOptions) "Hide choices" else "Download",
+                        ArcComicActionTile(if (downloadOptions) "Hide choices" else "Download issues",
                             Icons.Outlined.FileDownload, false, Modifier.weight(1f)) {
                             downloadOptions = !downloadOptions
                         }
@@ -274,13 +272,9 @@ internal fun InkShelf2LibraryScreen(
                         }
                     }
                 }
-                ArcComicSheetAction("Change reading status", Icons.Outlined.AutoStories, trailing = true) {
+                ArcComicSheetAction(ArcChangeReadingStatusLabel, Icons.Outlined.AutoStories, trailing = true) {
                     menuComic = null
                     statusComic = selectedComic
-                }
-                ArcComicSheetAction("Comic details", Icons.Outlined.Info, trailing = true) {
-                    menuComic = null
-                    onOpen(selectedComic)
                 }
                 HorizontalDivider(color = InkShelf2Colors.Border)
                 ComicAction.entries.filter { action ->
@@ -297,24 +291,13 @@ internal fun InkShelf2LibraryScreen(
     }
     val editingStatus = statusComic
     if (editingStatus != null) {
-        AlertDialog(
-            onDismissRequest = { statusComic = null },
-            title = { Text("Change reading status") },
-            text = {
-                Column {
-                    Text(editingStatus.title, color = InkShelf2Colors.Muted)
-                    ArcReadingStatus.entries.forEach { choice ->
-                        TextButton(
-                            modifier = Modifier.fillMaxWidth(),
-                            onClick = {
-                                statusComic = null
-                                onChangeReadingStatus(editingStatus, choice)
-                            },
-                        ) { Text(choice.label) }
-                    }
-                }
+        ArcReadingStatusDialog(
+            comicTitle = editingStatus.title,
+            onDismiss = { statusComic = null },
+            onSelect = { choice ->
+                statusComic = null
+                onChangeReadingStatus(editingStatus, choice)
             },
-            confirmButton = { TextButton(onClick = { statusComic = null }) { Text("Cancel") } },
         )
     }
     val pending = confirmAction
@@ -538,7 +521,7 @@ internal fun InkShelf2LibraryScreen(
                         offline = offlineStatuses[item.manga.source to item.manga.url],
                         unseen = item.manga.id?.let(newIssues::containsKey) == true,
                         onClick = { onOpen(item.manga) },
-                        onLongClick = { menuComic = item.manga },
+                        onOpenActions = { menuComic = item.manga },
                     )
                 }
             }
@@ -564,7 +547,7 @@ internal fun InkShelf2LibraryScreen(
                         offline = offlineStatuses[item.manga.source to item.manga.url],
                         unseen = item.manga.id?.let(newIssues::containsKey) == true,
                         onClick = { onOpen(item.manga) },
-                        onLongClick = { menuComic = item.manga },
+                        onOpenActions = { menuComic = item.manga },
                     )
                     HorizontalDivider(
                         color = InkShelf2Colors.Border.copy(alpha = 0.3f),
@@ -674,7 +657,7 @@ private fun ShelfFilterPill(text: String, active: Boolean, modifier: Modifier = 
 }
 
 @Composable
-private fun ShelfCover(item: InkShelf2LibraryItem, offline: ArcOfflineStatus?, unseen: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun ShelfCover(item: InkShelf2LibraryItem, offline: ArcOfflineStatus?, unseen: Boolean, onClick: () -> Unit, onOpenActions: () -> Unit) {
     val shape = RoundedCornerShape(9.dp)
     Box(
         modifier = Modifier
@@ -683,7 +666,7 @@ private fun ShelfCover(item: InkShelf2LibraryItem, offline: ArcOfflineStatus?, u
             .clip(shape)
             .background(InkShelf2Colors.SurfaceRaised)
             .border(1.dp, InkShelf2Colors.Border.copy(alpha = 0.7f), shape)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+            .combinedClickable(onClick = onClick, onLongClick = onOpenActions),
     ) {
         InkShelf2LoadingArtwork(
             model = item.manga,
@@ -691,12 +674,21 @@ private fun ShelfCover(item: InkShelf2LibraryItem, offline: ArcOfflineStatus?, u
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop,
         )
-        if (offline != null && (offline.downloaded > 0 || offline.local)) {
-            ArcOfflineCoverBadge(offline, Modifier.align(Alignment.TopEnd).padding(5.dp))
-            if (unseen) LibraryNewIssueDot(Modifier.align(Alignment.TopStart).padding(5.dp))
-        } else if (unseen) {
-            LibraryNewIssueDot(Modifier.align(Alignment.TopEnd).padding(5.dp))
+        Column(
+            modifier = Modifier.align(Alignment.TopStart).padding(5.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            if (offline != null && (offline.downloaded > 0 || offline.local)) {
+                ArcOfflineCoverBadge(offline, Modifier)
+            }
+            if (unseen) LibraryNewIssueDot(Modifier)
         }
+        ArcComicOptionsButton(
+            comicTitle = item.manga.title,
+            onClick = onOpenActions,
+            onCover = true,
+            modifier = Modifier.align(Alignment.TopEnd),
+        )
         if (item.state != InkShelf2ReadingState.UNSTARTED) {
             Box(
                 modifier = Modifier
@@ -787,11 +779,11 @@ private fun ShelfStatus(item: InkShelf2LibraryItem, modifier: Modifier = Modifie
 }
 
 @Composable
-private fun ShelfListRow(item: InkShelf2LibraryItem, offline: ArcOfflineStatus?, unseen: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun ShelfListRow(item: InkShelf2LibraryItem, offline: ArcOfflineStatus?, unseen: Boolean, onClick: () -> Unit, onOpenActions: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .combinedClickable(onClick = onClick, onLongClick = onOpenActions)
             .padding(horizontal = 16.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -849,6 +841,7 @@ private fun ShelfListRow(item: InkShelf2LibraryItem, offline: ArcOfflineStatus?,
                 )
             }
         }
+        ArcComicOptionsButton(comicTitle = item.manga.title, onClick = onOpenActions)
     }
 }
 

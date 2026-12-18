@@ -7,6 +7,7 @@ on:
       - arc-dev/discover-spotlight
       - arc-dev/tablet-layout
       - arc-dev/reading-status
+      - arc-dev/comic-actions
   pull_request:
     branches:
       - main
@@ -96,7 +97,7 @@ jobs:
           name: ARC-Dev-build-${{ github.run_number }}
           path: dist/ARC-Dev-build-*.apk
           if-no-files-found: error
-          retention-days: ${{ (github.ref_name == 'arc-dev/discover-spotlight' || github.ref_name == 'arc-dev/tablet-layout' || github.ref_name == 'arc-dev/reading-status') && '2' || '14' }}
+          retention-days: ${{ (github.ref_name == 'arc-dev/discover-spotlight' || github.ref_name == 'arc-dev/tablet-layout' || github.ref_name == 'arc-dev/reading-status' || github.ref_name == 'arc-dev/comic-actions') && '2' || '14' }}
       - name: Verify Home on a virtual tablet
         id: tablet_home
         if: github.ref_name == 'arc-dev/tablet-layout'

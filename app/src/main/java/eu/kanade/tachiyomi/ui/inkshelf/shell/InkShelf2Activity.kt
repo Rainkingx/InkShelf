@@ -1773,6 +1773,7 @@ class InkShelf2Activity : AppCompatActivity() {
                         onResumeDownloads = { resumeDownloads() },
                         onDeleteIssueDownload = { chapter -> removeOfflineIssue(comic, chapter) },
                         onSave = { saveComic(comic) },
+                        onChangeReadingStatus = { status -> changeComicReadingStatus(comic, status) },
                         onEventChanged = { refreshEpoch += 1 },
                         onResetReading = { chapterId ->
                             lifecycleScope.launch {
@@ -2226,20 +2227,7 @@ class InkShelf2Activity : AppCompatActivity() {
                         onComicAction = { manga, removeFromLibrary, deleteDownloads ->
                             manageComic(manga, removeFromLibrary, deleteDownloads)
                         },
-                        onChangeReadingStatus = { manga, status ->
-                            lifecycleScope.launch {
-                                try {
-                                    engine.changeReadingStatus(manga, status)
-                                    refreshEpoch += 1
-                                    Toast.makeText(this@InkShelf2Activity, "Reading status: ${status.label}", Toast.LENGTH_SHORT).show()
-                                } catch (cancel: CancellationException) {
-                                    throw cancel
-                                } catch (error: Exception) {
-                                    android.util.Log.w("InkShelf2", "Could not change reading status", error)
-                                    Toast.makeText(this@InkShelf2Activity, "Could not change reading status", Toast.LENGTH_SHORT).show()
-                                }
-                            }
-                        },
+                        onChangeReadingStatus = ::changeComicReadingStatus,
                     )
                     }
                     tab == InkShelf2Tab.ACCOUNT && settingsOpen && !themesOpen && !downloadsOpen && !backupOpen -> InkShelf2AdvancedSettingsScreen(
@@ -2608,6 +2596,21 @@ class InkShelf2Activity : AppCompatActivity() {
                 throw cancel
             } catch (_: Exception) {
                 Toast.makeText(this@InkShelf2Activity, "Could not update comic", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun changeComicReadingStatus(manga: Manga, status: ArcReadingStatus) {
+        lifecycleScope.launch {
+            try {
+                engine.changeReadingStatus(manga, status)
+                refreshEpoch += 1
+                Toast.makeText(this@InkShelf2Activity, "Reading status: ${status.label}", Toast.LENGTH_SHORT).show()
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (error: Exception) {
+                android.util.Log.w("InkShelf2", "Could not change reading status", error)
+                Toast.makeText(this@InkShelf2Activity, "Could not change reading status", Toast.LENGTH_SHORT).show()
             }
         }
     }
