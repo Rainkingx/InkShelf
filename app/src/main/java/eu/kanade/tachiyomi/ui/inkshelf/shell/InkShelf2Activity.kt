@@ -2104,6 +2104,7 @@ class InkShelf2Activity : AppCompatActivity() {
                             }
                         },
                         searchFocusToken = searchFocusEpoch,
+                        onOpenDiscoverSearch = { openComicSearch() },
                         onBackFromExplicitSearch = {
                             if (!returnToPreviousRoute()) openTab(InkShelf2Tab.HOME, root = true)
                         },
@@ -2646,4 +2647,3 @@ class InkShelf2Activity : AppCompatActivity() {
         }
     }
 }
-

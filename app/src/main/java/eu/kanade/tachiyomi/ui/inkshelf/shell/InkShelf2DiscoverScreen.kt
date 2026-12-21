@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -66,6 +67,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -82,6 +84,32 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.concurrent.TimeUnit
+
+/** Ordinary Discover launches Search; deep-links and the Search destination remain editable. */
+internal fun arcUseDiscoverSearchLauncher(searchFocusToken: Int, hasGuideTarget: Boolean, hasQuery: Boolean): Boolean =
+    searchFocusToken == 0 && !hasGuideTarget && !hasQuery
+
+@Composable
+private fun ArcDiscoverSearchLauncher(modifier: Modifier, onOpen: () -> Unit) {
+    val shape = RoundedCornerShape(if (InkShelf2Themes.eventSkin != null) 8.dp else 24.dp)
+    Row(
+        modifier = modifier.heightIn(min = 56.dp).clip(shape)
+            .background(InkShelf2Colors.Surface).border(1.dp, InkShelf2Colors.Border, shape)
+            .clickable(role = Role.Button, onClickLabel = "Open comic search", onClick = onOpen)
+            .padding(horizontal = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Outlined.Search, contentDescription = null, tint = InkShelf2Colors.Text,
+            modifier = Modifier.size(22.dp))
+        Text("Search comics, characters, events…", color = InkShelf2Colors.Muted,
+            fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** Keep matching guides within reach; otherwise show a short two-by-two Series preview. */
+internal fun <T> arcAllSeriesPreviewRows(series: List<T>, matchingGuides: List<ArcSearchGuideCard>): List<List<T>> =
+    if (matchingGuides.isEmpty()) series.take(4).chunked(2) else emptyList()
 
 private data class DiscoverPreviews(
     val newest: List<Manga>,
@@ -116,6 +144,7 @@ internal fun InkShelf2DiscoverScreen(
     onSeeAll: (String) -> Unit,
     onRecommendationsUpdated: suspend () -> Unit,
     searchFocusToken: Int = 0,
+    onOpenDiscoverSearch: () -> Unit,
     onBackFromExplicitSearch: (() -> Unit)? = null,
     initialSearchQuery: String = "",
     guideIssueTarget: InkShelf2GuideIssue? = null,
@@ -603,28 +632,32 @@ internal fun InkShelf2DiscoverScreen(
                 }
                 Spacer(Modifier.height(9.dp))
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    InkShelf2SearchField(
-                        value = query,
-                        onValueChange = {
-                            if (query.isBlank() || it.isBlank()) resultTab = ArcSearchTab.ALL
-                            query = it
-                        },
-                        placeholderText = if (guideIssueTarget == null) "Search comics, characters, events…" else "Search all comic sources",
-                        onSearch = {
-                            submitSearch(query)
-                        },
-                        modifier = Modifier.weight(1f).focusRequester(focusRequester)
-                            .onFocusChanged { searchFocused = it.hasFocus },
-                    )
-                    if (query.isNotBlank()) {
-                        IconButton(onClick = {
-                            resultTab = ArcSearchTab.ALL
-                            query = ""
-                            activeQuery = ""
-                            found = null
-                        }) {
-                            Icon(Icons.Outlined.Close, "Clear search", tint = InkShelf2Colors.Text)
+                if (arcUseDiscoverSearchLauncher(searchFocusToken, guideIssueTarget != null, query.isNotBlank())) {
+                    ArcDiscoverSearchLauncher(Modifier.fillMaxWidth(), onOpen = onOpenDiscoverSearch)
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        InkShelf2SearchField(
+                            value = query,
+                            onValueChange = {
+                                if (query.isBlank() || it.isBlank()) resultTab = ArcSearchTab.ALL
+                                query = it
+                            },
+                            placeholderText = if (guideIssueTarget == null) "Search comics, characters, events…" else "Search all comic sources",
+                            onSearch = {
+                                submitSearch(query)
+                            },
+                            modifier = Modifier.weight(1f).focusRequester(focusRequester)
+                                .onFocusChanged { searchFocused = it.hasFocus },
+                        )
+                        if (query.isNotBlank()) {
+                            IconButton(onClick = {
+                                resultTab = ArcSearchTab.ALL
+                                query = ""
+                                activeQuery = ""
+                                found = null
+                            }) {
+                                Icon(Icons.Outlined.Close, "Clear search", tint = InkShelf2Colors.Text)
+                            }
                         }
                     }
                 }
@@ -712,17 +745,27 @@ internal fun InkShelf2DiscoverScreen(
                 }
                 when (resultTab) {
                     ArcSearchTab.ALL -> {
-                        if (series.isNotEmpty()) item(key = "arc-search-series-shelf") {
-                            DiscoverSeeAllHeading("Series") { selectResultTab(ArcSearchTab.SERIES) }
-                            ArcComicCoverShelf(wideCoverWidth = 118.dp) { width ->
-                                items(series.take(10), key = { "${it.manga.source}:${it.manga.url}" }) { result ->
-                                    ArcSearchSeriesCard(result, Modifier.width(width), onSeries)
-                                }
-                            }
-                        }
                         if (people.isNotEmpty()) item(key = "arc-search-character-shelf") {
                             DiscoverSeeAllHeading("Characters") { selectResultTab(ArcSearchTab.CHARACTERS) }
                             ArcSearchPortraitShelf(people.take(10), onPerson)
+                        }
+                        if (series.isNotEmpty()) item(key = "arc-search-series-shelf") {
+                            DiscoverSeeAllHeading("Series") { selectResultTab(ArcSearchTab.SERIES) }
+                            if (guides.isNotEmpty()) {
+                                ArcComicCoverShelf(wideCoverWidth = 118.dp) { width ->
+                                    items(series.take(10), key = { "${it.manga.source}:${it.manga.url}" }) { result ->
+                                        ArcSearchSeriesCard(result, Modifier.width(width), onSeries)
+                                    }
+                                }
+                            } else {
+                                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    arcAllSeriesPreviewRows(series, guides).forEach { row ->
+                                        ArcSearchGridRow(row, 2) { result, modifier ->
+                                            ArcSearchSeriesCard(result, modifier, onSeries)
+                                        }
+                                    }
+                                }
+                            }
                         }
                         if (featuringCharacter != null && featuringSeries.isNotEmpty()) item(key = "arc-search-featuring") {
                             InkShelf2SectionHeading("Featuring " + featuringCharacter.name, showSeeAll = false, onClick = null)

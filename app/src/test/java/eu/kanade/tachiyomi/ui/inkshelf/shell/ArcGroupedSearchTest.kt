@@ -6,6 +6,26 @@ import org.junit.Test
 
 class ArcGroupedSearchTest {
     @Test
+    fun onlyTheEmptyDiscoverFieldLaunchesTheBrowseFirstSearchDestination() {
+        assertTrue(arcUseDiscoverSearchLauncher(searchFocusToken = 0, hasGuideTarget = false, hasQuery = false))
+        assertEquals(false, arcUseDiscoverSearchLauncher(searchFocusToken = 1, hasGuideTarget = false, hasQuery = false))
+        assertEquals(false, arcUseDiscoverSearchLauncher(searchFocusToken = 1, hasGuideTarget = false, hasQuery = true))
+        assertEquals(false, arcUseDiscoverSearchLauncher(searchFocusToken = 0, hasGuideTarget = true, hasQuery = false))
+        assertEquals(false, arcUseDiscoverSearchLauncher(searchFocusToken = 0, hasGuideTarget = false, hasQuery = true))
+    }
+
+    @Test
+    fun allSeriesGridIsLimitedToTwoRowsAndYieldsToMatchingGuides() {
+        val results = (1..8).toList()
+        val event = ArcSearchGuideCard("event:1", "World War Hulk", null, "Event", guideId = 1)
+        val characterGuide = ArcSearchGuideCard("character:batman", "Batman: Year One", null, "Reading Guide", characterId = "batman")
+        assertEquals(listOf(listOf(1, 2), listOf(3, 4)), arcAllSeriesPreviewRows(results, emptyList()))
+        assertEquals(listOf(listOf(1, 2), listOf(3)), arcAllSeriesPreviewRows(results.take(3), emptyList()))
+        assertTrue(arcAllSeriesPreviewRows(results, listOf(event)).isEmpty())
+        assertTrue(arcAllSeriesPreviewRows(results, listOf(characterGuide)).isEmpty())
+    }
+
+    @Test
     fun normalisesCommonQueriesWithoutAddingAnotherRequest() {
         assertEquals("Spider-Man", arcSearchSourceQuery("spider man"))
         assertEquals("Spider-Man", arcSearchSourceQuery("Spiderman"))
