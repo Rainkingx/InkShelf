@@ -93,6 +93,7 @@ internal data class ArcSearchGuideCard(
     val guideId: Int? = null,
     val spotlightId: String? = null,
     val characterId: String? = null,
+    val eventGuide: InkShelf2Guide? = null,
 )
 
 internal fun arcSearchGuideScore(query: String, title: String): Int {
@@ -115,7 +116,8 @@ internal fun arcSearchGuides(query: String, guides: List<InkShelf2Guide>,
     val cards = characterGuides + guides.map { guide ->
         ArcSearchGuideCard("guide:${guide.id}", guide.name,
             InkShelf2GuidesData.curatedEventArtwork(guide.batcaveSlug) ?: guide.imageUrl,
-            if (guide.type == "EVENT") "Event" else "Reading Guide", guideId = guide.id)
+            if (guide.type == "EVENT" || guide.type == "CUSTOM") "Event" else "Reading Guide",
+            guideId = guide.id, eventGuide = guide)
     } + spotlights.map { spotlight ->
         ArcSearchGuideCard("spotlight:${spotlight.id}", spotlight.title, spotlight.artworkUrl,
             "Reading Collection", spotlightId = spotlight.id)
@@ -217,14 +219,27 @@ internal fun ArcSearchPortraitCard(character: ArcCharacters.Character, modifier:
     }
 }
 
+/** Only composed cards look up disk/cache entries. No event artwork requests are triggered here. */
+@Composable
+internal fun rememberArcSearchGuideArtwork(guide: ArcSearchGuideCard?): String? {
+    val context = LocalContext.current
+    return remember(context, guide) {
+        guide?.let { card -> resolveArcSearchGuideArtwork(card) { InkShelf2GuidesData.cachedEventCover(context, it) } }
+    }
+}
+
+internal fun resolveArcSearchGuideArtwork(guide: ArcSearchGuideCard, cachedCover: (InkShelf2Guide) -> String?): String? =
+    guide.eventGuide?.let(cachedCover) ?: guide.artwork
+
 @Composable
 internal fun ArcSearchGuideTile(guide: ArcSearchGuideCard, modifier: Modifier, onOpen: (ArcSearchGuideCard) -> Unit) {
+    val artwork = rememberArcSearchGuideArtwork(guide)
     Column(modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { onOpen(guide) },
         verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Box(Modifier.fillMaxWidth().aspectRatio(1.78f).clip(RoundedCornerShape(8.dp))
             .background(InkShelf2Colors.SurfaceRaised), contentAlignment = Alignment.Center) {
             Icon(Icons.Outlined.AutoStories, null, tint = InkShelf2Colors.AccentLight)
-            if (!guide.artwork.isNullOrBlank()) AsyncImage(guide.artwork, null, Modifier.fillMaxSize(),
+            if (!artwork.isNullOrBlank()) AsyncImage(artwork, null, Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop)
         }
         Text(guide.title, color = InkShelf2Colors.Text, fontSize = 13.sp,
@@ -245,4 +260,3 @@ internal fun ArcSearchBrowseTile(title: String, modifier: Modifier, artwork: Str
             modifier = Modifier.align(Alignment.TopStart).padding(end = if (artwork == null) 0.dp else 34.dp))
     }
 }
-

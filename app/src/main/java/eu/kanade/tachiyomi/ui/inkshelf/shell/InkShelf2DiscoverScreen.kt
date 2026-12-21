@@ -1089,7 +1089,7 @@ internal fun InkShelf2DiscoverScreen(
                                 }
                             }
                             ArcSearchGridRow(listOf("Events & Guides"), 2) { category, modifier ->
-                                ArcSearchBrowseTile(category, modifier, browseGuides.firstOrNull()?.artwork) {
+                                ArcSearchBrowseTile(category, modifier, rememberArcSearchGuideArtwork(browseGuides.firstOrNull())) {
                                     selectResultTab(ArcSearchTab.GUIDES)
                                 }
                             }
@@ -1504,4 +1504,3 @@ internal fun <T> arcRelatedMatches(query: String, candidates: List<T>, names: (T
         if (score == 0) null else candidate to score
     }.sortedByDescending { it.second }.take(6).map { it.first }
 }
-

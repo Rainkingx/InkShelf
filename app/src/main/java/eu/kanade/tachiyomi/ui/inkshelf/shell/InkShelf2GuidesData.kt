@@ -563,19 +563,27 @@ internal object InkShelf2GuidesData {
         else -> null
     }
 
+    /** Shared by Event Details and the Search preview; local lookups only. */
     fun cachedEventCover(context: Context, guide: InkShelf2Guide): String? {
         InkShelf2PersonalEvents.cover(context, guide.id)?.let { return it }
         curatedEventArtwork(guide.batcaveSlug)?.let { return it }
-        val slug = guide.batcaveSlug ?: return guide.imageUrl
         val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val prefixes = if (slug in eventCoverPositions) listOf("verified_event_cover_v4_")
-            else listOf("verified_event_cover_v3_", "verified_event_cover_v2_", "verified_event_cover_v1_")
-        return prefixes.firstNotNullOfOrNull { prefix -> imageUrl(prefs.getString(prefix + slug, null)) }
-            ?: eventCoverTarget(slug)?.let { target ->
+        val slug = guide.batcaveSlug
+        if (slug != null) {
+            val prefixes = if (slug in eventCoverPositions) listOf("verified_event_cover_v4_")
+                else listOf("verified_event_cover_v3_", "verified_event_cover_v2_", "verified_event_cover_v1_")
+            prefixes.firstNotNullOfOrNull { prefix -> imageUrl(prefs.getString(prefix + slug, null)) }
+                ?.let { return it }
+            eventCoverTarget(slug)?.let { target ->
                 target.number.toIntOrNull()?.let { number ->
                     cachedIssueCover(context, IssueArtworkKey(target.title, target.year, number))
                 }
-            }
+            }?.let { return it }
+        }
+        // Listed artwork has already been vetted during import. Metadata
+        // caches can also contain a usable cover for guides without a slug.
+        return guide.imageUrl?.takeIf { it.isNotBlank() }
+            ?: if (guide.id > 0) imageUrl(prefs.getString("cover_" + guide.id, null)) else null
     }
 
     fun readIds(context: Context, guideId: Int): Set<String> =
@@ -719,4 +727,3 @@ internal object InkShelf2GuidesData {
     private suspend fun get(context: Context, url: String, token: String): String =
         ArcMetronGate.get(context, url, token, MAX_BYTES, feature = "Events metadata")
 }
-

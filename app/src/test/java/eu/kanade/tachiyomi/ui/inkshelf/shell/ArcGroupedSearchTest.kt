@@ -67,6 +67,23 @@ class ArcGroupedSearchTest {
     }
 
     @Test
+    fun eventPreviewsUseTheSharedCoverAndKeepTheirOwnFallback() {
+        val guide = InkShelf2Guide(9, "Civil War", "CUSTOM", "", "", 0.0,
+            imageUrl = "https://metron.cloud/listed.webp")
+        val tile = arcSearchGuides("civil war", listOf(guide), emptyList()).single()
+        assertEquals("Event", tile.subtitle)
+        assertEquals("file:///event_covers/cover.img", resolveArcSearchGuideArtwork(tile) {
+            assertEquals(guide, it)
+            "file:///event_covers/cover.img"
+        })
+        assertEquals(guide.imageUrl, resolveArcSearchGuideArtwork(tile) { null })
+        val characterGuide = arcSearchGuides("spiderman", emptyList(), emptyList()).single()
+        assertEquals(characterGuide.artwork, resolveArcSearchGuideArtwork(characterGuide) {
+            error("Character guides do not use the event cover resolver")
+        })
+    }
+
+    @Test
     fun spiderVerseHasSpecificArtworkWithoutReplacingOtherEvents() {
         val original = "https://example.test/cover.webp"
         val spiderVerse = InkShelf2Guide(1, "Spider-Verse", "EVENT", "", "", 0.0, batcaveSlug = "spider-verse")
