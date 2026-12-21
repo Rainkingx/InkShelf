@@ -104,6 +104,7 @@ internal fun InkShelf2DiscoverScreen(
     searchableGuides: List<InkShelf2Guide>,
     onSearchGuide: (Int) -> Unit,
     onSearchCharacter: (String) -> Unit,
+    onSearchCharacterGuide: (String) -> Unit,
     discover: InkShelf2Engine.Discover?,
     curatedShelves: List<InkShelf2DiscoverCuration.Shelf>,
     padding: PaddingValues,
@@ -667,8 +668,11 @@ internal fun InkShelf2DiscoverScreen(
             val onGuide: (ArcSearchGuideCard) -> Unit = { guide ->
                 rememberSearch(term)
                 keyboard?.hide()
-                if (guide.guideId != null) onSearchGuide(guide.guideId)
-                else activeSpotlightId = guide.spotlightId
+                when {
+                    guide.characterId != null -> onSearchCharacterGuide(guide.characterId)
+                    guide.guideId != null -> onSearchGuide(guide.guideId)
+                    else -> activeSpotlightId = guide.spotlightId
+                }
             }
             val waiting = term.length >= 2 && (searching || activeQuery != term)
             val pageable = sources.filter { it.id in morePages && (sourceFilter == null || it.id == sourceFilter) }
@@ -1062,8 +1066,11 @@ internal fun InkShelf2DiscoverScreen(
         } else if (exploreLanding) {
             val browseCharacters = ArcCharacters.characters
             val openGuide: (ArcSearchGuideCard) -> Unit = { guide ->
-                if (guide.guideId != null) onSearchGuide(guide.guideId)
-                else activeSpotlightId = guide.spotlightId
+                when {
+                    guide.characterId != null -> onSearchCharacterGuide(guide.characterId)
+                    guide.guideId != null -> onSearchGuide(guide.guideId)
+                    else -> activeSpotlightId = guide.spotlightId
+                }
             }
             when (resultTab) {
                 ArcSearchTab.ALL, ArcSearchTab.SERIES -> {
@@ -1497,3 +1504,4 @@ internal fun <T> arcRelatedMatches(query: String, candidates: List<T>, names: (T
         if (score == 0) null else candidate to score
     }.sortedByDescending { it.second }.take(6).map { it.first }
 }
+

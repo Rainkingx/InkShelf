@@ -305,6 +305,7 @@ internal object InkShelf2GuidesData {
         .replace(Regex("""[^\p{L}\p{N}]+"""), " ").trim().removePrefix("the ")
 
     private suspend fun verifiedEventCover(context: Context, slug: String): String? {
+        curatedEventArtwork(slug)?.let { return it }
         val (title, year, number) = eventCoverTarget(slug) ?: return null
         return coverMutex.withLock {
             val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -557,8 +558,14 @@ internal object InkShelf2GuidesData {
         return updated
     }
 
+    fun curatedEventArtwork(slug: String?): String? = when (slug) {
+        "spider-verse" -> "https://cdn.marvel.com/content/1x/clean_156.jpg"
+        else -> null
+    }
+
     fun cachedEventCover(context: Context, guide: InkShelf2Guide): String? {
         InkShelf2PersonalEvents.cover(context, guide.id)?.let { return it }
+        curatedEventArtwork(guide.batcaveSlug)?.let { return it }
         val slug = guide.batcaveSlug ?: return guide.imageUrl
         val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val prefixes = if (slug in eventCoverPositions) listOf("verified_event_cover_v4_")
@@ -712,3 +719,4 @@ internal object InkShelf2GuidesData {
     private suspend fun get(context: Context, url: String, token: String): String =
         ArcMetronGate.get(context, url, token, MAX_BYTES, feature = "Events metadata")
 }
+

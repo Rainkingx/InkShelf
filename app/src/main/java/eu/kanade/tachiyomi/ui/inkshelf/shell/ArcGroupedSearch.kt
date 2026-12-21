@@ -92,6 +92,7 @@ internal data class ArcSearchGuideCard(
     val subtitle: String,
     val guideId: Int? = null,
     val spotlightId: String? = null,
+    val characterId: String? = null,
 )
 
 internal fun arcSearchGuideScore(query: String, title: String): Int {
@@ -107,8 +108,13 @@ internal fun arcSearchGuideScore(query: String, title: String): Int {
 
 internal fun arcSearchGuides(query: String, guides: List<InkShelf2Guide>,
     spotlights: List<InkShelf2Spotlight.Event>): List<ArcSearchGuideCard> {
-    val cards = guides.map { guide ->
-        ArcSearchGuideCard("guide:${guide.id}", guide.name, guide.imageUrl,
+    val characterGuides = ArcCharacterGuides.all.map { guide ->
+        ArcSearchGuideCard("character-guide:${guide.characterId}", guide.name, guide.artwork,
+            "Reading Guide · ${guide.entries.size} issues", characterId = guide.characterId)
+    }
+    val cards = characterGuides + guides.map { guide ->
+        ArcSearchGuideCard("guide:${guide.id}", guide.name,
+            InkShelf2GuidesData.curatedEventArtwork(guide.batcaveSlug) ?: guide.imageUrl,
             if (guide.type == "EVENT") "Event" else "Reading Guide", guideId = guide.id)
     } + spotlights.map { spotlight ->
         ArcSearchGuideCard("spotlight:${spotlight.id}", spotlight.title, spotlight.artworkUrl,
@@ -239,3 +245,4 @@ internal fun ArcSearchBrowseTile(title: String, modifier: Modifier, artwork: Str
             modifier = Modifier.align(Alignment.TopStart).padding(end = if (artwork == null) 0.dp else 34.dp))
     }
 }
+

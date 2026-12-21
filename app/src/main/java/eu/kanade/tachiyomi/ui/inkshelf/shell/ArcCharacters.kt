@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
@@ -457,14 +458,23 @@ private fun ArcDirectoryCard(character: ArcCharacters.Character, onOpen: (String
 }
 
 @Composable
-internal fun ArcCharacterShelf(onOpen: (String) -> Unit, onSeeAll: () -> Unit) {
+internal fun ArcCharacterShelf(
+    onOpen: (String) -> Unit,
+    onSeeAll: () -> Unit,
+    onOpenGuide: (String) -> Unit,
+) {
     val featured = ArcCharacters.dailyCharacters()
     Column {
         InkShelf2SectionHeading("Character Spotlight", onClick = onSeeAll, showSeeAll = true)
         Spacer(Modifier.height(8.dp))
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             items(featured, key = { it.id }) { character ->
-                ArcDirectoryCard(character, onOpen)
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    ArcDirectoryCard(character, onOpen)
+                    if (ArcCharacterGuides.forCharacter(character.id) != null) {
+                        InkShelf2TextAction("Start reading", onClick = { onOpenGuide(character.id) })
+                    }
+                }
             }
         }
     }
@@ -525,6 +535,9 @@ internal fun ArcCharacterProfile(
     onOpen: (Manga) -> Unit,
     onSearch: (String) -> Unit,
     backLabel: String = "Home",
+    onOpenGuideIssue: (InkShelf2GuideAutoReader.Resolved) -> Unit,
+    jumpToGuide: Boolean = false,
+    onGuideShown: () -> Unit = {},
 ) {
     BackHandler { onBack() }
     val context = LocalContext.current
@@ -545,6 +558,14 @@ internal fun ArcCharacterProfile(
     val popularPicks = remember(sources.map { it.id }) { mutableStateListOf<ArcCharacters.VerifiedPick>() }
     var popularLoading by remember(sources.map { it.id }) { mutableStateOf(true) }
     val foreground by ArcMetronGate.foreground.collectAsState()
+    val readingGuide = ArcCharacterGuides.forCharacter(character.id)
+    val profileScroll = rememberLazyListState()
+    LaunchedEffect(jumpToGuide, readingGuide) {
+        if (jumpToGuide && readingGuide != null) {
+            profileScroll.scrollToItem(1)
+            onGuideShown()
+        }
+    }
     LaunchedEffect(character.id, foreground) {
         if (!foreground) return@LaunchedEffect
         try {
@@ -639,6 +660,29 @@ internal fun ArcCharacterProfile(
             finally { busy = false }
         }
     }
+    fun openReadingGuideIssue(issue: InkShelf2GuideIssue) {
+        if (busy) return
+        pendingIssue = null
+        choices = emptyList()
+        busy = true
+        message = "Finding " + issue.displayName + "…"
+        lookupJob = scope.launch {
+            try {
+                val found = withTimeoutOrNull(45_000L) {
+                    InkShelf2GuideAutoReader.resolve(context, engine, sources, issue, requireExactEdition = true)
+                }
+                if (found != null) {
+                    message = ""
+                    onOpenGuideIssue(found)
+                } else {
+                    message = if (sources.isEmpty()) "Enable a comic source to open " + issue.displayName + "."
+                    else "Couldn't verify " + issue.displayName + " in your enabled sources."
+                }
+            } catch (cancel: CancellationException) { throw cancel }
+            catch (_: Exception) { message = "Couldn't open " + issue.displayName + ". Try again." }
+            finally { busy = false }
+        }
+    }
     if (message.isNotBlank()) {
         AlertDialog(
             onDismissRequest = {
@@ -674,6 +718,7 @@ internal fun ArcCharacterProfile(
         )
     }
     LazyColumn(
+        state = profileScroll,
         modifier = Modifier.fillMaxSize().inkShelf2Atmosphere(),
         contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -724,6 +769,19 @@ internal fun ArcCharacterProfile(
                 }
                 Text(if (profile != null) "Metron · " + character.reference else character.reference,
                     color = InkShelf2Colors.Muted, fontSize = 11.sp)
+            }
+        }
+        if (readingGuide != null) {
+            item(key = "character-reading-guide-heading") {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                    Text("READING GUIDE", color = InkShelf2Colors.AccentLight, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("Start here: ${readingGuide.entries.size} essential issues", color = InkShelf2Colors.Text,
+                        fontWeight = FontWeight.Bold, fontSize = 21.sp)
+                    Text("Five starting points from across Peter Parker’s history.", color = InkShelf2Colors.Muted, fontSize = 13.sp)
+                }
+            }
+            items(readingGuide.entries, key = { "character-guide-issue:${it.issue.id}" }) { entry ->
+                ArcCharacterGuideIssueRow(entry) { openReadingGuideIssue(entry.issue) }
             }
         }
         item {
@@ -778,3 +836,32 @@ internal fun ArcCharacterProfile(
         }
     }
 }
+
+@Composable
+private fun ArcCharacterGuideIssueRow(entry: ArcCharacterGuides.Entry, onRead: () -> Unit) {
+    val context = LocalContext.current
+    val issue = entry.issue
+    var cover by remember(issue) { mutableStateOf<String?>(null) }
+    LaunchedEffect(issue) {
+        cover = InkShelf2GuidesData.issueCover(context, issue)
+    }
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(8.dp))
+            .clickable(onClickLabel = "Read " + issue.displayName, onClick = onRead).padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.width(62.dp).height(94.dp).clip(RoundedCornerShape(4.dp)).background(InkShelf2Colors.SurfaceRaised),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("#" + issue.number, color = InkShelf2Colors.AccentLight, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            if (cover != null) AsyncImage(cover, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(issue.displayName, color = InkShelf2Colors.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text(entry.reason, color = InkShelf2Colors.Muted, fontSize = 13.sp, lineHeight = 18.sp)
+        }
+    }
+}
+

@@ -38,6 +38,7 @@ internal object InkShelf2GuideAutoReader {
         engine: InkShelf2SourcesEngine,
         sources: List<CatalogueSource>,
         requested: InkShelf2GuideIssue,
+        requireExactEdition: Boolean = false,
         onDiagnostic: (String) -> Unit = {},
     ): Resolved? = withContext(Dispatchers.IO) {
         if (requested.sourceUnavailable || sources.isEmpty() || (requested.number.toIntOrNull() == null &&
@@ -52,8 +53,8 @@ internal object InkShelf2GuideAutoReader {
             it.name.contains("batcave", ignoreCase = true)
         }
         val store = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val cacheKey = issue.batcaveSeriesPath?.takeIf(InkShelf2GuideAutoMatch::isSafeSeriesPath)
-            ?.let { "saved-path:" + it } ?: key(issue)
+        val cacheKey = (issue.batcaveSeriesPath?.takeIf(InkShelf2GuideAutoMatch::isSafeSeriesPath)
+            ?.let { "saved-path:" + it } ?: key(issue)) + if (requireExactEdition) ":exact-edition" else ""
         // A discovered native record may differ from the synthetic initial
         // lookup even when both resolve to the same web page.
         val tried = mutableSetOf<Triple<Long, String, String>>()
@@ -70,6 +71,11 @@ internal object InkShelf2GuideAutoReader {
             if (!tried.add(Triple(comic.source, comic.url, comic.title))) null else
                 withTimeoutOrNull(45_000L) {
                     val (actual, chapters) = engine.ensureIssues(comic)
+                    if (requireExactEdition) {
+                        val actualRank = InkShelf2GuideAutoMatch.rank(requested, actual.title)
+                        val candidateRank = InkShelf2GuideAutoMatch.rank(requested, comic.title)
+                        if (actualRank == 0 || (actualRank != 3 && candidateRank != 3)) return@withTimeoutOrNull null
+                    }
                     val sourceName = sources.firstOrNull { it.id == comic.source }?.name ?: "Source"
                     val labels = chapters.take(8).joinToString(", ") { it.name.take(48) }
                     note(if (chapters.isEmpty()) 1 else 2,
@@ -163,7 +169,7 @@ internal object InkShelf2GuideAutoReader {
 
                 val ranked = found.mapNotNull { candidate ->
                     val rank = InkShelf2GuideAutoMatch.rank(issue, candidate.manga.title)
-                    if (rank > 0) candidate to rank else null
+                    if (rank > 0 && (!requireExactEdition || rank == 3)) candidate to rank else null
                 }
                 val highest = ranked.maxOfOrNull { it.second } ?: continue
                 val eligible = ranked.filter { it.second == highest }
@@ -179,3 +185,4 @@ internal object InkShelf2GuideAutoReader {
         null
     }
 }
+

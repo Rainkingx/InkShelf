@@ -31,4 +31,30 @@ class ArcGroupedSearchTest {
         assertEquals(0, arcSearchGuideScore("spider man", "Method Man"))
         assertEquals(0, arcSearchGuideScore("spider man", "Batman: Year One"))
     }
+
+    @Test
+    fun spiderManReadingGuideIsSharedAndContainsExactIssues() {
+        val guide = requireNotNull(ArcCharacterGuides.forCharacter("spiderman"))
+        assertEquals(listOf("15", "33", "50", "300", "546"), guide.entries.map { it.issue.number })
+        assertEquals(listOf(1962, 1963, 1963, 1963, 1999), guide.entries.map { it.issue.yearBegan })
+        assertEquals((1..5).toList(), guide.entries.map { it.issue.position })
+        assertEquals(5, guide.entries.map { it.issue.id }.toSet().size)
+        assertTrue(guide.entries.all { it.reason.isNotBlank() })
+        val tile = arcSearchGuides("spiderman", emptyList(), emptyList()).single()
+        assertEquals(guide.name, tile.title)
+        assertEquals(guide.characterId, tile.characterId)
+        assertEquals(null, tile.guideId)
+        assertTrue(arcSearchGuides("Miles Morales", emptyList(), emptyList()).isEmpty())
+    }
+
+    @Test
+    fun spiderVerseHasSpecificArtworkWithoutReplacingOtherEvents() {
+        val original = "https://example.test/cover.webp"
+        val spiderVerse = InkShelf2Guide(1, "Spider-Verse", "EVENT", "", "", 0.0, batcaveSlug = "spider-verse")
+        val other = spiderVerse.copy(id = 2, name = "Civil War", imageUrl = original, batcaveSlug = "civil-war")
+        val artwork = arcSearchGuides("", listOf(spiderVerse, other), emptyList()).associate { it.guideId to it.artwork }
+        assertEquals("https://cdn.marvel.com/content/1x/clean_156.jpg", artwork[1])
+        assertEquals(original, artwork[2])
+    }
 }
+

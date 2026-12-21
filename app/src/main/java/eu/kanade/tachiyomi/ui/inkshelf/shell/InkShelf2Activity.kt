@@ -443,6 +443,7 @@ class InkShelf2Activity : AppCompatActivity() {
             var selectedDay by remember { mutableStateOf<InkShelf2Engine.Day?>(null) }
             // Character destinations belong to the shell, not to Home's composition.
             var characterId by rememberSaveable { mutableStateOf("") }
+            var jumpToCharacterGuide by rememberSaveable { mutableStateOf(false) }
             var characterDirectoryOpen by rememberSaveable { mutableStateOf(false) }
             var characterFromSearch by rememberSaveable { mutableStateOf(false) }
             val activeCharacter = ArcCharacters.characters.firstOrNull { it.id == characterId }
@@ -1956,11 +1957,17 @@ class InkShelf2Activity : AppCompatActivity() {
                             },
                             onOpen = openComicDetails,
                             onSearch = { name -> openComicSearch(name) },
+                            onOpenGuideIssue = { resolved -> openChapter(resolved.manga, resolved.chapter) },
+                            jumpToGuide = jumpToCharacterGuide,
+                            onGuideShown = { jumpToCharacterGuide = false },
                             backLabel = if (characterFromSearch) "Discover" else if (characterDirectoryOpen) "Characters" else "Home",
                         )
                     }
                     tab == InkShelf2Tab.HOME && characterDirectoryOpen -> pageState.SaveableStateProvider("characters") {
-                        ArcCharacterDirectory(padding, { characterDirectoryOpen = false }, { characterId = it })
+                        ArcCharacterDirectory(padding, { characterDirectoryOpen = false }, {
+                            jumpToCharacterGuide = false
+                            characterId = it
+                        })
                     }
                     tab == InkShelf2Tab.HOME -> pageState.SaveableStateProvider("home") {
                         InkShelf2HomeScreen(
@@ -1982,7 +1989,8 @@ class InkShelf2Activity : AppCompatActivity() {
                         onLibrary = { openTab(InkShelf2Tab.LIBRARY) },
                         onDayPicks = { selectedDay = it },
                         onTrendingSeeAll = { selectedDiscoverShelf = "Trending Right Now" },
-                        onCharacterOpen = { characterId = it },
+                        onCharacterOpen = { jumpToCharacterGuide = false; characterId = it },
+                        onCharacterGuideOpen = { jumpToCharacterGuide = true; characterId = it },
                         onCharactersSeeAll = { characterDirectoryOpen = true },
                     )
                     }
@@ -2023,6 +2031,13 @@ class InkShelf2Activity : AppCompatActivity() {
                             openTab(InkShelf2Tab.HOME)
                             characterId = id
                             characterFromSearch = true
+                            jumpToCharacterGuide = false
+                        },
+                        onSearchCharacterGuide = { id ->
+                            openTab(InkShelf2Tab.HOME)
+                            characterId = id
+                            characterFromSearch = true
+                            jumpToCharacterGuide = true
                         },
                         searchSession = discoverSearchSession,
                         onReleaseRadar = { radarOpen = true },
@@ -2631,3 +2646,4 @@ class InkShelf2Activity : AppCompatActivity() {
         }
     }
 }
+

@@ -1,0 +1,29 @@
+package eu.kanade.tachiyomi.ui.inkshelf.shell
+
+/** A short editorial introduction, not an event or a complete reading order. */
+internal object ArcCharacterGuides {
+    data class Entry(val issue: InkShelf2GuideIssue, val reason: String)
+
+    data class Guide(val characterId: String, val name: String, val artwork: String?, val entries: List<Entry>)
+
+    private fun entry(position: Int, series: String, year: Int, number: String, reason: String) =
+        Entry(InkShelf2GuideIssue(91000 + position, position, series, null, number, "", yearBegan = year), reason)
+
+    private val spiderMan = Guide(
+        characterId = "spiderman",
+        name = "Spider-Man: 5 Essential Issues",
+        artwork = "https://raw.githubusercontent.com/Rainkingx/Arc-artwork-/main/spider-man-peter-parker.webp",
+        entries = listOf(
+            entry(1, "Amazing Fantasy", 1962, "15", "Start with the short story that turned an awkward teenager into Marvel’s most relatable hero."),
+            entry(2, "The Amazing Spider-Man", 1963, "33", "Steve Ditko makes a few nearly wordless pages feel like a whole issue. Look out for the sequence under the wreckage."),
+            entry(3, "The Amazing Spider-Man", 1963, "50", "A great example of Peter’s private life being every bit as compelling as the fights."),
+            entry(4, "The Amazing Spider-Man", 1963, "300", "See how Todd McFarlane makes Venom feel like a frightening mirror of Spider-Man."),
+            entry(5, "The Amazing Spider-Man", 1999, "546", "Want a longer run after these classics? Brand New Day is a fresh starting point."),
+        ),
+    )
+
+    val all: List<Guide> = listOf(spiderMan)
+
+    fun forCharacter(characterId: String): Guide? = all.firstOrNull { it.characterId == characterId }
+}
+

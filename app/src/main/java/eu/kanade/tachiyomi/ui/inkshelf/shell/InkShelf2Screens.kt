@@ -125,6 +125,7 @@ internal fun InkShelf2HomeScreen(
     onDayPicks: (InkShelf2Engine.Day) -> Unit,
     onTrendingSeeAll: () -> Unit,
     onCharacterOpen: (String) -> Unit = {},
+    onCharacterGuideOpen: (String) -> Unit = {},
     onCharactersSeeAll: () -> Unit = {},
     initialPulseVideos: Boolean = false,
 ) {
@@ -408,7 +409,7 @@ internal fun InkShelf2HomeScreen(
             }
         }
         item(key = "character-spotlight") {
-            ArcCharacterShelf(onOpen = onCharacterOpen, onSeeAll = onCharactersSeeAll)
+            ArcCharacterShelf(onOpen = onCharacterOpen, onSeeAll = onCharactersSeeAll, onOpenGuide = onCharacterGuideOpen)
         }
         item(key = "inkshelf-pulse") {
             InkShelf2PulsePreview(
@@ -1592,4 +1593,5 @@ internal fun InkShelf2CoverCard(
         }
     }
 }
+
 
