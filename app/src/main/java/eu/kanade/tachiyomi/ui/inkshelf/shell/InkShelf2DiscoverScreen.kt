@@ -97,6 +97,7 @@ private data class DiscoverPreviews(
  * Source management stays under its menu. Search queries installed J2K
  * extensions directly and never treats cached recommendations as search.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun InkShelf2DiscoverScreen(
     searchSession: Int = 0,
@@ -168,6 +169,14 @@ internal fun InkShelf2DiscoverScreen(
     val searchHistory = remember(context) { ArcSearchHistory(context) }
     var recentSearches by remember { mutableStateOf(searchHistory.read()) }
     var searchFocused by remember { mutableStateOf(false) }
+    var resultTab by rememberSaveable { mutableStateOf(ArcSearchTab.ALL) }
+    val exploreLanding = searchFocusToken > 0 && guideIssueTarget == null
+    fun selectResultTab(tab: ArcSearchTab) {
+        resultTab = tab
+        focusManager.clearFocus(force = true)
+        keyboard?.hide()
+        scope.launch { scroll.scrollToItem(0) }
+    }
     var sourceFilter by rememberSaveable { mutableStateOf<Long?>(null) }
     var yearFilter by rememberSaveable { mutableStateOf<Int?>(null) }
     fun rememberSearch(value: String) {
@@ -217,6 +226,8 @@ internal fun InkShelf2DiscoverScreen(
         (searchFocusToken > 0 && onBackFromExplicitSearch != null)) {
         if (activeSpotlightId != null) {
             activeSpotlightId = null
+        } else if (guideIssueTarget == null && resultTab != ArcSearchTab.ALL) {
+            selectResultTab(ArcSearchTab.ALL)
         } else if (searchFocusToken > 0 && onBackFromExplicitSearch != null) {
             focusManager.clearFocus(force = true)
             keyboard?.hide()
@@ -237,6 +248,7 @@ internal fun InkShelf2DiscoverScreen(
         val request = "$searchSession:$searchFocusToken"
         if (appliedSearchRequest == request) return@LaunchedEffect
         appliedSearchRequest = request
+        resultTab = ArcSearchTab.ALL
         query = if (searchFocusToken > 0) initialSearchQuery else ""
         activeQuery = ""
         found = null
@@ -248,11 +260,7 @@ internal fun InkShelf2DiscoverScreen(
         activeSpotlightId = null
         focusManager.clearFocus(force = true)
         keyboard?.hide()
-        if (searchFocusToken > 0 && guideIssueTarget == null && initialSearchQuery.isBlank()) {
-            // Only an explicit header Search requests the keyboard.
-            focusRequester.requestFocus()
-            keyboard?.show()
-        }
+        // Leave the keyboard closed until the reader taps the field so browse shortcuts are visible.
     }
     LaunchedEffect(found, guideIssueTarget?.id) {
         if (guideIssueTarget != null && found != null) {
@@ -276,7 +284,7 @@ internal fun InkShelf2DiscoverScreen(
             activeQuery = cleaned
         }
     }
-    LaunchedEffect(activeQuery, sourceIds, searchRetry) {
+    LaunchedEffect(activeQuery, sourceIds, searchRetry, guideIssueTarget?.id) {
         if (activeQuery.isBlank()) {
             found = null
             foundQuery = ""
@@ -292,7 +300,8 @@ internal fun InkShelf2DiscoverScreen(
         error = null
         try {
             val completedQuery = activeQuery
-            val results = engine.searchAcross(sources, completedQuery)
+            val providerQuery = if (guideIssueTarget == null) arcSearchSourceQuery(completedQuery) else completedQuery
+            val results = engine.searchAcross(sources, providerQuery)
             found = results
             foundQuery = completedQuery
             morePages = results.pageableSources.associateWith { 2 }
@@ -315,7 +324,8 @@ internal fun InkShelf2DiscoverScreen(
             val page = morePages[id] ?: return@LaunchedEffect
             moreSearchError = null
             val next = kotlinx.coroutines.withTimeoutOrNull(12_000L) {
-                engine.page(source, page, currentQuery)
+                val providerQuery = if (guideIssueTarget == null) arcSearchSourceQuery(currentQuery) else currentQuery
+                engine.page(source, page, providerQuery)
             }
             if (next == null) {
                 moreSearchError = id
@@ -521,7 +531,7 @@ internal fun InkShelf2DiscoverScreen(
 
     Box(
         modifier = Modifier.fillMaxSize()
-            .pullRefresh(spotlightPullRefresh, enabled = query.isBlank() && guideIssueTarget == null),
+            .pullRefresh(spotlightPullRefresh, enabled = query.isBlank() && guideIssueTarget == null && !exploreLanding),
     ) {
     LazyColumn(
         state = scroll,
@@ -534,8 +544,10 @@ internal fun InkShelf2DiscoverScreen(
         // Discover easier to scan without shrinking art or removing shelves.
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        item(key = "discover-header") {
+        val groupedSearch = guideIssueTarget == null && query.isNotBlank()
+        val searchHeader: @Composable () -> Unit = {
             Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)) {
+                if (!groupedSearch && !exploreLanding) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     InkShelf2PageHeading(
                         if (guideIssueTarget == null) "Discover Comics" else "Find Guide Issue",
@@ -560,11 +572,15 @@ internal fun InkShelf2DiscoverScreen(
                     }
                 }
                 Spacer(Modifier.height(9.dp))
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     InkShelf2SearchField(
                         value = query,
-                        onValueChange = { query = it },
-                        placeholderText = "Search all comic sources",
+                        onValueChange = {
+                            if (query.isBlank() || it.isBlank()) resultTab = ArcSearchTab.ALL
+                            query = it
+                        },
+                        placeholderText = if (guideIssueTarget == null) "Search comics, characters, events…" else "Search all comic sources",
                         onSearch = {
                             submitSearch(query)
                         },
@@ -572,7 +588,12 @@ internal fun InkShelf2DiscoverScreen(
                             .onFocusChanged { searchFocused = it.hasFocus },
                     )
                     if (query.isNotBlank()) {
-                        IconButton(onClick = { query = ""; activeQuery = ""; found = null }) {
+                        IconButton(onClick = {
+                            resultTab = ArcSearchTab.ALL
+                            query = ""
+                            activeQuery = ""
+                            found = null
+                        }) {
                             Icon(Icons.Outlined.Close, "Clear search", tint = InkShelf2Colors.Text)
                         }
                     }
@@ -595,7 +616,165 @@ internal fun InkShelf2DiscoverScreen(
             }
         }
 
-        if (query.isNotBlank()) {
+        if (exploreLanding) {
+            stickyHeader(key = "discover-header") {
+                Column(Modifier.fillMaxWidth().background(InkShelf2Colors.Background)) {
+                    searchHeader()
+                    if (groupedSearch || resultTab != ArcSearchTab.ALL) {
+                        ArcSearchTabBar(resultTab, ::selectResultTab)
+                    }
+                }
+            }
+        } else {
+            item(key = "discover-header") {
+                Column {
+                    searchHeader()
+                    if (groupedSearch) ArcSearchTabBar(resultTab, ::selectResultTab)
+                }
+            }
+        }
+
+        if (groupedSearch) {
+            val term = query.trim()
+            val results = if (foundQuery == term) found?.results.orEmpty() else emptyList()
+            val series = remember(results, term) {
+                results.sortedByDescending { arcSearchMatch(term, InkShelf2GuideEdition.titleKey(it.manga.title)) }
+            }
+            val filtered = remember(series, sourceFilter, yearFilter) {
+                series.filter {
+                    (sourceFilter == null || it.manga.source == sourceFilter) &&
+                        (yearFilter == null || InkShelf2GuideEdition.year(it.manga.title) == yearFilter)
+                }
+            }
+            val people = remember(term) { arcSearchCharacters(term) }
+            val guides = remember(term, searchableGuides, spotlightEvents) {
+                arcSearchGuides(term, searchableGuides, spotlightEvents)
+            }
+            val onSeries: (Manga) -> Unit = { comic ->
+                rememberSearch(term)
+                keyboard?.hide()
+                onOpenSearchResult(comic)
+            }
+            val onPerson: (String) -> Unit = { id ->
+                rememberSearch(term)
+                keyboard?.hide()
+                onSearchCharacter(id)
+            }
+            val onGuide: (ArcSearchGuideCard) -> Unit = { guide ->
+                rememberSearch(term)
+                keyboard?.hide()
+                if (guide.guideId != null) onSearchGuide(guide.guideId)
+                else activeSpotlightId = guide.spotlightId
+            }
+            val waiting = term.length >= 2 && (searching || activeQuery != term)
+            val pageable = sources.filter { it.id in morePages && (sourceFilter == null || it.id == sourceFilter) }
+                .sortedByDescending { it.name.contains("batcave", ignoreCase = true) }
+            if (term.length < 2) {
+                item(key = "arc-search-minimum") {
+                    InkShelf2EmptyShelf("Enter at least two characters to search.")
+                }
+            } else {
+                if (resultTab == ArcSearchTab.ALL || resultTab == ArcSearchTab.SERIES) {
+                    if (sources.isEmpty()) {
+                        item(key = "arc-search-source-setup") {
+                            ArcEmptyAction("No comic sources enabled",
+                                "Set up a source to find readable series. You can still browse characters and guides.",
+                                "Set Up Sources", onSetUpSources)
+                        }
+                    } else if (waiting && series.isEmpty()) {
+                        item(key = "arc-search-wait") { InkShelf2SkeletonShelf("Finding series…") }
+                    } else if (error != null || (foundQuery == term && found?.let { it.failedSources > 0 && it.failedSources >= it.searchedSources } == true)) {
+                        item(key = "arc-search-retry") {
+                            InkShelf2RetryCard("Sources unavailable", error ?: "Your comic sources did not respond.",
+                                onRetry = { searchRetry += 1 }, modifier = Modifier.padding(horizontal = 16.dp))
+                        }
+                    } else if (resultTab == ArcSearchTab.SERIES && series.isEmpty()) {
+                        item(key = "arc-search-no-series") { InkShelf2EmptyShelf("No series found in your installed sources.") }
+                    }
+                }
+                when (resultTab) {
+                    ArcSearchTab.ALL -> {
+                        if (series.isNotEmpty()) item(key = "arc-search-series-shelf") {
+                            DiscoverSeeAllHeading("Series") { selectResultTab(ArcSearchTab.SERIES) }
+                            ArcComicCoverShelf(wideCoverWidth = 118.dp) { width ->
+                                items(series.take(10), key = { "${it.manga.source}:${it.manga.url}" }) { result ->
+                                    ArcSearchSeriesCard(result, Modifier.width(width), onSeries)
+                                }
+                            }
+                        }
+                        if (people.isNotEmpty()) item(key = "arc-search-character-shelf") {
+                            DiscoverSeeAllHeading("Characters") { selectResultTab(ArcSearchTab.CHARACTERS) }
+                            ArcSearchPortraitShelf(people.take(10), onPerson)
+                        }
+                        if (guides.isNotEmpty()) item(key = "arc-search-guide-shelf") {
+                            DiscoverSeeAllHeading("Events & Guides") { selectResultTab(ArcSearchTab.GUIDES) }
+                            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                items(guides.take(10), key = { it.key }) { guide ->
+                                    ArcSearchGuideTile(guide, Modifier.width(208.dp), onGuide)
+                                }
+                            }
+                        }
+                        if (series.isEmpty() && people.isEmpty() && guides.isEmpty() &&
+                            foundQuery == term && !waiting && found?.let { it.failedSources < it.searchedSources } == true) {
+                            item(key = "arc-search-empty") {
+                                InkShelf2EmptyShelf("No matches. Try a shorter title or another spelling.")
+                            }
+                        }
+                    }
+                    ArcSearchTab.SERIES -> {
+                        val failed = if (foundQuery == term) found?.failedSources ?: 0 else 0
+                        if (series.isNotEmpty() && failed > 0) item(key = "arc-search-partial") {
+                            InkShelf2TextAction("$failed source(s) missed · Retry", { searchRetry += 1 },
+                                modifier = Modifier.padding(horizontal = 16.dp))
+                        }
+                        if (series.isNotEmpty()) {
+                            item(key = "arc-search-series-filters") {
+                                ArcSearchFilters(series, sourceFilter, yearFilter, filtered.size,
+                                    { sourceFilter = it }, { yearFilter = it },
+                                    { sourceFilter = null; yearFilter = null })
+                            }
+                            if (filtered.isEmpty()) item(key = "arc-search-filtered-empty") {
+                                InkShelf2EmptyShelf("No series match these filters.")
+                            }
+                            items(filtered.chunked(3), key = { "${it.first().manga.source}:${it.first().manga.url}" }) { row ->
+                                ArcSearchGridRow(row, 3) { result, modifier -> ArcSearchSeriesCard(result, modifier, onSeries) }
+                            }
+                        }
+                        if (foundQuery == term && pageable.isNotEmpty()) item(key = "arc-search-more") {
+                            LazyRow(contentPadding = PaddingValues(horizontal = 12.dp)) {
+                                items(pageable, key = { it.id }) { source ->
+                                    TextButton(enabled = loadingMoreSource == null && !searching,
+                                        onClick = { loadingMoreSource = source.id }) {
+                                        Text(when (source.id) {
+                                            loadingMoreSource -> "Loading…"
+                                            moreSearchError -> "Retry ${source.name}"
+                                            else -> "More from ${source.name}"
+                                        }, color = InkShelf2Colors.AccentLight)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    ArcSearchTab.CHARACTERS -> {
+                        if (people.isEmpty()) item(key = "arc-search-no-people") {
+                            InkShelf2EmptyShelf("No characters match this search.")
+                        }
+                        items(people.chunked(3), key = { "person:" + it.first().id }) { row ->
+                            ArcSearchGridRow(row, 3) { person, modifier -> ArcSearchPortraitCard(person, modifier, onPerson) }
+                        }
+                    }
+                    ArcSearchTab.GUIDES -> {
+                        if (guides.isEmpty()) item(key = "arc-search-no-guides") {
+                            InkShelf2EmptyShelf("No events or reading guides match this search.")
+                        }
+                        items(guides.chunked(2), key = { it.first().key }) { row ->
+                            ArcSearchGridRow(row, 2) { guide, modifier -> ArcSearchGuideTile(guide, modifier, onGuide) }
+                        }
+                    }
+                }
+            }
+        } else if (query.isNotBlank()) {
             item(key = "search-summary") {
                 Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                     if (guideIssueTarget != null) {
@@ -670,42 +849,6 @@ internal fun InkShelf2DiscoverScreen(
                                     onRetry = { searchRetry += 1 },
                                 )
                             }
-                        }
-                    }
-                }
-            }
-            if (guideIssueTarget == null && query.trim().length >= 2) {
-                item(key = "related-catalogue-results") {
-                    val term = query.trim()
-                    val events = remember(term, searchableGuides) {
-                        arcRelatedMatches(term, searchableGuides.filter { it.type == "EVENT" }) {
-                            listOf(it.name)
-                        }
-                    }
-                    val characters = remember(term) {
-                        arcRelatedMatches(term, ArcCharacters.characters) {
-                            listOf(it.name, it.query) + it.exactNames + it.aliases.split('·')
-                        }
-                    }
-                    val guides = remember(term, searchableGuides) {
-                        arcRelatedMatches(term, searchableGuides.filter { it.type != "EVENT" }) {
-                            listOf(it.name)
-                        }
-                    }
-                    val spotlights = remember(term, spotlightEvents) {
-                        arcRelatedMatches(term, spotlightEvents) {
-                            listOf(it.title) + it.series.map { comic -> comic.title }
-                        }
-                    }
-                    if (events.isNotEmpty() || characters.isNotEmpty() ||
-                        guides.isNotEmpty() || spotlights.isNotEmpty()
-                    ) {
-                        Column(Modifier.padding(horizontal = 16.dp)) {
-                            ArcRelatedResultRow("Events", events.map { it.name to { onSearchGuide(it.id) } })
-                            ArcRelatedResultRow("Characters", characters.map { it.name to { onSearchCharacter(it.id) } })
-                            ArcRelatedResultRow("Reading guides",
-                                (guides.map { guide -> guide.name to { onSearchGuide(guide.id) } } +
-                                    spotlights.map { spotlight -> spotlight.title to { activeSpotlightId = spotlight.id } }).take(6))
                         }
                     }
                 }
@@ -912,6 +1055,55 @@ internal fun InkShelf2DiscoverScreen(
                     }
                 }
             }
+        } else if (exploreLanding) {
+            val browseCharacters = ArcCharacters.characters
+            val browseGuides = remember(searchableGuides, spotlightEvents) {
+                arcSearchGuides("", searchableGuides, spotlightEvents)
+            }
+            val openGuide: (ArcSearchGuideCard) -> Unit = { guide ->
+                if (guide.guideId != null) onSearchGuide(guide.guideId)
+                else activeSpotlightId = guide.spotlightId
+            }
+            when (resultTab) {
+                ArcSearchTab.ALL, ArcSearchTab.SERIES -> {
+                    item(key = "arc-explore-characters") {
+                        DiscoverSeeAllHeading("Characters") { selectResultTab(ArcSearchTab.CHARACTERS) }
+                        ArcSearchPortraitShelf(ArcCharacters.dailyCharacters(), onSearchCharacter)
+                    }
+                    item(key = "arc-explore-categories") {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            InkShelf2SectionHeading("Browse", onClick = null)
+                            ArcSearchGridRow(listOf("Series", "Characters"), 2) { category, modifier ->
+                                ArcSearchBrowseTile(category, modifier,
+                                    if (category == "Series") trendingPreview.firstOrNull()?.thumbnail_url else null) {
+                                    if (category == "Series") onSeeAll("Browse All")
+                                    else selectResultTab(ArcSearchTab.CHARACTERS)
+                                }
+                            }
+                            ArcSearchGridRow(listOf("Events & Guides"), 2) { category, modifier ->
+                                ArcSearchBrowseTile(category, modifier, browseGuides.firstOrNull()?.artwork) {
+                                    selectResultTab(ArcSearchTab.GUIDES)
+                                }
+                            }
+                        }
+                    }
+                    if (sources.isEmpty()) item(key = "arc-explore-setup") {
+                        ArcEmptyAction("Get ready to read", "Enable a comic source to find readable series.",
+                            "Set Up Sources", onSetUpSources)
+                    }
+                }
+                ArcSearchTab.CHARACTERS -> items(browseCharacters.chunked(3), key = { "browse:" + it.first().id }) { row ->
+                    ArcSearchGridRow(row, 3) { person, modifier -> ArcSearchPortraitCard(person, modifier, onSearchCharacter) }
+                }
+                ArcSearchTab.GUIDES -> {
+                    if (browseGuides.isEmpty()) item(key = "arc-browse-no-guides") {
+                        InkShelf2EmptyShelf("No events or guides are available yet.")
+                    }
+                    items(browseGuides.chunked(2), key = { it.first().key }) { row ->
+                        ArcSearchGridRow(row, 2) { guide, modifier -> ArcSearchGuideTile(guide, modifier, openGuide) }
+                    }
+                }
+            }
         } else if (sources.isEmpty()) {
             item(key = "no-sources") {
                 ArcEmptyAction("Get ready to discover comics",
@@ -1087,7 +1279,7 @@ internal fun InkShelf2DiscoverScreen(
         }
         item { Spacer(Modifier.height(6.dp)) }
     }
-        if (query.isBlank() && guideIssueTarget == null) {
+        if (query.isBlank() && guideIssueTarget == null && !exploreLanding) {
             PullRefreshIndicator(
                 refreshing = refreshingDiscover || refreshingSpotlight || refreshingPicks,
                 state = spotlightPullRefresh,
@@ -1303,16 +1495,4 @@ internal fun <T> arcRelatedMatches(query: String, candidates: List<T>, names: (T
         } ?: 0
         if (score == 0) null else candidate to score
     }.sortedByDescending { it.second }.take(6).map { it.first }
-}
-
-@Composable
-private fun ArcRelatedResultRow(title: String, options: List<Pair<String, () -> Unit>>) {
-    if (options.isEmpty()) return
-    Text(title, color = InkShelf2Colors.Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        items(options) { (label, open) ->
-            FilterChip(selected = false, onClick = open,
-                label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) })
-        }
-    }
 }

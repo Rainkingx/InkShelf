@@ -18,6 +18,22 @@ internal fun arcAdditionalCharacters(): List<ArcCharacters.Character> = listOf(
             ArcCharacters.PopularPick("spiderman-6-1", "Spider-Man: Blue", "Spider-Man: Blue", 2002, "1"),
             ArcCharacters.PopularPick("spiderman-7-1", "Amazing Spider-Man", "Amazing Spider-Man", 2018, "1"),
         ), publisher = "Marvel"),
+    ArcCharacters.Character("milesmorales", "Miles Morales", "Miles Morales",
+        setOf("Miles Morales", "Spider-Man (Miles Morales)"),
+        "Miles Morales takes up the Spider-Man mantle in the Ultimate Universe and beyond.",
+        "Ultimate Fallout #4 (2011)", "Brian Michael Bendis and Sara Pichelli", "Spider-Man",
+        "Marvel · Spider-Man reading guide", listOf(
+            ArcCharacters.PopularPick("miles-ultimate-1", "Ultimate Spider-Man", "Ultimate Spider-Man", 2011, "1"),
+            ArcCharacters.PopularPick("miles-2018-1", "Miles Morales: Spider-Man", "Miles Morales: Spider-Man", 2018, "1"),
+        )),
+    ArcCharacters.Character("spidergwen", "Spider-Gwen", "Spider-Gwen",
+        setOf("Spider-Gwen", "Ghost-Spider", "Spider-Gwen (Gwen Stacy)", "Ghost-Spider (Gwen Stacy)"),
+        "On Earth-65, Gwen Stacy was bitten by a radioactive spider and became Ghost-Spider.",
+        "Edge of Spider-Verse #2 (2014)", "Jason Latour and Robbi Rodriguez", "Gwen Stacy · Ghost-Spider",
+        "Marvel · Ghost-Spider reading guide", listOf(
+            ArcCharacters.PopularPick("gwen-edge-2", "Edge of Spider-Verse", "Edge of Spider-Verse", 2014, "2"),
+            ArcCharacters.PopularPick("gwen-ghost-1", "Ghost-Spider", "Ghost-Spider", 2019, "1"),
+        )),
     ArcCharacters.Character("ironman", "Iron Man", "Iron Man", setOf("Iron Man", "Iron Man (Tony Stark)"),
         "Inventor Tony Stark builds advanced armour and uses it to confront threats as Iron Man.", "Tales of Suspense #39 (1963)", "Stan Lee, Larry Lieber, Don Heck and Jack Kirby", "Tony Stark",
         "ARC editorial · Metron", listOf(
