@@ -1267,7 +1267,7 @@ internal fun InkShelf2DetailsScreen(
                 }
                 HorizontalDivider(color = InkShelf2Colors.Border.copy(alpha = 0.35f))
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
