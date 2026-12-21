@@ -793,7 +793,22 @@ internal fun ArcCharacterProfile(
                         Text(profile?.bio?.takeIf { it.isNotBlank() } ?: character.bio,
                             color = InkShelf2Colors.Muted, fontSize = 13.sp, lineHeight = 17.sp,
                             maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Box(
+                            Modifier.heightIn(min = 36.dp)
+                                .clickable(role = androidx.compose.ui.semantics.Role.Button,
+                                    onClickLabel = if (aboutExpanded) "Collapse character biography" else "Expand character biography",
+                                    onClick = { aboutExpanded = !aboutExpanded })
+                                .padding(end = 8.dp),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            Text(if (aboutExpanded) "Read less" else "Read more",
+                                color = InkShelf2Colors.AccentLight, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
                     }
+                }
+                if (aboutExpanded) {
+                    Spacer(Modifier.height(10.dp))
+                    ArcCharacterExpandedBio(character, profile, canonicalName)
                 }
             }
         }
@@ -818,9 +833,6 @@ internal fun ArcCharacterProfile(
                         ArcCharacterGuideIssueRow(next) { openReadingGuideIssue(next.issue) }
                     }
                 }
-            }
-            item(key = "character-about") {
-                ArcCharacterAbout(character, profile, canonicalName, aboutExpanded) { aboutExpanded = !aboutExpanded }
             }
         }
         item {
@@ -893,9 +905,6 @@ internal fun ArcCharacterProfile(
             }
         }
         if (readingGuide == null) {
-            item(key = "character-about") {
-                ArcCharacterAbout(character, profile, canonicalName, aboutExpanded) { aboutExpanded = !aboutExpanded }
-            }
             item(key = "character-beyond-panels") {
                 ArcBeyondPanelsShelf(character.name, ArcVideoSubject.CHARACTER,
                     subjectId = character.id, modifier = Modifier.padding(horizontal = 16.dp),
@@ -943,41 +952,26 @@ private fun ArcCharacterAboutField(label: String, value: String) {
 }
 
 @Composable
-private fun ArcCharacterAbout(
+private fun ArcCharacterExpandedBio(
     character: ArcCharacters.Character,
     profile: ArcCharacters.Profile?,
     canonicalName: String?,
-    expanded: Boolean,
-    onToggle: () -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(8.dp))
-        .background(InkShelf2Colors.SurfaceRaised)) {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                .clickable(role = androidx.compose.ui.semantics.Role.Button,
-                    onClickLabel = if (expanded) "Collapse character details" else "Expand character details",
-                    onClick = onToggle).padding(horizontal = 14.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("About " + character.name, color = InkShelf2Colors.Text, fontSize = 15.sp,
-                fontWeight = FontWeight.Bold)
-            Text(if (expanded) "−" else "+", color = InkShelf2Colors.AccentLight, fontSize = 20.sp)
-        }
-        if (expanded) {
-            val aliases = listOfNotNull(profile?.aliases, character.aliases)
-                .flatMap { it.split('·') }.map(String::trim)
-                .filter { it.isNotBlank() && !it.equals(canonicalName, ignoreCase = true) }
-                .distinctBy { it.lowercase(java.util.Locale.ROOT) }.joinToString(" · ")
-            Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                if (aliases.isNotBlank()) ArcCharacterAboutField("Also known as", aliases)
-                ArcCharacterAboutField("First appearance", character.first)
-                ArcCharacterAboutField("Creators", profile?.creators?.takeIf { it.isNotBlank() } ?: character.credit)
-                ArcCharacterAboutField("Biography", profile?.bio?.takeIf { it.isNotBlank() } ?: character.bio)
-                val attribution = ArcCharacterGuides.attribution(character.reference, hasMetron = profile != null)
-                if (attribution.isNotBlank()) Text(attribution, color = InkShelf2Colors.Muted, fontSize = 11.sp)
-            }
-        }
+    val aliases = listOfNotNull(profile?.aliases, character.aliases)
+        .flatMap { it.split('·') }.map(String::trim)
+        .filter { it.isNotBlank() && !it.equals(canonicalName, ignoreCase = true) }
+        .distinctBy { it.lowercase(java.util.Locale.ROOT) }.joinToString(" · ")
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(InkShelf2Colors.SurfaceRaised)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp),
+    ) {
+        Text(profile?.bio?.takeIf { it.isNotBlank() } ?: character.bio,
+            color = InkShelf2Colors.Text, fontSize = 13.sp, lineHeight = 19.sp)
+        if (aliases.isNotBlank()) ArcCharacterAboutField("Also known as", aliases)
+        ArcCharacterAboutField("First appearance", character.first)
+        ArcCharacterAboutField("Creators", profile?.creators?.takeIf { it.isNotBlank() } ?: character.credit)
+        val attribution = ArcCharacterGuides.attribution(character.reference, hasMetron = profile != null)
+        if (attribution.isNotBlank()) Text(attribution, color = InkShelf2Colors.Muted, fontSize = 11.sp)
     }
 }
