@@ -529,6 +529,25 @@ internal fun InkShelf2DiscoverScreen(
         return
     }
 
+    val term = query.trim()
+    val results = if (foundQuery == term) found?.results.orEmpty() else emptyList()
+    val series = remember(results, term) {
+        results.sortedByDescending { arcSearchMatch(term, InkShelf2GuideEdition.titleKey(it.manga.title)) }
+    }
+    val filtered = remember(series, sourceFilter, yearFilter) {
+        series.filter {
+            (sourceFilter == null || it.manga.source == sourceFilter) &&
+                (yearFilter == null || InkShelf2GuideEdition.year(it.manga.title) == yearFilter)
+        }
+    }
+    val people = remember(term) { if (term.isBlank()) emptyList() else arcSearchCharacters(term) }
+    val guides = remember(term, searchableGuides, spotlightEvents) {
+        if (term.isBlank()) emptyList() else arcSearchGuides(term, searchableGuides, spotlightEvents)
+    }
+    val browseGuides = remember(exploreLanding, term, searchableGuides, spotlightEvents) {
+        if (exploreLanding && term.isBlank()) arcSearchGuides("", searchableGuides, spotlightEvents) else emptyList()
+    }
+
     Box(
         modifier = Modifier.fillMaxSize()
             .pullRefresh(spotlightPullRefresh, enabled = query.isBlank() && guideIssueTarget == null && !exploreLanding),
@@ -635,21 +654,6 @@ internal fun InkShelf2DiscoverScreen(
         }
 
         if (groupedSearch) {
-            val term = query.trim()
-            val results = if (foundQuery == term) found?.results.orEmpty() else emptyList()
-            val series = remember(results, term) {
-                results.sortedByDescending { arcSearchMatch(term, InkShelf2GuideEdition.titleKey(it.manga.title)) }
-            }
-            val filtered = remember(series, sourceFilter, yearFilter) {
-                series.filter {
-                    (sourceFilter == null || it.manga.source == sourceFilter) &&
-                        (yearFilter == null || InkShelf2GuideEdition.year(it.manga.title) == yearFilter)
-                }
-            }
-            val people = remember(term) { arcSearchCharacters(term) }
-            val guides = remember(term, searchableGuides, spotlightEvents) {
-                arcSearchGuides(term, searchableGuides, spotlightEvents)
-            }
             val onSeries: (Manga) -> Unit = { comic ->
                 rememberSearch(term)
                 keyboard?.hide()
@@ -1057,9 +1061,6 @@ internal fun InkShelf2DiscoverScreen(
             }
         } else if (exploreLanding) {
             val browseCharacters = ArcCharacters.characters
-            val browseGuides = remember(searchableGuides, spotlightEvents) {
-                arcSearchGuides("", searchableGuides, spotlightEvents)
-            }
             val openGuide: (ArcSearchGuideCard) -> Unit = { guide ->
                 if (guide.guideId != null) onSearchGuide(guide.guideId)
                 else activeSpotlightId = guide.spotlightId
