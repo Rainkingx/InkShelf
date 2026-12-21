@@ -879,8 +879,7 @@ internal fun InkShelf2DetailsScreen(
     }
     val visibleChapters = orderedChapters.take(visibleIssueCount)
     val moreIssuesRemaining = (chapters.size - visibleChapters.size).coerceAtLeast(0)
-    val synopsisText = manga.description?.takeIf { it.isNotBlank() }
-        ?: "No synopsis available from the selected source."
+    val synopsisText = manga.description?.trim()?.takeIf { it.isNotEmpty() }
     var synopsisExpanded by rememberSaveable(manga.source, manga.url) {
         mutableStateOf(false)
     }
@@ -1092,55 +1091,56 @@ internal fun InkShelf2DetailsScreen(
             textContentColor = InkShelf2Colors.Muted,
         )
     }
-    // Keep the three quick actions in the same positions as Event Details.
+    // Keep the reading and secondary actions in one row, as on Event Details.
     val detailActions: @Composable () -> Unit = {
-        // Three compact icon actions replace the former stacked pill
-        // buttons, while retaining the original read/download/save
-        // enablement and callbacks.
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.Top,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            InkShelf2DetailQuickAction(
+            InkShelf2ActionButton(
                 label = when {
-                    isLoadingIssues && chapters.isEmpty() -> "Loading Issues"
-                    hasReadingProgress -> "Continue Reading"
-                    else -> "Read Now"
+                    isOpeningReader -> "Opening…"
+                    isLoadingIssues && chapters.isEmpty() -> "Loading…"
+                    sourceLinkError != null -> "Unavailable"
+                    chapters.isEmpty() -> "No issues"
+                    hasReadingProgress -> "Continue"
+                    else -> "Read"
                 },
-                icon = Icons.Filled.PlayArrow,
+                leadingIcon = Icons.Filled.PlayArrow,
                 onClick = onRead,
-                modifier = Modifier.weight(1f),
-                highlight = true,
+                modifier = Modifier.weight(1.55f).heightIn(min = 48.dp),
                 enabled = !isOpeningReader && !isLoadingIssues &&
                     chapters.isNotEmpty() && sourceLinkError == null,
             )
             InkShelf2DetailQuickAction(
                 label = when {
-                    isLocalComic -> "Available Offline"
+                    isLocalComic -> "Offline"
                     !canDownload -> "Unavailable"
-                    !offlineChecked || isLoadingIssues -> "Checking Downloads"
-                    knownIssueIds.isEmpty() -> "No Issues Yet"
+                    !offlineChecked || isLoadingIssues -> "Checking…"
+                    knownIssueIds.isEmpty() -> "No issues"
                     allSaved -> "Downloaded"
-                    pendingDownloads.isEmpty() && activeQueueCount > 0 -> "In Download Queue"
-                    failedDownloadCount > 0 -> "Download / Retry"
-                    else -> "Download Issues"
+                    pendingDownloads.isEmpty() && activeQueueCount > 0 -> "Queued"
+                    failedDownloadCount > 0 -> "Retry"
+                    else -> "Download"
                 },
                 icon = Icons.Outlined.FileDownload,
                 onClick = { downloadChoicesOpen = true },
                 modifier = Modifier.weight(1f),
                 enabled = canDownload && offlineChecked && !isLoadingIssues &&
                     pendingDownloads.isNotEmpty(),
+                compactLayout = true,
             )
             InkShelf2DetailQuickAction(
                 label = "Add to",
                 icon = Icons.Outlined.Add,
                 onClick = { addChoicesOpen = true },
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(0.8f),
+                compactLayout = true,
             )
         }
         if (activeQueueCount > 0) Text("$activeQueueCount in download queue", color = InkShelf2Colors.AccentLight, fontSize = 12.sp)
-        if (failedDownloadCount > 0) Text("$failedDownloadCount failed · Tap Download / Retry", color = InkShelf2Colors.Muted, fontSize = 12.sp)
+        if (failedDownloadCount > 0) Text("$failedDownloadCount failed · Tap Retry", color = InkShelf2Colors.Muted, fontSize = 12.sp)
         if (queuedChapterIds.isNotEmpty()) {
             if (waitingForWifi) {
                 Text(
@@ -1238,120 +1238,77 @@ internal fun InkShelf2DetailsScreen(
                         fontSize = 12.sp,
                     )
                 }
-                if (compactLayout) {
-                    HorizontalDivider(color = InkShelf2Colors.Border.copy(alpha = 0.35f),
-                        modifier = Modifier.padding(vertical = 8.dp))
-                    Text("Synopsis", color = InkShelf2Colors.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                } else {
-                    Spacer(Modifier.height(8.dp))
-                    InkShelf2PageHeading("Synopsis")
-                }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    synopsisText,
-                    color = InkShelf2Colors.Muted,
-                    fontSize = 14.sp,
-                    lineHeight = 21.sp,
-                    maxLines = if (synopsisExpanded) Int.MAX_VALUE else 2,
-                    overflow = TextOverflow.Ellipsis,
-                    onTextLayout = { result ->
-                        if (!synopsisExpanded) {
-                            synopsisOverflows = result.hasVisualOverflow
-                        }
-                    },
-                )
-                if (synopsisOverflows || synopsisExpanded) {
-                    TextButton(
-                        onClick = { synopsisExpanded = !synopsisExpanded },
-                        modifier = Modifier.padding(top = 2.dp),
+                if (synopsisText != null) {
+                    Spacer(Modifier.height(4.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.Top,
                     ) {
                         Text(
-                            if (synopsisExpanded) "Read less" else "Read more",
-                            color = InkShelf2Colors.AccentLight,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            synopsisText,
+                            modifier = Modifier.weight(1f).padding(top = 6.dp, bottom = 6.dp),
+                            color = InkShelf2Colors.Muted,
+                            fontSize = 13.sp,
+                            lineHeight = 19.sp,
+                            maxLines = if (synopsisExpanded) Int.MAX_VALUE else 2,
+                            overflow = TextOverflow.Ellipsis,
+                            onTextLayout = { result ->
+                                if (!synopsisExpanded) synopsisOverflows = result.hasVisualOverflow
+                            },
                         )
+                        if (synopsisOverflows || synopsisExpanded) {
+                            InkShelf2TextAction(
+                                label = if (synopsisExpanded) "Less" else "More",
+                                onClick = { synopsisExpanded = !synopsisExpanded },
+                                fontSize = 12.sp,
+                            )
+                        }
                     }
                 }
-                if (compactLayout) {
-                    HorizontalDivider(color = InkShelf2Colors.Border.copy(alpha = 0.35f))
-                } else {
-                    InkShelf2RelatedPulse(comicTitle = manga.title)
-                    Spacer(Modifier.height(16.dp))
-                }
+                HorizontalDivider(color = InkShelf2Colors.Border.copy(alpha = 0.35f))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f)) {
                         InkShelf2PageHeading("Issues (${chapters.size})")
+                        if (chapters.size > visibleChapters.size) {
+                            Text(
+                                "Showing ${visibleChapters.size} of ${chapters.size}",
+                                color = InkShelf2Colors.Muted,
+                                fontSize = 11.sp,
+                            )
+                        }
                     }
                     IconButton(
-                        onClick = {
-                            setIssueView(true)
-                        },
-                    ) {
-                        Icon(
-                            Icons.Outlined.GridView,
-                            contentDescription = if (compactLayout) "Swipeable issue carousel" else "Grid view of issue covers",
-                            tint = if (showIssueGrid) InkShelf2Colors.AccentLight
-                                else InkShelf2Colors.Muted,
-                        )
-                    }
-                    IconButton(
-                        onClick = {
-                            setIssueView(false)
-                        },
-                    ) {
-                        Icon(
-                            Icons.Outlined.ViewList,
-                            contentDescription = "Compact list of issues",
-                            tint = if (!showIssueGrid) InkShelf2Colors.AccentLight
-                                else InkShelf2Colors.Muted,
-                        )
-                    }
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        if (compactLayout && showIssueGrid) "Swipe to browse · tap to read"
-                        else if (showIssueGrid) "Tap a cover to read that issue"
-                        else "Tap an issue to read",
-                        modifier = Modifier.weight(1f),
-                        color = InkShelf2Colors.Muted,
-                        fontSize = 11.sp,
-                    )
-                    TextButton(
                         onClick = {
                             newestIssuesFirst = !newestIssuesFirst
                             viewPrefs.edit().putBoolean("newest_first", newestIssuesFirst).apply()
-                            // Restart with three issues in the new sort order.
                             visibleIssueCount = 3
                         },
+                        enabled = chapters.size > 1,
                     ) {
                         Icon(
                             Icons.Outlined.SwapVert,
-                            contentDescription = null,
-                            modifier = Modifier.size(17.dp),
-                            tint = InkShelf2Colors.AccentLight,
-                        )
-                        Spacer(Modifier.width(3.dp))
-                        Text(
-                            if (newestIssuesFirst) "Newest first" else "Oldest first",
-                            color = InkShelf2Colors.AccentLight,
-                            fontSize = 11.sp,
+                            contentDescription = if (newestIssuesFirst) "Newest first. Switch to oldest first"
+                                else "Oldest first. Switch to newest first",
+                            tint = if (chapters.size > 1) InkShelf2Colors.AccentLight else InkShelf2Colors.Muted,
                         )
                     }
-                }
-                if (chapters.size > 3) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        "Showing ${visibleChapters.size} of ${chapters.size} issues",
-                        color = InkShelf2Colors.Muted,
-                        fontSize = 11.sp,
-                    )
+                    IconButton(onClick = { setIssueView(true) }) {
+                        Icon(
+                            Icons.Outlined.GridView,
+                            contentDescription = if (compactLayout) "Swipeable issue carousel" else "Grid view of issue covers",
+                            tint = if (showIssueGrid) InkShelf2Colors.AccentLight else InkShelf2Colors.Muted,
+                        )
+                    }
+                    IconButton(onClick = { setIssueView(false) }) {
+                        Icon(
+                            Icons.Outlined.ViewList,
+                            contentDescription = "Compact list of issues",
+                            tint = if (!showIssueGrid) InkShelf2Colors.AccentLight else InkShelf2Colors.Muted,
+                        )
+                    }
                 }
             }
         }
