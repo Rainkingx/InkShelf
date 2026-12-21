@@ -4,7 +4,7 @@ package eu.kanade.tachiyomi.ui.inkshelf.shell
 internal object ArcCharacterGuides {
     data class Entry(val issue: InkShelf2GuideIssue, val reason: String)
 
-    data class Guide(val characterId: String, val name: String, val artwork: String?, val entries: List<Entry>)
+    data class Guide(val characterId: String, val name: String, val canonicalName: String, val artwork: String?, val entries: List<Entry>)
 
     private fun entry(position: Int, series: String, year: Int, number: String, reason: String) =
         Entry(InkShelf2GuideIssue(91000 + position, position, series, null, number, "", yearBegan = year), reason)
@@ -12,6 +12,7 @@ internal object ArcCharacterGuides {
     private val spiderMan = Guide(
         characterId = "spiderman",
         name = "Spider-Man: 5 Essential Issues",
+        canonicalName = "Peter Parker",
         artwork = "https://raw.githubusercontent.com/Rainkingx/Arc-artwork-/main/spider-man-peter-parker.webp",
         entries = listOf(
             entry(1, "Amazing Fantasy", 1962, "15", "Start with the short story that turned an awkward teenager into Marvel’s most relatable hero."),
@@ -24,6 +25,10 @@ internal object ArcCharacterGuides {
 
     val all: List<Guide> = listOf(spiderMan)
 
+    fun attribution(reference: String, hasMetron: Boolean): String =
+        (listOfNotNull("Metron".takeIf { hasMetron }) + reference.split('·'))
+            .map(String::trim).filter(String::isNotBlank)
+            .distinctBy { it.lowercase(java.util.Locale.ROOT) }.joinToString(" · ")
+
     fun forCharacter(characterId: String): Guide? = all.firstOrNull { it.characterId == characterId }
 }
-

@@ -35,6 +35,7 @@ class ArcGroupedSearchTest {
     @Test
     fun spiderManReadingGuideIsSharedAndContainsExactIssues() {
         val guide = requireNotNull(ArcCharacterGuides.forCharacter("spiderman"))
+        assertEquals("Peter Parker", guide.canonicalName)
         assertEquals(listOf("15", "33", "50", "300", "546"), guide.entries.map { it.issue.number })
         assertEquals(listOf(1962, 1963, 1963, 1963, 1999), guide.entries.map { it.issue.yearBegan })
         assertEquals((1..5).toList(), guide.entries.map { it.issue.position })
@@ -48,6 +49,12 @@ class ArcGroupedSearchTest {
     }
 
     @Test
+    fun characterAboutAttributionDoesNotRepeatTheSource() {
+        assertEquals("Metron · Marvel", ArcCharacterGuides.attribution("Marvel · Metron · Marvel", true))
+        assertEquals("Marvel", ArcCharacterGuides.attribution("Marvel", false))
+    }
+
+    @Test
     fun spiderVerseHasSpecificArtworkWithoutReplacingOtherEvents() {
         val original = "https://example.test/cover.webp"
         val spiderVerse = InkShelf2Guide(1, "Spider-Verse", "EVENT", "", "", 0.0, batcaveSlug = "spider-verse")
@@ -57,4 +64,3 @@ class ArcGroupedSearchTest {
         assertEquals(original, artwork[2])
     }
 }
-

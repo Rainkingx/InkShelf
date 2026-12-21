@@ -402,6 +402,7 @@ internal object ArcRemotePortraits {
 
 @Composable
 private fun ArcPortraitArtwork(primary: Any?, fallback: Any?, title: String, hero: Boolean = false,
+    compactCrop: Boolean = false,
     onPrimaryError: () -> Unit = {}) {
     var primaryFailed by remember(primary) { mutableStateOf(false) }
     var fallbackFailed by remember(primary, fallback) { mutableStateOf(false) }
@@ -410,11 +411,13 @@ private fun ArcPortraitArtwork(primary: Any?, fallback: Any?, title: String, her
     if (art == null) {
         Text(title.take(1), color = InkShelf2Colors.Muted, fontSize = if (hero) 64.sp else 30.sp)
     } else {
-        AsyncImage(model = art, contentDescription = null,
-            modifier = Modifier.fillMaxSize().blur(if (hero) 24.dp else 14.dp), contentScale = ContentScale.Crop)
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (hero) 0.32f else 0.22f)))
+        if (!compactCrop) {
+            AsyncImage(model = art, contentDescription = null,
+                modifier = Modifier.fillMaxSize().blur(if (hero) 24.dp else 14.dp), contentScale = ContentScale.Crop)
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (hero) 0.32f else 0.22f)))
+        }
         AsyncImage(model = art, contentDescription = title, modifier = Modifier.fillMaxSize(),
-            contentScale = ContentScale.Fit, onError = {
+            contentScale = if (compactCrop) ContentScale.Crop else ContentScale.Fit, onError = {
                 if (usePrimary) {
                     primaryFailed = true
                     onPrimaryError()
@@ -544,6 +547,7 @@ internal fun ArcCharacterProfile(
     val engine = remember { InkShelf2SourcesEngine() }
     val scope = rememberCoroutineScope()
     var biographyExpanded by rememberSaveable { mutableStateOf(false) }
+    var aboutExpanded by rememberSaveable(character.id) { mutableStateOf(false) }
     var biographyOverflow by remember { mutableStateOf(false) }
     var profile by remember { mutableStateOf<ArcCharacters.Profile?>(null) }
     var portrait by remember(character.id) { mutableStateOf<String?>(null) }
@@ -726,49 +730,67 @@ internal fun ArcCharacterProfile(
         item {
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 InkShelf2TextAction("‹ " + backLabel, onClick = onBack)
-                Box(Modifier.fillMaxWidth().height(300.dp).arcHeroEntrance(character.id).clip(RoundedCornerShape(12.dp))
-                    .background(InkShelf2Colors.Background), contentAlignment = Alignment.Center) {
-                    ArcPortraitArtwork(portrait, profile?.image, character.name + " character artwork", hero = true)
-                    Box(Modifier.fillMaxWidth().height(60.dp).align(Alignment.BottomCenter)
-                        .background(Brush.verticalGradient(listOf(Color.Transparent, InkShelf2Colors.Background))))
-                }
-                Spacer(Modifier.height(12.dp))
-                Text(character.publisher.uppercase(java.util.Locale.ROOT) + " · CHARACTER SPOTLIGHT", color = InkShelf2Colors.AccentLight, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                InkShelf2LinkHeading(
-                    text = character.name,
-                    onClick = { onSearch(character.name) },
-                    clickLabel = "Search comics for " + character.name,
-                    fontSize = 30.sp,
-                )
-                Text(profile?.aliases?.takeIf { it.isNotBlank() } ?: character.aliases, color = InkShelf2Colors.Muted, fontSize = 13.sp)
-                Spacer(Modifier.height(14.dp))
-                Text("First appearance", color = InkShelf2Colors.AccentLight, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                Text(character.first, color = InkShelf2Colors.Text, fontSize = 13.sp)
-                Spacer(Modifier.height(10.dp))
-                Text("Creators", color = InkShelf2Colors.AccentLight, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                Text(profile?.creators?.takeIf { it.isNotBlank() } ?: character.credit, color = InkShelf2Colors.Text, fontSize = 13.sp)
-                Spacer(Modifier.height(12.dp))
-                Text("Biography", color = InkShelf2Colors.Text, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                Text(
-                    profile?.bio ?: character.bio,
-                    color = InkShelf2Colors.Text,
-                    fontSize = 14.sp,
-                    lineHeight = 21.sp,
-                    maxLines = if (biographyExpanded) Int.MAX_VALUE else 4,
-                    overflow = TextOverflow.Ellipsis,
-                    onTextLayout = { result ->
-                        if (!biographyExpanded) biographyOverflow = result.hasVisualOverflow
-                    },
-                )
-                if (biographyExpanded || biographyOverflow) {
-                    InkShelf2TextAction(
-                        label = if (biographyExpanded) "See Less" else "See More",
-                        onClick = { biographyExpanded = !biographyExpanded },
-                        contentPadding = PaddingValues(horizontal = 0.dp, vertical = 2.dp),
+                if (readingGuide != null) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.width(88.dp).height(116.dp).arcHeroEntrance(character.id).clip(RoundedCornerShape(8.dp))
+                            .background(InkShelf2Colors.SurfaceRaised), contentAlignment = Alignment.Center) {
+                            ArcPortraitArtwork(portrait, profile?.image, character.name + " character artwork", compactCrop = true)
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            InkShelf2LinkHeading(character.name, onClick = { onSearch(character.name) },
+                                clickLabel = "Search comics for " + character.name, fontSize = 26.sp)
+                            Text(readingGuide.canonicalName, color = InkShelf2Colors.AccentLight, fontSize = 13.sp)
+                            Text(profile?.bio?.takeIf { it.isNotBlank() } ?: character.bio,
+                                color = InkShelf2Colors.Muted, fontSize = 13.sp, lineHeight = 17.sp,
+                                maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                } else {
+                    Box(Modifier.fillMaxWidth().height(300.dp).arcHeroEntrance(character.id).clip(RoundedCornerShape(12.dp))
+                        .background(InkShelf2Colors.Background), contentAlignment = Alignment.Center) {
+                        ArcPortraitArtwork(portrait, profile?.image, character.name + " character artwork", hero = true)
+                        Box(Modifier.fillMaxWidth().height(60.dp).align(Alignment.BottomCenter)
+                            .background(Brush.verticalGradient(listOf(Color.Transparent, InkShelf2Colors.Background))))
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Text(character.publisher.uppercase(java.util.Locale.ROOT) + " · CHARACTER SPOTLIGHT", color = InkShelf2Colors.AccentLight, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    InkShelf2LinkHeading(
+                        text = character.name,
+                        onClick = { onSearch(character.name) },
+                        clickLabel = "Search comics for " + character.name,
+                        fontSize = 30.sp,
                     )
+                    Text(profile?.aliases?.takeIf { it.isNotBlank() } ?: character.aliases, color = InkShelf2Colors.Muted, fontSize = 13.sp)
+                    Spacer(Modifier.height(14.dp))
+                    Text("First appearance", color = InkShelf2Colors.AccentLight, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Text(character.first, color = InkShelf2Colors.Text, fontSize = 13.sp)
+                    Spacer(Modifier.height(10.dp))
+                    Text("Creators", color = InkShelf2Colors.AccentLight, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Text(profile?.creators?.takeIf { it.isNotBlank() } ?: character.credit, color = InkShelf2Colors.Text, fontSize = 13.sp)
+                    Spacer(Modifier.height(12.dp))
+                    Text("Biography", color = InkShelf2Colors.Text, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                    Text(
+                        profile?.bio ?: character.bio,
+                        color = InkShelf2Colors.Text,
+                        fontSize = 14.sp,
+                        lineHeight = 21.sp,
+                        maxLines = if (biographyExpanded) Int.MAX_VALUE else 4,
+                        overflow = TextOverflow.Ellipsis,
+                        onTextLayout = { result ->
+                            if (!biographyExpanded) biographyOverflow = result.hasVisualOverflow
+                        },
+                    )
+                    if (biographyExpanded || biographyOverflow) {
+                        InkShelf2TextAction(
+                            label = if (biographyExpanded) "See Less" else "See More",
+                            onClick = { biographyExpanded = !biographyExpanded },
+                            contentPadding = PaddingValues(horizontal = 0.dp, vertical = 2.dp),
+                        )
+                    }
+                    Text(if (profile != null) "Metron · " + character.reference else character.reference,
+                        color = InkShelf2Colors.Muted, fontSize = 11.sp)
                 }
-                Text(if (profile != null) "Metron · " + character.reference else character.reference,
-                    color = InkShelf2Colors.Muted, fontSize = 11.sp)
             }
         }
         if (readingGuide != null) {
@@ -777,11 +799,42 @@ internal fun ArcCharacterProfile(
                     Text("READING GUIDE", color = InkShelf2Colors.AccentLight, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     Text("Start here: ${readingGuide.entries.size} essential issues", color = InkShelf2Colors.Text,
                         fontWeight = FontWeight.Bold, fontSize = 21.sp)
-                    Text("Five starting points from across Peter Parker’s history.", color = InkShelf2Colors.Muted, fontSize = 13.sp)
                 }
             }
             items(readingGuide.entries, key = { "character-guide-issue:${it.issue.id}" }) { entry ->
                 ArcCharacterGuideIssueRow(entry) { openReadingGuideIssue(entry.issue) }
+            }
+            item(key = "character-about") {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(8.dp))
+                    .background(InkShelf2Colors.SurfaceRaised)) {
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            .clickable(role = androidx.compose.ui.semantics.Role.Button,
+                                onClickLabel = if (aboutExpanded) "Collapse character details" else "Expand character details",
+                                onClick = { aboutExpanded = !aboutExpanded }).padding(horizontal = 14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("About " + character.name, color = InkShelf2Colors.Text, fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold)
+                        Text(if (aboutExpanded) "−" else "+", color = InkShelf2Colors.AccentLight, fontSize = 20.sp)
+                    }
+                    if (aboutExpanded) {
+                        val aliases = listOfNotNull(profile?.aliases, character.aliases)
+                            .flatMap { it.split('·') }.map(String::trim)
+                            .filter { it.isNotBlank() && !it.equals(readingGuide.canonicalName, ignoreCase = true) }
+                            .distinctBy { it.lowercase(java.util.Locale.ROOT) }.joinToString(" · ")
+                        Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                            if (aliases.isNotBlank()) ArcCharacterAboutField("Also known as", aliases)
+                            ArcCharacterAboutField("First appearance", character.first)
+                            ArcCharacterAboutField("Creators", profile?.creators?.takeIf { it.isNotBlank() } ?: character.credit)
+                            ArcCharacterAboutField("Biography", profile?.bio?.takeIf { it.isNotBlank() } ?: character.bio)
+                            val attribution = ArcCharacterGuides.attribution(character.reference, hasMetron = profile != null)
+                            if (attribution.isNotBlank()) Text(attribution, color = InkShelf2Colors.Muted, fontSize = 11.sp)
+                        }
+                    }
+                }
             }
         }
         item {
@@ -865,3 +918,11 @@ private fun ArcCharacterGuideIssueRow(entry: ArcCharacterGuides.Entry, onRead: (
     }
 }
 
+
+@Composable
+private fun ArcCharacterAboutField(label: String, value: String) {
+    Column {
+        Text(label, color = InkShelf2Colors.AccentLight, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Text(value, color = InkShelf2Colors.Text, fontSize = 13.sp, lineHeight = 19.sp)
+    }
+}
