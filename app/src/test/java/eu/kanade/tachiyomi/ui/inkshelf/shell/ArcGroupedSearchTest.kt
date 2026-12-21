@@ -6,6 +6,16 @@ import org.junit.Test
 
 class ArcGroupedSearchTest {
     @Test
+    fun landingCharacterCircleKeepsTheExactRosterIdentity() {
+        assertEquals(listOf("spidergwen"), arcSearchCharacters("Spider-Gwen", "spidergwen").map { it.id })
+        assertEquals(listOf("spiderman"), arcSearchCharacters("Spider-Man", "spiderman").map { it.id })
+        // Typed queries (or edits away from the picked name) keep normal related-character results.
+        assertTrue(arcSearchCharacters("Spider-Man").any { it.id == "milesmorales" })
+        assertEquals(arcSearchCharacters("Batman"), arcSearchCharacters("Batman", "spidergwen"))
+        assertTrue(arcSearchCharacters("", "spidergwen").isEmpty())
+    }
+
+    @Test
     fun onlyTheEmptyDiscoverFieldLaunchesTheBrowseFirstSearchDestination() {
         assertTrue(arcUseDiscoverSearchLauncher(searchFocusToken = 0, hasGuideTarget = false, hasQuery = false))
         assertEquals(false, arcUseDiscoverSearchLauncher(searchFocusToken = 1, hasGuideTarget = false, hasQuery = false))

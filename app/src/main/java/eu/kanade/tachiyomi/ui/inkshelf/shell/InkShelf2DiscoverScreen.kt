@@ -200,6 +200,7 @@ internal fun InkShelf2DiscoverScreen(
     var recentSearches by remember { mutableStateOf(searchHistory.read()) }
     var searchFocused by remember { mutableStateOf(false) }
     var resultTab by rememberSaveable { mutableStateOf(ArcSearchTab.ALL) }
+    var landingCharacterId by rememberSaveable { mutableStateOf<String?>(null) }
     val exploreLanding = searchFocusToken > 0 && guideIssueTarget == null
     fun selectResultTab(tab: ArcSearchTab) {
         resultTab = tab
@@ -220,6 +221,24 @@ internal fun InkShelf2DiscoverScreen(
         focusManager.clearFocus()
         keyboard?.hide()
     }
+    fun browseLandingCharacter(id: String) {
+        val character = ArcCharacters.characters.firstOrNull { it.id == id } ?: return
+        landingCharacterId = id
+        resultTab = ArcSearchTab.ALL
+        submitSearch(character.name)
+        scope.launch { scroll.scrollToItem(0) }
+    }
+
+    fun clearSearchQuery() {
+        landingCharacterId = null
+        resultTab = ArcSearchTab.ALL
+        query = ""
+        activeQuery = ""
+        found = null
+        foundQuery = ""
+        error = null
+    }
+
     LaunchedEffect(query, guideIssueTarget?.id) {
         sourceFilter = null
         yearFilter = null
@@ -258,15 +277,17 @@ internal fun InkShelf2DiscoverScreen(
             activeSpotlightId = null
         } else if (guideIssueTarget == null && resultTab != ArcSearchTab.ALL) {
             selectResultTab(ArcSearchTab.ALL)
+        } else if (landingCharacterId != null) {
+            clearSearchQuery()
+            focusManager.clearFocus(force = true)
+            keyboard?.hide()
+            scope.launch { scroll.scrollToItem(0) }
         } else if (searchFocusToken > 0 && onBackFromExplicitSearch != null) {
             focusManager.clearFocus(force = true)
             keyboard?.hide()
             onBackFromExplicitSearch()
         } else {
-            query = ""
-            activeQuery = ""
-            found = null
-            error = null
+            clearSearchQuery()
             keyboard?.hide()
         }
     }
@@ -278,6 +299,7 @@ internal fun InkShelf2DiscoverScreen(
         val request = "$searchSession:$searchFocusToken"
         if (appliedSearchRequest == request) return@LaunchedEffect
         appliedSearchRequest = request
+        landingCharacterId = null
         resultTab = ArcSearchTab.ALL
         query = if (searchFocusToken > 0) initialSearchQuery else ""
         activeQuery = ""
@@ -570,7 +592,7 @@ internal fun InkShelf2DiscoverScreen(
                 (yearFilter == null || InkShelf2GuideEdition.year(it.manga.title) == yearFilter)
         }
     }
-    val people = remember(term) { if (term.isBlank()) emptyList() else arcSearchCharacters(term) }
+    val people = remember(term, landingCharacterId) { arcSearchCharacters(term, landingCharacterId) }
     val featuringCharacter = remember(term, people) { arcFeaturingCharacter(term, people) }
     var featuringSeries by remember(term, sourceIds) {
         mutableStateOf(emptyList<InkShelf2SourcesEngine.SourceResult>())
@@ -640,6 +662,7 @@ internal fun InkShelf2DiscoverScreen(
                             value = query,
                             onValueChange = {
                                 if (query.isBlank() || it.isBlank()) resultTab = ArcSearchTab.ALL
+                                if (it.isBlank()) landingCharacterId = null
                                 query = it
                             },
                             placeholderText = if (guideIssueTarget == null) "Search comics, characters, events…" else "Search all comic sources",
@@ -650,12 +673,7 @@ internal fun InkShelf2DiscoverScreen(
                                 .onFocusChanged { searchFocused = it.hasFocus },
                         )
                         if (query.isNotBlank()) {
-                            IconButton(onClick = {
-                                resultTab = ArcSearchTab.ALL
-                                query = ""
-                                activeQuery = ""
-                                found = null
-                            }) {
+                            IconButton(onClick = ::clearSearchQuery) {
                                 Icon(Icons.Outlined.Close, "Clear search", tint = InkShelf2Colors.Text)
                             }
                         }
@@ -1137,7 +1155,7 @@ internal fun InkShelf2DiscoverScreen(
                 ArcSearchTab.ALL, ArcSearchTab.SERIES -> {
                     item(key = "arc-explore-characters") {
                         DiscoverSeeAllHeading("Characters") { selectResultTab(ArcSearchTab.CHARACTERS) }
-                        ArcSearchPortraitShelf(ArcCharacters.dailyCharacters(), onSearchCharacter)
+                        ArcSearchPortraitShelf(ArcCharacters.dailyCharacters(), ::browseLandingCharacter)
                     }
                     item(key = "arc-explore-categories") {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

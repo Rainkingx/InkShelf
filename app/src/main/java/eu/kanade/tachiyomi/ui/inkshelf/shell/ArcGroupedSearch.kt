@@ -86,6 +86,14 @@ internal fun arcSearchCharacters(query: String): List<ArcCharacters.Character> =
         if (score > 0) character to score else null
     }.sortedByDescending { it.second }.map { it.first }
 
+internal fun arcSearchCharacters(query: String, selectedCharacterId: String?): List<ArcCharacters.Character> {
+    if (query.isBlank()) return emptyList()
+    val selected = ArcCharacters.characters.firstOrNull {
+        it.id == selectedCharacterId && arcSearchKey(it.name) == arcSearchKey(query)
+    }
+    return selected?.let { listOf(it) } ?: arcSearchCharacters(query)
+}
+
 internal data class ArcSearchGuideCard(
     val key: String,
     val title: String,
