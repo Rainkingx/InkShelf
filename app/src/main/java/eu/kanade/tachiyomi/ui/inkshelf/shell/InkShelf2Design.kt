@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,6 +15,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -460,6 +463,27 @@ internal fun InkShelf2LoadingIndicator(modifier: Modifier = Modifier.size(40.dp)
                 contentDescription = null,
                 modifier = Modifier.matchParentSize().padding(4.dp),
             )
+        }
+    }
+}
+
+/** Compact comic shelves show two covers and half of the next at the leading edge. */
+internal fun arcComicShelfWidth(available: Dp, wide: Dp, gap: Dp = 10.dp, inset: Dp = 16.dp): Dp =
+    if (available < 600.dp) ((available - inset - gap * 2f) / 2.5f).coerceAtLeast(1.dp) else wide
+
+@Composable
+internal fun ArcComicCoverShelf(
+    wideCoverWidth: Dp,
+    gap: Dp = 10.dp,
+    content: LazyListScope.(Dp) -> Unit,
+) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val coverWidth = arcComicShelfWidth(maxWidth, wideCoverWidth, gap)
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(gap),
+        ) {
+            content(coverWidth)
         }
     }
 }

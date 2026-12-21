@@ -1138,16 +1138,13 @@ private fun DiscoverShelf(comics: List<Manga>, onOpen: (Manga) -> Unit) {
         InkShelf2EmptyShelf("No comics available in this shelf yet.")
         return
     }
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
+    ArcComicCoverShelf(wideCoverWidth = 105.dp) { coverWidth ->
         items(comics, key = { "${it.source}:${it.url}" }) { comic ->
             InkShelf2CoverCard(
                 imageModel = comic,
                 title = comic.title,
                 onClick = { onOpen(comic) },
-                width = 105.dp,
+                width = coverWidth,
                 libraryShape = true,
             )
         }
@@ -1183,12 +1180,7 @@ private fun DiscoverPersonalShelf(
     val shelfInset = 16.dp
     val coverGap = 10.dp
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        // At the leading edge: left inset, two gaps, two covers and half the next.
-        val coverWidth = if (maxWidth < 600.dp) {
-            ((maxWidth - shelfInset - coverGap * 2f) / 2.5f).coerceAtLeast(1.dp)
-        } else {
-            118.dp
-        }
+        val coverWidth = arcComicShelfWidth(maxWidth, 118.dp, coverGap, shelfInset)
         LazyRow(
             contentPadding = PaddingValues(horizontal = shelfInset),
             horizontalArrangement = Arrangement.spacedBy(coverGap),

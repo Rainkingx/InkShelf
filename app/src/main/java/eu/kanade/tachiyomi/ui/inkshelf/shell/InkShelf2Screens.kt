@@ -444,7 +444,7 @@ internal fun InkShelf2HomeScreen(
                 InkShelf2EmptyShelf("Unread issues from comics you're reading will appear here.")
             } else {
                 BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                    val cardWidth = (maxWidth - 32.dp - 20.dp) / 3
+                    val cardWidth = arcComicShelfWidth(maxWidth, (maxWidth - 32.dp - 20.dp) / 3)
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -472,7 +472,7 @@ internal fun InkShelf2HomeScreen(
                 InkShelf2EmptyShelf("Save a comic to start your personal collection.")
             } else {
                 BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                    val cardWidth = (maxWidth - 32.dp - 20.dp) / 3
+                    val cardWidth = arcComicShelfWidth(maxWidth, (maxWidth - 32.dp - 20.dp) / 3)
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),

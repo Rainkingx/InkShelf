@@ -407,10 +407,9 @@ internal fun InkShelf2GuidesScreen(
                             Text("See All", color = InkShelf2Colors.AccentLight)
                         }
                     }
-                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ArcComicCoverShelf(wideCoverWidth = 105.dp) { coverWidth ->
                         items(guides.take(8), key = { it.id }) { guide ->
-                            InkShelf2EventCoverCard(guide, width = 105.dp, progress = progress[guide.id],
+                            InkShelf2EventCoverCard(guide, width = coverWidth, progress = progress[guide.id],
                                 onOpen = { openGuide(guide) }, isNew = guide.id in newlyAdded)
                         }
                     }
@@ -1028,15 +1027,14 @@ private fun InkShelf2GuideDetails(
                             color = InkShelf2Colors.AccentLight, fontSize = 13.sp)
                     }
                     if (relatedExpanded) {
-                        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        ArcComicCoverShelf(wideCoverWidth = 105.dp) { coverWidth ->
                             items(relatedEvents, key = { it.id }) { related ->
                                 InkShelf2CoverCard(
                                     imageModel = if (spoilerSafe) null else related.imageUrl,
                                     title = related.name,
                                     onClick = { onRelatedEvent(related) },
                                     badgeText = if (related.id in newEventIds) "NEW" else InkShelf2GuidesData.publicationYear(related)?.toString(),
-                                    width = 105.dp,
+                                    width = coverWidth,
                                     libraryShape = true,
                                 )
                             }

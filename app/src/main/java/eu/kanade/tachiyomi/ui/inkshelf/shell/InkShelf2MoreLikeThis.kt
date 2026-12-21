@@ -3,16 +3,13 @@ package eu.kanade.tachiyomi.ui.inkshelf.shell
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -188,13 +185,10 @@ internal fun InkShelf2MoreLikeThisShelf(
             )
         }
         Spacer(Modifier.height(12.dp))
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
+        ArcComicCoverShelf(wideCoverWidth = 112.dp, gap = 12.dp) { coverWidth ->
             items(picks, key = { "${it.manga.source}:${it.manga.url}" }) { pick ->
                 Column(
-                    modifier = Modifier.width(112.dp)
+                    modifier = Modifier.width(coverWidth)
                         .clickable { onOpen(pick.manga) }
                         .padding(bottom = 8.dp),
                 ) {

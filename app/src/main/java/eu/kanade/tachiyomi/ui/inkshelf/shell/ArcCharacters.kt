@@ -32,6 +32,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -423,8 +424,8 @@ private fun ArcPortraitArtwork(primary: Any?, fallback: Any?, title: String, her
 
 @Composable
 private fun ArcCharacterCard(image: Any?, title: String, subtitle: String, fallback: Any? = null,
-    onPrimaryError: () -> Unit = {}, onClick: () -> Unit) {
-    Column(Modifier.width(105.dp).clickable(onClick = onClick)) {
+    onPrimaryError: () -> Unit = {}, width: Dp = 105.dp, onClick: () -> Unit) {
+    Column(Modifier.width(width).clickable(onClick = onClick)) {
         Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(9.dp))
             .background(InkShelf2Colors.SurfaceRaised), contentAlignment = Alignment.Center) {
             ArcPortraitArtwork(image, fallback, title, onPrimaryError = onPrimaryError)
@@ -741,9 +742,9 @@ internal fun ArcCharacterProfile(
                         InkShelf2EmptyShelf("No appearances loaded. Check your Metron connection.")
                     }
                 } else {
-                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ArcComicCoverShelf(wideCoverWidth = 105.dp) { coverWidth ->
                         items(appearances.take(3), key = { it.id }) { issue ->
-                            ArcCharacterCard(issue.image, issue.series + " #" + issue.number, issue.year.toString()) { openIssue(issue) }
+                            ArcCharacterCard(issue.image, issue.series + " #" + issue.number, issue.year.toString(), width = coverWidth) { openIssue(issue) }
                         }
                     }
                 }
@@ -759,10 +760,10 @@ internal fun ArcCharacterProfile(
                 InkShelf2SectionHeading("Popular Picks", showSeeAll = false, onClick = null)
                 Spacer(Modifier.height(8.dp))
                 if (popularPicks.isNotEmpty()) {
-                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ArcComicCoverShelf(wideCoverWidth = 105.dp) { coverWidth ->
                         items(popularPicks, key = { it.pick.id }) { verified ->
                             ArcCharacterCard(verified.cover ?: verified.resolved.manga, verified.pick.label,
-                                verified.pick.year.toString() + " · #" + verified.pick.number) {
+                                verified.pick.year.toString() + " · #" + verified.pick.number, width = coverWidth) {
                                 onOpen(verified.resolved.manga)
                             }
                         }
