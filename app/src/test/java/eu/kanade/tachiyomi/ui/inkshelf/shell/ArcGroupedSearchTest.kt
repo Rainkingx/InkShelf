@@ -78,6 +78,22 @@ class ArcGroupedSearchTest {
     }
 
     @Test
+    fun yearOneRecommendsTheOriginalLongHalloweenWithoutChangingItsFourIssues() {
+        val guide = requireNotNull(ArcCharacterGuides.forCharacter("batman"))
+        val next = requireNotNull(guide.readNext)
+        assertEquals(4, guide.entries.size)
+        assertEquals("Batman: The Long Halloween", next.issue.series)
+        assertEquals(1996, next.issue.yearBegan)
+        assertEquals("1", next.issue.number)
+        assertTrue(next.reason.isNotBlank())
+        assertTrue(ArcCharacterGuides.all.flatMap { it.entries }.none { it.issue.id == next.issue.id })
+        assertEquals(3, InkShelf2GuideAutoMatch.rank(next.issue, "Batman: The Long Halloween (1996)"))
+        assertEquals(0, InkShelf2GuideAutoMatch.rank(next.issue, "Batman: The Long Halloween (2024)"))
+        assertEquals(0, InkShelf2GuideAutoMatch.rank(next.issue, "Batman: The Long Halloween: The Last Halloween (2024)"))
+        assertEquals(listOf("batman"), ArcCharacterGuides.all.filter { it.readNext != null }.map { it.characterId })
+    }
+
+    @Test
     fun portraitsUseTheManifestThenOnlyVerifiedPublisherAndProviderFallbacks() {
         val editorialIds = setOf("captainamerica", "greenlantern", "scarletwitch", "spawn", "witchblade",
             "wolverine", "spiderman", "milesmorales", "spidergwen")

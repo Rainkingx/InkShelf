@@ -800,6 +800,14 @@ internal fun ArcCharacterProfile(
             items(readingGuide.entries, key = { "character-guide-issue:${it.issue.id}" }) { entry ->
                 ArcCharacterGuideIssueRow(entry) { openReadingGuideIssue(entry.issue) }
             }
+            readingGuide.readNext?.let { next ->
+                item(key = "character-guide-read-next:${next.issue.id}") {
+                    Column {
+                        InkShelf2SectionHeading("Read next", showSeeAll = false, onClick = null)
+                        ArcCharacterGuideIssueRow(next) { openReadingGuideIssue(next.issue) }
+                    }
+                }
+            }
             item(key = "character-about") {
                 ArcCharacterAbout(character, profile, canonicalName, aboutExpanded) { aboutExpanded = !aboutExpanded }
             }

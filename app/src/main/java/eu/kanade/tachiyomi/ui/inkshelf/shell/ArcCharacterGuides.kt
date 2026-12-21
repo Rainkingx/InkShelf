@@ -11,6 +11,7 @@ internal object ArcCharacterGuides {
         val artwork: String?,
         val entries: List<Entry>,
         val intro: String? = null,
+        val readNext: Entry? = null,
     )
 
     // Give each guide a stable issue-ID block.
@@ -45,6 +46,11 @@ internal object ArcCharacterGuides {
             entry(4, "Batman", 1940, "407", "Finish where Bruce and Gordon’s separate fights for Gotham finally come together.", idBase = 91100),
         ),
         intro = "Year One in its original four issues, published in 1987.",
+        // DC lists this early-career mystery as a spiritual sequel to Year One:
+        // https://www.dc.com/blog/2026-01-21/how-to-start-reading-batman-comics
+        readNext = entry(1, "Batman: The Long Halloween", 1996, "1",
+            "Stay in Batman’s early Gotham: after the origin story, follow him and Gordon into a case that unfolds over a year.",
+            idBase = 91190),
     )
 
     // Marvel's solicited collected contents, catalogue, and Justin A. Reynolds reading list.
