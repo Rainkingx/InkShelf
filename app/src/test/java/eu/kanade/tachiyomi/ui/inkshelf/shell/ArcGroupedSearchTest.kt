@@ -85,6 +85,14 @@ class ArcGroupedSearchTest {
         assertEquals("Batman: The Long Halloween", next.issue.series)
         assertEquals(1996, next.issue.yearBegan)
         assertEquals("1", next.issue.number)
+        assertEquals("/9219-batman-the-long-halloween.html", next.issue.batcaveSeriesPath)
+        val yearless = "Batman: The Long Halloween"
+        assertTrue(InkShelf2GuideAutoMatch.strictEditionMatches(next.issue, yearless, yearless, verifiedSeriesPath = true))
+        assertEquals(false, InkShelf2GuideAutoMatch.strictEditionMatches(next.issue, yearless, yearless, verifiedSeriesPath = false))
+        assertEquals(false, InkShelf2GuideAutoMatch.strictEditionMatches(next.issue, yearless,
+            "Batman: The Long Halloween (2024)", verifiedSeriesPath = true))
+        assertEquals(false, InkShelf2GuideAutoMatch.strictEditionMatches(next.issue, yearless,
+            "Batman: The Long Halloween: Deluxe Edition - Haunted Knight", verifiedSeriesPath = true))
         assertTrue(next.reason.isNotBlank())
         assertTrue(ArcCharacterGuides.all.flatMap { it.entries }.none { it.issue.id == next.issue.id })
         assertEquals(3, InkShelf2GuideAutoMatch.rank(next.issue, "Batman: The Long Halloween (1996)"))

@@ -55,6 +55,15 @@ internal object InkShelf2GuideAutoMatch {
         }
     }
 
+    /** An independently pinned source path can supply a year absent from the displayed title.
+     * It must never override a conflicting title or known publication year. */
+    fun strictEditionMatches(issue: InkShelf2GuideIssue, candidateTitle: String, actualTitle: String,
+        verifiedSeriesPath: Boolean): Boolean {
+        val initial = rank(issue, candidateTitle)
+        val actual = rank(issue, actualTitle)
+        return initial > 0 && actual > 0 && (initial == 3 || actual == 3 || verifiedSeriesPath)
+    }
+
     fun queries(issue: InkShelf2GuideIssue): List<String> {
         val base = seriesName(issue.series)
         val year = issue.yearBegan ?: year(issue.series)

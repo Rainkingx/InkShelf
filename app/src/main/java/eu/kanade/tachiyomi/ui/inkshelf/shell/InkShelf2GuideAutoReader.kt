@@ -52,9 +52,10 @@ internal object InkShelf2GuideAutoReader {
         val preferred = sources.firstOrNull {
             it.name.contains("batcave", ignoreCase = true)
         }
+        val expectedPath = issue.batcaveSeriesPath?.takeIf(InkShelf2GuideAutoMatch::isSafeSeriesPath)
         val store = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val cacheKey = (issue.batcaveSeriesPath?.takeIf(InkShelf2GuideAutoMatch::isSafeSeriesPath)
-            ?.let { "saved-path:" + it } ?: key(issue)) + if (requireExactEdition) ":exact-edition" else ""
+        val cacheKey = (expectedPath?.let { "saved-path:" + it } ?: key(issue)) +
+            if (requireExactEdition) ":exact-edition" else ""
         // A discovered native record may differ from the synthetic initial
         // lookup even when both resolve to the same web page.
         val tried = mutableSetOf<Triple<Long, String, String>>()
@@ -67,28 +68,37 @@ internal object InkShelf2GuideAutoReader {
             }
         }
 
+        fun acceptsEdition(candidate: Manga, actual: Manga): Boolean {
+            if (!requireExactEdition) return true
+            val pinnedPathMatches = expectedPath != null && candidate.source == preferred?.id &&
+                actual.source == candidate.source && canonicalPath(candidate.url) == expectedPath &&
+                canonicalPath(actual.url) == expectedPath
+            return InkShelf2GuideAutoMatch.strictEditionMatches(requested, candidate.title, actual.title, pinnedPathMatches)
+        }
+
+        fun matchedChapter(chapters: List<Chapter>): Chapter? =
+            InkShelf2GuideChapterFinder.find(issue, chapters)
+                ?.takeUnless { requireExactEdition && it.grouped }?.chapter
+
         suspend fun verify(comic: Manga): Resolved? = try {
             if (!tried.add(Triple(comic.source, comic.url, comic.title))) null else
                 withTimeoutOrNull(45_000L) {
                     val (actual, chapters) = engine.ensureIssues(comic)
-                    if (requireExactEdition) {
-                        val actualRank = InkShelf2GuideAutoMatch.rank(requested, actual.title)
-                        val candidateRank = InkShelf2GuideAutoMatch.rank(requested, comic.title)
-                        if (actualRank == 0 || (actualRank != 3 && candidateRank != 3)) return@withTimeoutOrNull null
-                    }
+                    if (!acceptsEdition(comic, actual)) return@withTimeoutOrNull null
                     val sourceName = sources.firstOrNull { it.id == comic.source }?.name ?: "Source"
                     val labels = chapters.take(8).joinToString(", ") { it.name.take(48) }
                     note(if (chapters.isEmpty()) 1 else 2,
                         "$sourceName: ${chapters.size} chapters" +
                             if (labels.isBlank()) "" else " ($labels)")
-                    val chapter = InkShelf2GuideChapterFinder.find(issue, chapters)?.chapter
+                    val chapter = matchedChapter(chapters)
                     if (chapter?.id != null) Resolved(actual, chapter)
                     else if (chapters.isNotEmpty()) {
                         val (refreshed, freshChapters) = engine.ensureIssues(actual, refreshCached = true)
+                        if (!acceptsEdition(comic, refreshed)) return@withTimeoutOrNull null
                         val retryLabels = freshChapters.take(8).joinToString(", ") { it.name.take(48) }
                         note(3, "$sourceName after refresh: ${freshChapters.size} chapters" +
                             if (retryLabels.isBlank()) "" else " ($retryLabels)")
-                        val retry = InkShelf2GuideChapterFinder.find(issue, freshChapters)?.chapter
+                        val retry = matchedChapter(freshChapters)
                         if (retry?.id != null) Resolved(refreshed, retry) else null
                     } else null
                 }
@@ -126,8 +136,7 @@ internal object InkShelf2GuideAutoReader {
 
         // Imported event indexes retain the source series path. Use it
         // as supplied; never construct paths from comic titles.
-        val expectedPath = issue.batcaveSeriesPath
-        if (preferred != null && expectedPath != null && InkShelf2GuideAutoMatch.isSafeSeriesPath(expectedPath)) {
+        if (preferred != null && expectedPath != null) {
             val remote = Manga.create(expectedPath, issue.series, preferred.id)
             // The normal engine resolves and checks the chapter list; do not
             // request the same series twice before attempting verification.
@@ -156,7 +165,7 @@ internal object InkShelf2GuideAutoReader {
                 }
                 if (found.isEmpty()) continue
 
-                if (expectedPath != null && InkShelf2GuideAutoMatch.isSafeSeriesPath(expectedPath)) {
+                if (expectedPath != null && source.id == preferred?.id) {
                     val linked = found.filter {
                         canonicalPath(it.manga.url) == expectedPath
                     }.distinctBy { it.manga.url }
@@ -185,4 +194,3 @@ internal object InkShelf2GuideAutoReader {
         null
     }
 }
-

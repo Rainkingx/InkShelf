@@ -15,8 +15,14 @@ internal object ArcCharacterGuides {
     )
 
     // Give each guide a stable issue-ID block.
-    private fun entry(position: Int, series: String, year: Int, number: String, reason: String, idBase: Int = 91000) =
-        Entry(InkShelf2GuideIssue(idBase + position, position, series, null, number, "", yearBegan = year), reason)
+    private fun entry(
+        position: Int, series: String, year: Int, number: String, reason: String,
+        idBase: Int = 91000, batcaveSeriesPath: String? = null,
+    ) = Entry(
+        InkShelf2GuideIssue(idBase + position, position, series, null, number, "", yearBegan = year,
+            batcaveSeriesPath = batcaveSeriesPath),
+        reason,
+    )
 
     private val spiderMan = Guide(
         characterId = "spiderman",
@@ -50,7 +56,7 @@ internal object ArcCharacterGuides {
         // https://www.dc.com/blog/2026-01-21/how-to-start-reading-batman-comics
         readNext = entry(1, "Batman: The Long Halloween", 1996, "1",
             "Stay in Batman’s early Gotham: after the origin story, follow him and Gordon into a case that unfolds over a year.",
-            idBase = 91190),
+            idBase = 91190, batcaveSeriesPath = "/9219-batman-the-long-halloween.html"),
     )
 
     // Marvel's solicited collected contents, catalogue, and Justin A. Reynolds reading list.
