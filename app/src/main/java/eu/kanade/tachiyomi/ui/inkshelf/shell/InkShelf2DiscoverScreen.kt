@@ -10,6 +10,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -1179,48 +1180,58 @@ private fun DiscoverPersonalShelf(
             },
         )
     }
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        items(picks, key = { "${it.manga.source}:${it.manga.url}" }) { pick ->
-            Column(modifier = Modifier.width(118.dp)) {
-                InkShelf2LoadingArtwork(
-                    model = pick.manga,
-                    contentDescription = "Open ${pick.manga.title}",
-                    modifier = Modifier.fillMaxWidth().aspectRatio(0.71f)
-                        .clip(RoundedCornerShape(9.dp))
-                        .clickable { onOpen(pick.manga) },
-                    contentScale = ContentScale.Crop,
-                )
-                Text(
-                    pick.manga.title,
-                    modifier = Modifier.padding(top = 5.dp).clickable { onOpen(pick.manga) },
-                    color = InkShelf2Colors.Text,
-                    fontSize = 11.sp,
-                    lineHeight = 13.sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                val kind = pick.reason.substringBefore(" • ").trim()
-                    .ifBlank { "Personal pick" }
-                Text(
-                    kind,
-                    modifier = Modifier.padding(top = 3.dp),
-                    color = InkShelf2Colors.AccentLight,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    "Why this?",
-                    modifier = Modifier.clip(RoundedCornerShape(5.dp))
-                        .clickable { explanation = pick }
-                        .padding(vertical = 5.dp),
-                    color = InkShelf2Colors.Muted,
-                    fontSize = 10.sp,
-                )
+    val shelfInset = 16.dp
+    val coverGap = 10.dp
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        // At the leading edge: left inset, two gaps, two covers and half the next.
+        val coverWidth = if (maxWidth < 600.dp) {
+            ((maxWidth - shelfInset - coverGap * 2f) / 2.5f).coerceAtLeast(1.dp)
+        } else {
+            118.dp
+        }
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = shelfInset),
+            horizontalArrangement = Arrangement.spacedBy(coverGap),
+        ) {
+            items(picks, key = { "${it.manga.source}:${it.manga.url}" }) { pick ->
+                Column(modifier = Modifier.width(coverWidth)) {
+                    InkShelf2LoadingArtwork(
+                        model = pick.manga,
+                        contentDescription = "Open ${pick.manga.title}",
+                        modifier = Modifier.fillMaxWidth().aspectRatio(0.71f)
+                            .clip(RoundedCornerShape(9.dp))
+                            .clickable { onOpen(pick.manga) },
+                        contentScale = ContentScale.Crop,
+                    )
+                    Text(
+                        pick.manga.title,
+                        modifier = Modifier.padding(top = 5.dp).clickable { onOpen(pick.manga) },
+                        color = InkShelf2Colors.Text,
+                        fontSize = 11.sp,
+                        lineHeight = 13.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    val kind = pick.reason.substringBefore(" • ").trim()
+                        .ifBlank { "Personal pick" }
+                    Text(
+                        kind,
+                        modifier = Modifier.padding(top = 3.dp),
+                        color = InkShelf2Colors.AccentLight,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        "Why this?",
+                        modifier = Modifier.clip(RoundedCornerShape(5.dp))
+                            .clickable { explanation = pick }
+                            .padding(vertical = 5.dp),
+                        color = InkShelf2Colors.Muted,
+                        fontSize = 10.sp,
+                    )
+                }
             }
         }
     }
