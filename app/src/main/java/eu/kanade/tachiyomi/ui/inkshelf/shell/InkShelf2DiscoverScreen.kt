@@ -542,6 +542,16 @@ internal fun InkShelf2DiscoverScreen(
         }
     }
     val people = remember(term) { if (term.isBlank()) emptyList() else arcSearchCharacters(term) }
+    val featuringCharacter = remember(term, people) { arcFeaturingCharacter(term, people) }
+    var featuringSeries by remember(term, sourceIds) {
+        mutableStateOf(emptyList<InkShelf2SourcesEngine.SourceResult>())
+    }
+    LaunchedEffect(featuringCharacter, foundQuery, term, resultTab, sourceIds, series) {
+        featuringSeries = emptyList()
+        if (featuringCharacter != null && foundQuery == term && resultTab == ArcSearchTab.ALL) {
+            featuringSeries = arcResolveFeaturingSeries(engine, sources, arcFeaturingMissing(featuringCharacter, series))
+        }
+    }
     val guides = remember(term, searchableGuides, spotlightEvents) {
         if (term.isBlank()) emptyList() else arcSearchGuides(term, searchableGuides, spotlightEvents)
     }
@@ -713,6 +723,14 @@ internal fun InkShelf2DiscoverScreen(
                         if (people.isNotEmpty()) item(key = "arc-search-character-shelf") {
                             DiscoverSeeAllHeading("Characters") { selectResultTab(ArcSearchTab.CHARACTERS) }
                             ArcSearchPortraitShelf(people.take(10), onPerson)
+                        }
+                        if (featuringCharacter != null && featuringSeries.isNotEmpty()) item(key = "arc-search-featuring") {
+                            InkShelf2SectionHeading("Featuring " + featuringCharacter.name, showSeeAll = false, onClick = null)
+                            ArcComicCoverShelf(wideCoverWidth = 118.dp) { width ->
+                                items(featuringSeries, key = { "${it.manga.source}:${it.manga.url}" }) { result ->
+                                    ArcSearchSeriesCard(result, Modifier.width(width), onSeries)
+                                }
+                            }
                         }
                         if (guides.isNotEmpty()) item(key = "arc-search-guide-shelf") {
                             DiscoverSeeAllHeading("Events & Guides") { selectResultTab(ArcSearchTab.GUIDES) }

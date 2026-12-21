@@ -61,7 +61,10 @@ internal object ArcCharacters {
     const val REFERENCE = "Marvel · The History of Wolverine"
     data class Profile(val id: Int, val image: String?, val bio: String, val aliases: String, val creators: String)
     data class Appearance(val id: Int, val series: String, val year: Int, val number: String, val image: String?)
-    data class PopularPick(val id: String, val label: String, val series: String, val year: Int, val number: String, val aliases: List<String> = emptyList())
+    data class PopularPick(
+        val id: String, val label: String, val series: String, val year: Int, val number: String,
+        val aliases: List<String> = emptyList(), val featuringPath: String? = null,
+    )
     data class VerifiedPick(val pick: PopularPick, val resolved: InkShelf2GuideAutoReader.Resolved, val cover: String?)
     private val wolverinePicks = listOf(
         PopularPick("solo82", "Wolverine", "Wolverine", 1982, "1"),
@@ -104,12 +107,12 @@ internal object ArcCharacters {
     )
     private val batmanPicks = listOf(
         PopularPick("yearone", "Batman: Year One", "Batman", 1940, "404"),
-        PopularPick("longhalloween", "The Long Halloween", "Batman: The Long Halloween", 1996, "1"),
-        PopularPick("darkvictory", "Dark Victory", "Batman: Dark Victory", 1999, "1"),
+        PopularPick("longhalloween", "The Long Halloween", "Batman: The Long Halloween", 1996, "1", featuringPath = "/9219-batman-the-long-halloween.html"),
+        PopularPick("darkvictory", "Dark Victory", "Batman: Dark Victory", 1999, "1", featuringPath = "/9060-batman-dark-victory-1999.html"),
         PopularPick("hush", "Hush", "Batman", 1940, "608"),
         PopularPick("court", "Court of Owls", "Batman", 2011, "1"),
         PopularPick("darkknight", "The Dark Knight Returns", "Batman: The Dark Knight Returns", 1986, "1", listOf("Batman: The Dark Knight")),
-        PopularPick("absolute", "Absolute Batman", "Absolute Batman", 2024, "1"),
+        PopularPick("absolute", "Absolute Batman", "Absolute Batman", 2024, "1", featuringPath = "/33051-absolute-batman-2024.html"),
         PopularPick("batman16", "Batman", "Batman", 2016, "1"),
         PopularPick("detective16", "Detective Comics", "Detective Comics", 2016, "934"),
         PopularPick("knightfall", "Knightfall", "Batman", 1940, "492"),
@@ -595,6 +598,10 @@ internal fun ArcCharacterProfile(
     var lookupJob by remember { mutableStateOf<Job?>(null) }
     var choices by remember { mutableStateOf(emptyList<InkShelf2SourcesEngine.SourceResult>()) }
     var pendingIssue by remember { mutableStateOf<ArcCharacters.Appearance?>(null) }
+    val featuredPicks = remember(character.id) { character.featuringPicks() }
+    var featuredSeries by remember(character.id, sources.map { it.id }) {
+        mutableStateOf(emptyList<InkShelf2SourcesEngine.SourceResult>())
+    }
     val popularPicks = remember(sources.map { it.id }) { mutableStateListOf<ArcCharacters.VerifiedPick>() }
     var popularLoading by remember(sources.map { it.id }) { mutableStateOf(true) }
     val foreground by ArcMetronGate.foreground.collectAsState()
@@ -614,10 +621,14 @@ internal fun ArcCharacterProfile(
             appearances = profile?.let { ArcCharacters.appearances(context, it.id) }.orEmpty()
         } finally { loading = false }
     }
-    LaunchedEffect(sources.map { it.id }) {
+    LaunchedEffect(character.id, sources.map { it.id }) {
         popularPicks.clear()
+        featuredSeries = emptyList()
         popularLoading = true
         try {
+            if (featuredPicks.isNotEmpty()) {
+                featuredSeries = arcResolveFeaturingSeries(engine, sources, featuredPicks)
+            }
             ArcCharacters.verifiedPopular(context, engine, sources, character) { popularPicks.add(it) }
         } catch (cancel: CancellationException) { throw cancel }
         catch (_: Exception) { /* Preserve any verified picks already shown. */ }
@@ -843,13 +854,30 @@ internal fun ArcCharacterProfile(
                     contextText = character.bio, relatedTitles = character.popular.map { it.series })
             }
         }
+        if (featuredSeries.isNotEmpty()) item(key = "character-start-series") {
+            Column {
+                InkShelf2SectionHeading("Start a series", showSeeAll = false, onClick = null)
+                Spacer(Modifier.height(8.dp))
+                ArcComicCoverShelf(wideCoverWidth = 105.dp) { coverWidth ->
+                    items(featuredSeries, key = { "${it.manga.source}:${it.manga.url}" }) { result ->
+                        ArcSearchSeriesCard(result, Modifier.width(coverWidth), onOpen)
+                    }
+                }
+            }
+        }
         item {
             Column {
                 InkShelf2SectionHeading("Popular Picks", showSeeAll = false, onClick = null)
                 Spacer(Modifier.height(8.dp))
-                if (popularPicks.isNotEmpty()) {
+                val otherPicks = popularPicks.filterNot { verified ->
+                    featuredSeries.any { featured ->
+                        arcFeaturingAlreadyShown(verified.pick, featured.manga.title, featured.manga.url,
+                            featured.sourceName.contains("batcave", ignoreCase = true))
+                    }
+                }
+                if (otherPicks.isNotEmpty()) {
                     ArcComicCoverShelf(wideCoverWidth = 105.dp) { coverWidth ->
-                        items(popularPicks, key = { it.pick.id }) { verified ->
+                        items(otherPicks, key = { it.pick.id }) { verified ->
                             ArcCharacterCard(verified.cover ?: verified.resolved.manga, verified.pick.label,
                                 verified.pick.year.toString() + " · #" + verified.pick.number, width = coverWidth) {
                                 onOpen(verified.resolved.manga)
@@ -857,8 +885,8 @@ internal fun ArcCharacterProfile(
                         }
                     }
                 }
-                if (popularLoading || popularPicks.isEmpty()) {
-                    Text(if (popularLoading) "Checking comic sources… " + popularPicks.size + "/10 verified" else "No verified picks available in your enabled sources.",
+                if (popularLoading || (otherPicks.isEmpty() && featuredSeries.isEmpty())) {
+                    Text(if (popularLoading) "Checking comic sources…" else "No verified picks available in your enabled sources.",
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
                         color = InkShelf2Colors.Muted, fontSize = 12.sp)
                 }

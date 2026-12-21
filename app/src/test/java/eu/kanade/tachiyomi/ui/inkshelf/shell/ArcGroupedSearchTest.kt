@@ -60,6 +60,38 @@ class ArcGroupedSearchTest {
     }
 
     @Test
+    fun featuringPilotUsesTheSameRosterForHeroAndCivilianNames() {
+        for ((query, expected) in mapOf("Batman" to "batman", "Bruce Wayne" to "batman",
+            "Peter Parker" to "spiderman", "Spider-Man" to "spiderman", "Spider Man" to "spiderman")) {
+            val hero = requireNotNull(arcFeaturingCharacter(query, arcSearchCharacters(query)))
+            assertEquals(expected, hero.id)
+            assertTrue(ArcCharacters.characters.any { it === hero })
+            assertEquals(3, hero.featuringPicks().size)
+        }
+        for (query in listOf("Miles Morales", "Spider-Gwen", "Batman Year One", "Iron Man")) {
+            assertEquals(null, arcFeaturingCharacter(query, arcSearchCharacters(query)))
+        }
+    }
+
+    @Test
+    fun featuringPinsDoNotGuessOrDuplicateADirectSeries() {
+        val peter = requireNotNull(ArcCharacters.characters.firstOrNull { it.id == "spiderman" })
+        val ultimate = peter.featuringPicks().first { it.year == 2000 }
+        val path = "/30392-ultimate-spider-man-2000-2011.html"
+        assertTrue(arcFeaturingExactEdition(ultimate, "Ultimate Spider-Man", path, true))
+        assertEquals(false, arcFeaturingExactEdition(ultimate, "Ultimate Spider-Man", path, false))
+        assertEquals(false, arcFeaturingExactEdition(ultimate, "Ultimate Spider-Man (2024)", path, true))
+        assertEquals(false, arcFeaturingExactEdition(ultimate, "Ultimate Spider-Man", "/12345-ultimate-spider-man.html", true))
+        assertTrue(arcFeaturingAlreadyShown(ultimate, "Ultimate Spider-Man (2000-2011)", path, true))
+        assertEquals(false, arcFeaturingAlreadyShown(ultimate, "Ultimate Spider-Man (2024)", path, true))
+        val direct = InkShelf2SourcesEngine.SourceResult(
+            eu.kanade.tachiyomi.data.database.models.Manga.create(path, "Ultimate Spider-Man (2000-2011)", 1L), "BatCave",
+        )
+        assertEquals(2, arcFeaturingMissing(peter, listOf(direct)).size)
+        assertTrue(ultimate !in arcFeaturingMissing(peter, listOf(direct)))
+    }
+
+    @Test
     fun starterBatchUsesExactEditionsAndOneGuidePerCharacter() {
         val guides = ArcCharacterGuides.all
         assertEquals(4, guides.map { it.characterId }.toSet().size)
