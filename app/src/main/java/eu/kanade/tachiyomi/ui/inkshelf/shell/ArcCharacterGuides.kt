@@ -32,3 +32,34 @@ internal object ArcCharacterGuides {
 
     fun forCharacter(characterId: String): Guide? = all.firstOrNull { it.characterId == characterId }
 }
+
+/** Editorial identities only: archive aliases never determine a profile's subtitle. */
+internal fun arcCharacterCanonicalName(characterId: String, displayName: String): String? =
+    (ArcCharacterGuides.forCharacter(characterId)?.canonicalName ?: when (characterId) {
+        "wolverine" -> "James Howlett"
+        "doom" -> "Victor von Doom"
+        "batman" -> "Bruce Wayne"
+        "spidergwen" -> "Gwen Stacy"
+        "ironman" -> "Tony Stark"
+        "captainamerica" -> "Steve Rogers"
+        "thor" -> "Thor Odinson"
+        "hulk" -> "Bruce Banner"
+        "daredevil" -> "Matt Murdock"
+        "punisher" -> "Frank Castle"
+        "strange" -> "Stephen Strange"
+        "scarletwitch" -> "Wanda Maximoff"
+        "deadpool" -> "Wade Wilson"
+        "superman" -> "Clark Kent"
+        "wonderwoman" -> "Diana of Themyscira"
+        "flash" -> "Barry Allen"
+        "greenlantern" -> "Hal Jordan"
+        "aquaman" -> "Arthur Curry"
+        "harley" -> "Harleen Quinzel"
+        "nightwing" -> "Dick Grayson"
+        "greenarrow" -> "Oliver Queen"
+        "catwoman" -> "Selina Kyle"
+        "spawn" -> "Al Simmons"
+        "invincible" -> "Mark Grayson"
+        "judgedredd" -> "Joseph Dredd"
+        else -> null
+    })?.takeUnless { it.equals(displayName, ignoreCase = true) }

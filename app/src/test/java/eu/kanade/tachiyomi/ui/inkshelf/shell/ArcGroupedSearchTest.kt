@@ -49,6 +49,18 @@ class ArcGroupedSearchTest {
     }
 
     @Test
+    fun compactCharacterHeaderDoesNotInventGuidesOrUncertainIdentities() {
+        assertEquals("Bruce Wayne", arcCharacterCanonicalName("batman", "Batman"))
+        assertEquals("Gwen Stacy", arcCharacterCanonicalName("spidergwen", "Spider-Gwen"))
+        assertEquals("Peter Parker", arcCharacterCanonicalName("spiderman", "Spider-Man"))
+        assertEquals(null, arcCharacterCanonicalName("joker", "Joker"))
+        assertEquals(null, arcCharacterCanonicalName("milesmorales", "Miles Morales"))
+        for (id in listOf("batman", "spidergwen", "joker", "milesmorales")) {
+            assertEquals(null, ArcCharacterGuides.forCharacter(id))
+        }
+    }
+
+    @Test
     fun characterAboutAttributionDoesNotRepeatTheSource() {
         assertEquals("Metron · Marvel", ArcCharacterGuides.attribution("Marvel · Metron · Marvel", true))
         assertEquals("Marvel", ArcCharacterGuides.attribution("Marvel", false))
