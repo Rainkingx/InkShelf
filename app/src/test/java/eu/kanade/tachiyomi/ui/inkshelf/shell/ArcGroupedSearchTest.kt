@@ -6,6 +6,12 @@ import org.junit.Test
 
 class ArcGroupedSearchTest {
     @Test
+    fun clearingPortraitResultsReturnsToTheCharactersCategory() {
+        assertEquals(ArcSearchTab.CHARACTERS, arcSearchTabAfterClearing(fromCharacterCategory = true))
+        assertEquals(ArcSearchTab.ALL, arcSearchTabAfterClearing(fromCharacterCategory = false))
+    }
+
+    @Test
     fun landingCharacterCircleKeepsTheExactRosterIdentity() {
         assertEquals(listOf("spidergwen"), arcSearchCharacters("Spider-Gwen", "spidergwen").map { it.id })
         assertEquals(listOf("spiderman"), arcSearchCharacters("Spider-Man", "spiderman").map { it.id })

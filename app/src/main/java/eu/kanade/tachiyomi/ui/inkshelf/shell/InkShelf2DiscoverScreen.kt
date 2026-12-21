@@ -108,6 +108,9 @@ private fun ArcDiscoverSearchLauncher(modifier: Modifier, onOpen: () -> Unit) {
 }
 
 /** Keep matching guides within reach; otherwise show a short two-by-two Series preview. */
+internal fun arcSearchTabAfterClearing(fromCharacterCategory: Boolean): ArcSearchTab =
+    if (fromCharacterCategory) ArcSearchTab.CHARACTERS else ArcSearchTab.ALL
+
 internal fun <T> arcAllSeriesPreviewRows(series: List<T>, matchingGuides: List<ArcSearchGuideCard>): List<List<T>> =
     if (matchingGuides.isEmpty()) series.take(4).chunked(2) else emptyList()
 
@@ -221,7 +224,7 @@ internal fun InkShelf2DiscoverScreen(
         focusManager.clearFocus()
         keyboard?.hide()
     }
-    fun browseLandingCharacter(id: String) {
+    fun browseCategoryCharacter(id: String) {
         val character = ArcCharacters.characters.firstOrNull { it.id == id } ?: return
         landingCharacterId = id
         resultTab = ArcSearchTab.ALL
@@ -230,8 +233,8 @@ internal fun InkShelf2DiscoverScreen(
     }
 
     fun clearSearchQuery() {
+        resultTab = arcSearchTabAfterClearing(fromCharacterCategory = landingCharacterId != null)
         landingCharacterId = null
-        resultTab = ArcSearchTab.ALL
         query = ""
         activeQuery = ""
         found = null
@@ -661,9 +664,12 @@ internal fun InkShelf2DiscoverScreen(
                         InkShelf2SearchField(
                             value = query,
                             onValueChange = {
-                                if (query.isBlank() || it.isBlank()) resultTab = ArcSearchTab.ALL
-                                if (it.isBlank()) landingCharacterId = null
-                                query = it
+                                if (it.isBlank()) {
+                                    clearSearchQuery()
+                                } else {
+                                    if (query.isBlank()) resultTab = ArcSearchTab.ALL
+                                    query = it
+                                }
                             },
                             placeholderText = if (guideIssueTarget == null) "Search comics, characters, events…" else "Search all comic sources",
                             onSearch = {
@@ -1153,10 +1159,6 @@ internal fun InkShelf2DiscoverScreen(
             }
             when (resultTab) {
                 ArcSearchTab.ALL, ArcSearchTab.SERIES -> {
-                    item(key = "arc-explore-characters") {
-                        DiscoverSeeAllHeading("Characters") { selectResultTab(ArcSearchTab.CHARACTERS) }
-                        ArcSearchPortraitShelf(ArcCharacters.dailyCharacters(), ::browseLandingCharacter)
-                    }
                     item(key = "arc-explore-categories") {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             InkShelf2SectionHeading("Browse", onClick = null)
@@ -1180,7 +1182,7 @@ internal fun InkShelf2DiscoverScreen(
                     }
                 }
                 ArcSearchTab.CHARACTERS -> items(browseCharacters.chunked(3), key = { "browse:" + it.first().id }) { row ->
-                    ArcSearchGridRow(row, 3) { person, modifier -> ArcSearchPortraitCard(person, modifier, onSearchCharacter) }
+                    ArcSearchGridRow(row, 3) { person, modifier -> ArcSearchPortraitCard(person, modifier, ::browseCategoryCharacter) }
                 }
                 ArcSearchTab.GUIDES -> {
                     if (browseGuides.isEmpty()) item(key = "arc-browse-no-guides") {
