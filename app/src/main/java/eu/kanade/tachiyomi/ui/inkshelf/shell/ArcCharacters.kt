@@ -64,15 +64,16 @@ internal object ArcCharacters {
     data class PopularPick(
         val id: String, val label: String, val series: String, val year: Int, val number: String,
         val aliases: List<String> = emptyList(), val featuringPath: String? = null,
+        val featureSeries: Boolean = false,
     )
     data class VerifiedPick(val pick: PopularPick, val resolved: InkShelf2GuideAutoReader.Resolved, val cover: String?)
     private val wolverinePicks = listOf(
-        PopularPick("solo82", "Wolverine", "Wolverine", 1982, "1"),
+        PopularPick("solo82", "Wolverine", "Wolverine", 1982, "1", featureSeries = true),
         PopularPick("solo88", "Wolverine", "Wolverine", 1988, "1"),
         PopularPick("weaponx", "Weapon X", "Marvel Comics Presents", 1988, "72"),
         PopularPick("xmen91", "X-Men", "X-Men", 1991, "1"),
-        PopularPick("origin", "Origin", "Origin", 2001, "1", listOf("Wolverine: Origin", "Origin: The True Story of Wolverine")),
-        PopularPick("oldman", "Old Man Logan", "Old Man Logan", 2016, "1"),
+        PopularPick("origin", "Origin", "Origin", 2001, "1", listOf("Wolverine: Origin", "Origin: The True Story of Wolverine"), featureSeries = true),
+        PopularPick("oldman", "Old Man Logan", "Old Man Logan", 2016, "1", featureSeries = true),
         PopularPick("solo20", "Wolverine", "Wolverine", 2020, "1"),
         PopularPick("uncanny", "Days of Future Past", "Uncanny X-Men", 1963, "141", listOf("The Uncanny X-Men", "X-Men")),
         PopularPick("death", "Death of Wolverine", "Death of Wolverine", 2014, "1"),
@@ -90,9 +91,9 @@ internal object ArcCharacters {
     )
 
     private val doomPicks = listOf(
-        PopularPick("doomsolo", "Doctor Doom", "Doctor Doom", 2019, "1"),
-        PopularPick("books", "Books of Doom", "Books of Doom", 2005, "1"),
-        PopularPick("oneworld", "One World Under Doom", "One World Under Doom", 2025, "1"),
+        PopularPick("doomsolo", "Doctor Doom", "Doctor Doom", 2019, "1", featureSeries = true),
+        PopularPick("books", "Books of Doom", "Books of Doom", 2005, "1", featureSeries = true),
+        PopularPick("oneworld", "One World Under Doom", "One World Under Doom", 2025, "1", featureSeries = true),
         PopularPick("secret15", "Secret Wars", "Secret Wars", 2015, "1"),
         PopularPick("infamous", "Infamous Iron Man", "Infamous Iron Man", 2016, "1"),
         PopularPick("doomwar", "Doomwar", "Doomwar", 2010, "1"),

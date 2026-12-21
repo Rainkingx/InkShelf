@@ -6,14 +6,20 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.supervisorScope
 
 /** A small subset of the existing character profile picks, not a separate catalogue. */
-internal fun ArcCharacters.Character.featuringPicks() = popular.filter { it.featuringPath != null }.take(3)
+internal fun ArcCharacters.Character.featuringPicks() = popular.filter { it.featureSeries || it.featuringPath != null }.take(3)
 
-internal fun arcFeaturingCharacter(query: String, matches: List<ArcCharacters.Character>): ArcCharacters.Character? =
-    matches.firstOrNull { character ->
-        character.featuringPicks().isNotEmpty() &&
-            listOfNotNull(character.name, arcCharacterCanonicalName(character.id, character.name))
-                .any { arcSearchMatch(query, it) == 100 }
+internal fun arcFeaturingCharacter(query: String, matches: List<ArcCharacters.Character>): ArcCharacters.Character? {
+    // Prefer the roster's explicit display/identity match (e.g. Peter is
+    // labelled Spider-Man). Otherwise require an unambiguous whole alias.
+    val identities = matches.filter { character ->
+        listOfNotNull(character.name, arcCharacterCanonicalName(character.id, character.name))
+            .any { arcSearchMatch(query, it) == 100 }
     }
+    val character = if (identities.isNotEmpty()) identities.singleOrNull() else matches.filter {
+        (it.exactNames + it.aliases.split('·') + it.query).any { alias -> arcSearchMatch(query, alias) == 100 }
+    }.singleOrNull()
+    return character?.takeIf { it.featuringPicks().isNotEmpty() }
+}
 
 private fun arcFeaturingNames(pick: ArcCharacters.PopularPick): Set<String> =
     (listOf(pick.series) + pick.aliases).map(InkShelf2GuideAutoMatch::key).toSet()

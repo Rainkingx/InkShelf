@@ -76,7 +76,8 @@ internal fun arcSearchSourceQuery(query: String): String =
 internal fun arcSearchCharacters(query: String): List<ArcCharacters.Character> =
     ArcCharacters.characters.mapNotNull { character ->
         val primary = arcSearchMatch(query, character.name)
-        val alias = (character.exactNames + character.aliases.split('·') + character.query)
+        val alias = (character.exactNames + character.aliases.split('·') + character.query +
+            listOfNotNull(arcCharacterCanonicalName(character.id, character.name)))
             .maxOfOrNull { arcSearchMatch(query, it) } ?: 0
         val related = if (arcSearchKey(query) == "spider man" &&
             character.id in setOf("milesmorales", "spidergwen")) 65 else

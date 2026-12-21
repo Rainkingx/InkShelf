@@ -60,17 +60,47 @@ class ArcGroupedSearchTest {
     }
 
     @Test
-    fun featuringPilotUsesTheSameRosterForHeroAndCivilianNames() {
+    fun featuringUsesTheSameRosterForHeroAndCivilianNames() {
         for ((query, expected) in mapOf("Batman" to "batman", "Bruce Wayne" to "batman",
-            "Peter Parker" to "spiderman", "Spider-Man" to "spiderman", "Spider Man" to "spiderman")) {
+            "Peter Parker" to "spiderman", "Spider-Man" to "spiderman", "Spider Man" to "spiderman",
+            "Miles Morales" to "milesmorales", "Ghost-Spider" to "spidergwen",
+            "Clark Kent" to "superman", "Stephen Strange" to "strange")) {
             val hero = requireNotNull(arcFeaturingCharacter(query, arcSearchCharacters(query)))
             assertEquals(expected, hero.id)
             assertTrue(ArcCharacters.characters.any { it === hero })
             assertEquals(3, hero.featuringPicks().size)
         }
-        for (query in listOf("Miles Morales", "Spider-Gwen", "Batman Year One", "Iron Man")) {
+        for (query in listOf("Batman Year One", "Robin", "Spider", "anything else")) {
             assertEquals(null, arcFeaturingCharacter(query, arcSearchCharacters(query)))
         }
+    }
+
+    @Test
+    fun rosterHasCuratedDistinctSeriesForEveryCharacterAndDoesNotPadLimitedCatalogues() {
+        val roster = ArcCharacters.characters
+        assertEquals(32, roster.size)
+        for (character in roster) {
+            val expected = when (character.id) {
+                "invincible" -> 1
+                "savagedragon" -> 2
+                else -> 3
+            }
+            val picks = character.featuringPicks()
+            assertEquals(character.id, expected, picks.size)
+            assertEquals(expected, picks.map { InkShelf2GuideAutoMatch.key(it.series) to it.year }.toSet().size)
+            assertTrue(picks.all { it.year >= 1900 && it.series.isNotBlank() && it in character.popular })
+            assertEquals(character.id, arcFeaturingCharacter(character.name, arcSearchCharacters(character.name))?.id)
+        }
+        assertEquals(93, roster.sumOf { it.featuringPicks().size })
+    }
+
+    @Test
+    fun sharedAliasesDoNotGuessAnIdentityOrTurnAnExactTitleSearchIntoFeaturing() {
+        val roster = ArcCharacters.characters
+        val bruce = roster.first { it.id == "batman" }.copy(aliases = "Shared Alias")
+        val peter = roster.first { it.id == "spiderman" }.copy(aliases = "Shared Alias")
+        assertEquals(null, arcFeaturingCharacter("Shared Alias", listOf(bruce, peter)))
+        assertEquals("batman", arcFeaturingCharacter("Batman", listOf(bruce, peter))?.id)
     }
 
     @Test
