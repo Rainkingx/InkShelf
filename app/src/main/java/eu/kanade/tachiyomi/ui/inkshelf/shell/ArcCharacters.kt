@@ -147,6 +147,9 @@ internal object ArcCharacters {
     // Exact, public publisher-hosted portrait fallback, used when the manifest has no portrait.
     fun curatedPortrait(id: String): String? = when (id) {
         "batman" -> "https://static.dc.com/dc/files/default_images/Char_Thumb_Batman_20190116_5c3fc4b40fae42.85141247.jpg?w=640"
+        "superman" -> "https://static.dc.com/dc/files/default_images/Char_Thumb_Superman_5c3fc2758f6984.90100206.jpg?w=640"
+        "wonderwoman" -> "https://static.dc.com/dc/files/default_images/Char_Thumb_WonderWoman_20190116_5c3fc6aa51d064.76155401.jpg?w=640"
+        "aquaman" -> "https://static.dc.com/dc/files/default_images/Char_Thumb_Aquaman_5c411a95e70ff5.50429372.jpg?w=640"
         else -> null
     }
 
