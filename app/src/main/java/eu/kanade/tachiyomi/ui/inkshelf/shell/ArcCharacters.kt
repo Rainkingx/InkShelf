@@ -337,7 +337,7 @@ internal object ArcCharacters {
 /** Public editorial portrait catalogue, independent of Metron credentials. */
 internal object ArcRemotePortraits {
     private const val BASE = "https://raw.githubusercontent.com/Rainkingx/Arc-artwork-/main/"
-    private const val TTL = 6 * 60 * 60 * 1000L
+    private const val TTL = 15 * 60 * 1000L
     private val mutex = Mutex()
     private var lastAttempt = 0L
     private var manifest: JSONObject? = null
