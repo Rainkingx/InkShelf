@@ -347,6 +347,38 @@ internal object ArcCharacters {
 internal object ArcRemotePortraits {
     private const val BASE = "https://raw.githubusercontent.com/Rainkingx/Arc-artwork-/main/"
     private const val TTL = 15 * 60 * 1000L
+
+    // Exact, verified public character records only. No profile scraping,
+    // sign-in, cookies or remotely supplied provider paths.
+    private const val PROVIDER_BASE = "https://batcave.biz/uploads/characters/"
+    private val providerPortraitIds = mapOf(
+        "nightwing" to 384,
+        "ironman" to 215,
+        "hulk" to 757,
+        "thor" to 758,
+        "punisher" to 263,
+        "joker" to 390,
+        "deadpool" to 4486,
+        "strange" to 216,
+        "daredevil" to 16886,
+        "harley" to 386,
+        "catwoman" to 388,
+        "flash" to 15662,
+        "greenarrow" to 3364,
+        "hellboy" to 3022,
+        "constantine" to 1448,
+        "judgedredd" to 20143,
+        "invincible" to 2827,
+        "savagedragon" to 2826,
+        "doom" to 227,
+    )
+    private val manifestFilename = Regex("[a-z0-9_-]+\\.webp")
+
+    internal fun resolvePortrait(id: String, manifestFile: String, version: Int): String? =
+        when {
+            version > 0 && manifestFilename.matches(manifestFile) -> BASE + manifestFile + "?v=" + version
+            else -> ArcCharacters.curatedPortrait(id) ?: providerPortraitIds[id]?.let { "$PROVIDER_BASE$it.webp" }
+        }
     private val mutex = Mutex()
     private var lastAttempt = 0L
     private var manifest: JSONObject? = null
@@ -399,11 +431,9 @@ internal object ArcRemotePortraits {
                     prefs.edit().putString("manifest", fresh.toString()).putLong("updated", now).apply()
                 }
             }
-            val obj = manifest ?: return@withLock ArcCharacters.curatedPortrait(id)
-            val file = obj.optJSONObject("characters")?.optString(id).orEmpty()
-            // Restrict the catalogue to portrait files in our own repository.
-            if (!file.matches(Regex("[a-z0-9_-]+\\.webp"))) return@withLock ArcCharacters.curatedPortrait(id)
-            BASE + file + "?v=" + obj.optInt("version")
+            val obj = manifest
+            val file = obj?.optJSONObject("characters")?.optString(id).orEmpty()
+            resolvePortrait(id, file, obj?.optInt("version") ?: 0)
         }
     }
 }

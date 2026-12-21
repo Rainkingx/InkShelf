@@ -78,6 +78,48 @@ class ArcGroupedSearchTest {
     }
 
     @Test
+    fun portraitsUseTheManifestThenOnlyVerifiedPublisherAndProviderFallbacks() {
+        val editorialIds = setOf("captainamerica", "greenlantern", "scarletwitch", "spawn", "witchblade",
+            "wolverine", "spiderman", "milesmorales", "spidergwen")
+        val dcIds = setOf("batman", "superman", "wonderwoman", "aquaman")
+        val expected = mapOf(
+            "nightwing" to 384,
+            "ironman" to 215,
+            "hulk" to 757,
+            "thor" to 758,
+            "punisher" to 263,
+            "joker" to 390,
+            "deadpool" to 4486,
+            "strange" to 216,
+            "daredevil" to 16886,
+            "harley" to 386,
+            "catwoman" to 388,
+            "flash" to 15662,
+            "greenarrow" to 3364,
+            "hellboy" to 3022,
+            "constantine" to 1448,
+            "judgedredd" to 20143,
+            "invincible" to 2827,
+            "savagedragon" to 2826,
+            "doom" to 227,
+        )
+        assertEquals(ArcCharacters.characters.map { it.id }.toSet(), editorialIds + dcIds + expected.keys)
+        assertEquals(32, editorialIds.size + dcIds.size + expected.size)
+        for ((id, providerId) in expected) {
+            assertEquals("https://batcave.biz/uploads/characters/$providerId.webp",
+                ArcRemotePortraits.resolvePortrait(id, "", 0))
+        }
+        for (id in dcIds) {
+            assertEquals(ArcCharacters.curatedPortrait(id), ArcRemotePortraits.resolvePortrait(id, "", 0))
+        }
+        assertEquals("https://raw.githubusercontent.com/Rainkingx/Arc-artwork-/main/official.webp?v=8",
+            ArcRemotePortraits.resolvePortrait("ironman", "official.webp", 8))
+        assertEquals("https://batcave.biz/uploads/characters/215.webp",
+            ArcRemotePortraits.resolvePortrait("ironman", "../unsafe.webp", 8))
+        assertEquals(null, ArcRemotePortraits.resolvePortrait("unlisted", "", 0))
+    }
+
+    @Test
     fun characterAboutAttributionDoesNotRepeatTheSource() {
         assertEquals("Metron · Marvel", ArcCharacterGuides.attribution("Marvel · Metron · Marvel", true))
         assertEquals("Marvel", ArcCharacterGuides.attribution("Marvel", false))
