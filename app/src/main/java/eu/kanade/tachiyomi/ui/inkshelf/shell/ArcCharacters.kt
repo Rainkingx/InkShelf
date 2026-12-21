@@ -144,6 +144,12 @@ internal object ArcCharacters {
             if (group.isEmpty()) null else group[Math.floorMod(day, group.size.toLong()).toInt()]
         }
 
+    // Exact, public publisher-hosted portrait fallback, used when the manifest has no portrait.
+    fun curatedPortrait(id: String): String? = when (id) {
+        "batman" -> "https://static.dc.com/dc/files/default_images/Char_Thumb_Batman_20190116_5c3fc4b40fae42.85141247.jpg?w=640"
+        else -> null
+    }
+
     private val artworkRequests = kotlinx.coroutines.sync.Semaphore(2)
 
     suspend fun cardProfile(context: Context, character: Character): Profile? {
@@ -390,10 +396,10 @@ internal object ArcRemotePortraits {
                     prefs.edit().putString("manifest", fresh.toString()).putLong("updated", now).apply()
                 }
             }
-            val obj = manifest ?: return@withLock null
+            val obj = manifest ?: return@withLock ArcCharacters.curatedPortrait(id)
             val file = obj.optJSONObject("characters")?.optString(id).orEmpty()
             // Restrict the catalogue to portrait files in our own repository.
-            if (!file.matches(Regex("[a-z0-9_-]+\\.webp"))) return@withLock null
+            if (!file.matches(Regex("[a-z0-9_-]+\\.webp"))) return@withLock ArcCharacters.curatedPortrait(id)
             BASE + file + "?v=" + obj.optInt("version")
         }
     }
@@ -753,6 +759,9 @@ internal fun ArcCharacterProfile(
                     Text("READING GUIDE", color = InkShelf2Colors.AccentLight, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     Text("Start here: ${readingGuide.entries.size} essential issues", color = InkShelf2Colors.Text,
                         fontWeight = FontWeight.Bold, fontSize = 21.sp)
+                    readingGuide.intro?.let {
+                        Text(it, color = InkShelf2Colors.Muted, fontSize = 13.sp)
+                    }
                 }
             }
             items(readingGuide.entries, key = { "character-guide-issue:${it.issue.id}" }) { entry ->

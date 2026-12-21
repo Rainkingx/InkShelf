@@ -45,7 +45,6 @@ class ArcGroupedSearchTest {
         assertEquals(guide.name, tile.title)
         assertEquals(guide.characterId, tile.characterId)
         assertEquals(null, tile.guideId)
-        assertTrue(arcSearchGuides("Miles Morales", emptyList(), emptyList()).isEmpty())
     }
 
     @Test
@@ -55,8 +54,26 @@ class ArcGroupedSearchTest {
         assertEquals("Peter Parker", arcCharacterCanonicalName("spiderman", "Spider-Man"))
         assertEquals(null, arcCharacterCanonicalName("joker", "Joker"))
         assertEquals(null, arcCharacterCanonicalName("milesmorales", "Miles Morales"))
-        for (id in listOf("batman", "spidergwen", "joker", "milesmorales")) {
+        for (id in listOf("joker", "doom", "ironman")) {
             assertEquals(null, ArcCharacterGuides.forCharacter(id))
+        }
+    }
+
+    @Test
+    fun starterBatchUsesExactEditionsAndOneGuidePerCharacter() {
+        val guides = ArcCharacterGuides.all
+        assertEquals(4, guides.map { it.characterId }.toSet().size)
+        val issues = guides.flatMap { guide -> guide.entries.map { it.issue } }
+        assertEquals(issues.size, issues.map { it.id }.toSet().size)
+        val batman = requireNotNull(ArcCharacterGuides.forCharacter("batman"))
+        assertEquals("Batman: Year One", batman.name)
+        assertEquals(listOf("404", "405", "406", "407"), batman.entries.map { it.issue.number })
+        assertTrue(batman.entries.all { it.issue.series == "Batman" && it.issue.yearBegan == 1940 })
+        assertEquals(listOf(2011, 2014, 2018), ArcCharacterGuides.forCharacter("milesmorales")?.entries?.map { it.issue.yearBegan })
+        assertEquals(listOf("2", "9", "1"), ArcCharacterGuides.forCharacter("spidergwen")?.entries?.map { it.issue.number })
+        for ((query, id) in mapOf("Batman" to "batman", "Batman Year One" to "batman", "Bruce Wayne" to "batman",
+            "Miles Morales" to "milesmorales", "Spider-Gwen" to "spidergwen", "Ghost-Spider" to "spidergwen")) {
+            assertEquals(id, arcSearchGuides(query, emptyList(), emptyList()).single().characterId)
         }
     }
 

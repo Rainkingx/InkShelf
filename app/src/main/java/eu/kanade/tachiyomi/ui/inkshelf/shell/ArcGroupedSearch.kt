@@ -94,6 +94,7 @@ internal data class ArcSearchGuideCard(
     val spotlightId: String? = null,
     val characterId: String? = null,
     val eventGuide: InkShelf2Guide? = null,
+    val matchTerms: List<String> = emptyList(),
 )
 
 internal fun arcSearchGuideScore(query: String, title: String): Int {
@@ -111,7 +112,8 @@ internal fun arcSearchGuides(query: String, guides: List<InkShelf2Guide>,
     spotlights: List<InkShelf2Spotlight.Event>): List<ArcSearchGuideCard> {
     val characterGuides = ArcCharacterGuides.all.map { guide ->
         ArcSearchGuideCard("character-guide:${guide.characterId}", guide.name, guide.artwork,
-            "Reading Guide · ${guide.entries.size} issues", characterId = guide.characterId)
+            "Reading Guide · ${guide.entries.size} issues", characterId = guide.characterId,
+            matchTerms = listOf(guide.canonicalName) + if (guide.characterId == "spidergwen") listOf("Ghost-Spider", "Ghost Spider") else emptyList())
     }
     val cards = characterGuides + guides.map { guide ->
         ArcSearchGuideCard("guide:${guide.id}", guide.name,
@@ -124,7 +126,7 @@ internal fun arcSearchGuides(query: String, guides: List<InkShelf2Guide>,
     }
     if (query.isBlank()) return cards.distinctBy { arcSearchKey(it.title) }
     return cards.mapNotNull {
-        val score = arcSearchGuideScore(query, it.title)
+        val score = maxOf(arcSearchGuideScore(query, it.title), it.matchTerms.maxOfOrNull { term -> arcSearchMatch(query, term) } ?: 0)
         if (score > 0) it to score else null
     }.sortedByDescending { it.second }.map { it.first }.distinctBy { arcSearchKey(it.title) }
 }
