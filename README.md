@@ -1,5 +1,7 @@
 # ARC — Archive. Read. Collect.
-[![Download ARC](https://img.shields.io/badge/Download-ARC_APK-7C4DFF?style=for-the-badge&logo=android)](https://github.com/Rainkingx/InkShelf/releases)
+[![Download ARC for Android](https://img.shields.io/badge/Download_ARC-for_Android-7C4DFF?style=for-the-badge&logo=android)](https://github.com/Rainkingx/InkShelf/releases/latest/download/InkShelf.apk)
+
+[What’s new](https://github.com/Rainkingx/InkShelf/releases/latest) · [All releases](https://github.com/Rainkingx/InkShelf/releases)
 
 **ARC (formerly InkShelf)** is an Android comic and manga reader built as a custom fork of [TachiyomiJ2K](https://github.com/Jays2Kings/tachiyomiJ2K).
 
@@ -24,7 +26,9 @@ ARC introduces a rebuilt Android interface with a shared header, bottom navigati
 
 ## Installation and updates
 
-The existing Android application ID, signing identity and update asset name remain unchanged for in-place upgrades. The public APK is available from [GitHub Releases](https://github.com/Rainkingx/InkShelf/releases). Check the release notes for the current stable version and any available prereleases.
+The existing Android application ID, signing identity and update asset name remain unchanged for in-place upgrades. [Download the latest stable ARC APK](https://github.com/Rainkingx/InkShelf/releases/latest/download/InkShelf.apk) on your Android device, then open `InkShelf.apk` to install it. In your Library, tap a comic cover to open its details or tap **⋯** for actions.
+
+See [what’s new](https://github.com/Rainkingx/InkShelf/releases/latest) or browse [older releases and prereleases](https://github.com/Rainkingx/InkShelf/releases).
 
 Before switching from an existing installation, export a backup. Development builds and public releases use different Android package IDs; a development APK cannot be upgraded in place by the public APK. Restore a backup in the new installation and check your library before removing the old app. Downloaded files and extension settings may need separate migration.
 
