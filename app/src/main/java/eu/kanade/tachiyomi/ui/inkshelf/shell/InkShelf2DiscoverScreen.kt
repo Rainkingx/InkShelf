@@ -1428,6 +1428,12 @@ internal fun InkShelf2DiscoverScreen(
                     DiscoverPersonalShelf(personalPreview, onOpen)
                 }
             }
+            item(key = "trending-shelf") {
+                DiscoverSeeAllHeading("Trending Now", onClick = { onSeeAll("Trending Right Now") })
+                Spacer(Modifier.height(7.dp))
+                if (trendingPreview.isEmpty() && refreshingDiscover) InkShelf2SkeletonShelf()
+                else DiscoverRankedTrendingShelf(trendingPreview, onOpen)
+            }
             if (acclaimed != null) {
                 item(key = "critically-acclaimed") {
                     DiscoverSeeAllHeading("Critically Acclaimed", onClick = { onSeeAll("Critically Acclaimed") })
@@ -1441,12 +1447,6 @@ internal fun InkShelf2DiscoverScreen(
                     Spacer(Modifier.height(7.dp))
                     DiscoverShelf(hiddenPreview, onOpen)
                 }
-            }
-            item(key = "trending-shelf") {
-                DiscoverSeeAllHeading("Trending Now", onClick = { onSeeAll("Trending Right Now") })
-                Spacer(Modifier.height(7.dp))
-                if (trendingPreview.isEmpty() && refreshingDiscover) InkShelf2SkeletonShelf()
-                else DiscoverRankedTrendingShelf(trendingPreview, onOpen)
             }
         }
         item { Spacer(Modifier.height(6.dp)) }
