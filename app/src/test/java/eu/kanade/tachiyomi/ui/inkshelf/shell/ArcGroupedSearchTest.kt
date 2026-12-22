@@ -6,6 +6,20 @@ import org.junit.Test
 
 class ArcGroupedSearchTest {
     @Test
+    fun releaseBadgesRequireExactEditionAndRecentStoreDate() {
+        val today = java.time.LocalDate.of(2026, 12, 22)
+        val first = InkShelf2ReleaseRadar.Issue(1, "Example Comic", 2026, "1", today.minusDays(2))
+        val next = first.copy(id = 2, number = "4", date = today)
+        assertEquals("New Series", InkShelf2ReleaseRadar.releaseBadge("Example Comic (2026-)", listOf(first, next), today))
+        assertEquals("New This Week", InkShelf2ReleaseRadar.releaseBadge("Example Comic (2026-)", listOf(next), today))
+        assertEquals(null, InkShelf2ReleaseRadar.releaseBadge("Example Comic (2025)", listOf(first), today))
+        assertEquals("New This Week", InkShelf2ReleaseRadar.releaseBadge("Example Comic (1980)", listOf(first.copy(year = 1980)), today))
+        assertEquals(null, InkShelf2ReleaseRadar.releaseBadge("Example Comic", listOf(first), today))
+        assertEquals(null, InkShelf2ReleaseRadar.releaseBadge("Example Comic (2026)", listOf(first.copy(date = today.minusDays(7))), today))
+        assertEquals(null, InkShelf2ReleaseRadar.releaseBadge("Example Comic (2026)", listOf(first.copy(date = today.plusDays(1))), today))
+    }
+
+    @Test
     fun ordinaryTitleSearchDoesNotShowAnUnrelatedCharacterDirectory() {
         assertTrue(arcSearchCharacters("").isEmpty())
         assertTrue(arcSearchCharacters("The Walking Dead").isEmpty())

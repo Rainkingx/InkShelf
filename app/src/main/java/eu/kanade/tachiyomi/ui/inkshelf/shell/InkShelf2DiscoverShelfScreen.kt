@@ -172,6 +172,7 @@ internal fun InkShelf2DiscoverShelfScreen(
                 .distinctBy { it.title.trim().lowercase(Locale.ROOT) }
         }
     }
+    val releaseBadgeIssues = arcRememberReleaseBadges(title == "New This Week" && results.isNotEmpty())
     val gridState = rememberLazyGridState()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -321,6 +322,8 @@ internal fun InkShelf2DiscoverShelfScreen(
                             onClick = { onOpen(comic) },
                             width = null,
                             libraryShape = true,
+                            releaseBadge = if (title == "New This Week") InkShelf2ReleaseRadar.releaseBadge(
+                                comic.title, releaseBadgeIssues, java.time.LocalDate.now()) else null,
                         )
                         recommendationReasons["${comic.source}:${comic.url}"]
                             ?.takeIf(String::isNotBlank)

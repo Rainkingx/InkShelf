@@ -454,7 +454,6 @@ internal fun InkShelf2HomeScreen(
                             ComicCoverCard(
                                 item.manga,
                                 percent = item.progress,
-                                badgeText = "${(item.totalChapters - item.readChapters).coerceAtLeast(0)} unread",
                                 width = cardWidth,
                                 showTitle = false,
                                 libraryShape = true,
@@ -1499,6 +1498,7 @@ internal fun ComicCoverCard(
     width: androidx.compose.ui.unit.Dp? = 106.dp,
     showTitle: Boolean = true,
     libraryShape: Boolean = false,
+    releaseBadge: String? = null,
 ) {
     InkShelf2CoverCard(
         imageModel = manga,
@@ -1510,6 +1510,7 @@ internal fun ComicCoverCard(
         width = width,
         showTitle = showTitle,
         libraryShape = libraryShape,
+        releaseBadge = releaseBadge,
     )
 }
 
@@ -1524,6 +1525,7 @@ internal fun InkShelf2CoverCard(
     width: androidx.compose.ui.unit.Dp? = 106.dp,
     showTitle: Boolean = true,
     libraryShape: Boolean = false,
+    releaseBadge: String? = null,
 ) {
     Column(
         modifier = (if (width == null) Modifier.fillMaxWidth() else Modifier.width(width))
@@ -1565,6 +1567,20 @@ internal fun InkShelf2CoverCard(
                     color = InkShelf2Colors.Text,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
+                )
+            }
+            if (releaseBadge != null && percent == null && badgeText.isNullOrBlank()) {
+                val accent = InkShelf2Colors.Accent
+                Text(
+                    releaseBadge,
+                    modifier = Modifier.align(Alignment.BottomStart)
+                        .clip(RoundedCornerShape(topEnd = 5.dp))
+                        .background(accent).padding(horizontal = 6.dp, vertical = 3.dp),
+                    color = if (accent.luminance() > 0.179f) Color.Black else Color.White,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             if (percent != null) {

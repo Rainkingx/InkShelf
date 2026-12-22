@@ -535,6 +535,7 @@ internal fun InkShelf2DiscoverScreen(
             }
             DiscoverPreviews(newestCards, personalCards, acclaimedCards, hiddenCards, trendingCards, art)
         }
+    val releaseBadgeIssues = arcRememberReleaseBadges(newestPreview.isNotEmpty() && query.isBlank())
     val previewCurrentRuns = remember(newest, enabledSourceIds) {
         newest.filter { it.source in enabledSourceIds && it.url.isNotBlank() && !it.thumbnail_url.isNullOrBlank() }
             .filter { InkShelf2GuideEdition.titleKey(it.title).isNotBlank() }
@@ -1398,7 +1399,7 @@ internal fun InkShelf2DiscoverScreen(
                 DiscoverSeeAllHeading("New This Week", onClick = { onSeeAll("New This Week") })
                 Spacer(Modifier.height(7.dp))
                 if (newestPreview.isEmpty() && refreshingDiscover) InkShelf2SkeletonShelf()
-                else DiscoverShelf(newestPreview, onOpen)
+                else DiscoverShelf(newestPreview, onOpen, releaseBadgeIssues)
             }
             item(key = "recommended") {
                 DiscoverSeeAllHeading("Picks for You", onClick = { onSeeAll("Picks for You") })
@@ -1493,7 +1494,9 @@ private fun DiscoverSeeAllHeading(title: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun DiscoverShelf(comics: List<Manga>, onOpen: (Manga) -> Unit) {
+private fun DiscoverShelf(comics: List<Manga>, onOpen: (Manga) -> Unit,
+    releases: List<InkShelf2ReleaseRadar.Issue> = emptyList(),
+) {
     if (comics.isEmpty()) {
         InkShelf2EmptyShelf("No comics available in this shelf yet.")
         return
@@ -1506,11 +1509,22 @@ private fun DiscoverShelf(comics: List<Manga>, onOpen: (Manga) -> Unit) {
                 onClick = { onOpen(comic) },
                 width = coverWidth,
                 libraryShape = true,
+                releaseBadge = InkShelf2ReleaseRadar.releaseBadge(comic.title, releases, LocalDate.now()),
             )
         }
     }
 }
 
+/** Reuses the single date-window cache across Discover and its full shelf. */
+@Composable
+internal fun arcRememberReleaseBadges(active: Boolean): List<InkShelf2ReleaseRadar.Issue> {
+    val context = LocalContext.current
+    var issues by remember { mutableStateOf(emptyList<InkShelf2ReleaseRadar.Issue>()) }
+    LaunchedEffect(active) {
+        if (active) issues = InkShelf2ReleaseRadar.recentForBadges(context, allowRefresh = true)
+    }
+    return issues
+}
 
 /** Numbered positions in ARC's source-balanced trending feed, not a global sales chart. */
 @Composable

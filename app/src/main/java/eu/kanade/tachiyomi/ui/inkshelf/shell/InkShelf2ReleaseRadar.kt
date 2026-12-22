@@ -97,6 +97,54 @@ internal object InkShelf2ReleaseRadar {
         }
     }
 
+    /** The latest seven days, fetched once per eight hours only when browsing
+     * with Metron configured. Keep the existing upcoming Radar cache separate.
+     * A source upload timestamp is not a verified publication date. */
+    suspend fun recentForBadges(context: Context, allowRefresh: Boolean): List<Issue> = withContext(Dispatchers.IO) {
+        lock.withLock {
+            val today = LocalDate.now()
+            val p = prefs(context)
+            val key = "recent_release_badges_v1"
+            fun recent(): List<Issue> = runCatching {
+                val raw = p.getString(key, null) ?: return@runCatching emptyList()
+                parse(JSONArray(raw))
+            }.getOrDefault(emptyList())
+            val lastAttempt = p.getLong(key + "_attempt", 0L)
+            val now = System.currentTimeMillis()
+            if (allowRefresh && configured(context) && ArcMetronGate.canRequest(context) &&
+                InkShelfDataSaver.allowsAutomaticNetwork(context) &&
+                now - lastAttempt !in 0L until TimeUnit.HOURS.toMillis(8)) {
+                p.edit().putLong(key + "_attempt", now).apply()
+                try {
+                    val (rows, _) = InkShelfMetronCovers.fetchReleaseCalendar(
+                        context, today.minusDays(6).toString(), today.toString())
+                    val body = JSONArray()
+                    rows.forEach { body.put(it) }
+                    ArcSharedArtwork.rememberRows(context, body, now)
+                    p.edit().putString(key, body.toString()).apply()
+                } catch (cancel: CancellationException) {
+                    p.edit().putLong(key + "_attempt", lastAttempt).apply()
+                    throw cancel
+                } catch (_: Exception) {
+                    // Keep existing data; no per-cover retry or network loop.
+                }
+            }
+            (recent() + cached(context)?.issues.orEmpty())
+                .distinctBy { it.id }
+                .filter { it.date in today.minusDays(6)..today }
+        }
+    }
+
+    /** Only a confirmed issue #1 of this edition can be a new series. */
+    fun releaseBadge(title: String, issues: List<Issue>, today: LocalDate): String? {
+        val recentMatches = issues.filter { it.date in today.minusDays(6)..today && matches(it, title, strict = true) }
+        return when {
+            recentMatches.any { it.number.trim() == "1" && kotlin.math.abs(it.year - it.date.year) <= 1 } -> "New Series"
+            recentMatches.isNotEmpty() -> "New This Week"
+            else -> null
+        }
+    }
+
     /** Strict title AND edition matching for phone alerts; no guessing by title alone. */
     suspend fun notifyReleases(context: Context, calendar: Calendar) {
         if (!enabled(context) || !canNotify(context)) return
