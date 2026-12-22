@@ -716,53 +716,106 @@ internal fun InkShelf2DiscoverScreen(
                 }
             }
             val waiting = term.length >= 2 && (searching || activeQuery != term)
-            val pageable = sources.filter { it.id in morePages }
+            val pageable = sources.filter { it.id in morePages && (sourceFilter == null || it.id == sourceFilter) }
                 .sortedByDescending { it.name.contains("batcave", ignoreCase = true) }
-            if (term.length < 2) {
-                item(key = "arc-search-minimum") {
-                    InkShelf2EmptyShelf("Enter at least two characters to search.")
+            val matchingSeries = unifiedSeries.filter { result ->
+                (sourceFilter == null || result.manga.source == sourceFilter) &&
+                    (yearFilter == null || InkShelf2GuideEdition.year(result.manga.title) == yearFilter)
+            }
+            // Use the familiar release search summary, but only report results for the current query.
+            item(key = "arc-search-summary") {
+                Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    Text("Search Installed Sources", color = InkShelf2Colors.Text,
+                        fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(5.dp))
+                    when {
+                        sources.isEmpty() -> ArcEmptyAction(
+                            "No comic sources enabled",
+                            "Set up a source to find readable comics. Characters and guides can still match.",
+                            "Set Up Sources", onSetUpSources, modifier = Modifier,
+                        )
+                        term.length < 2 -> Text(
+                            "Enter at least 2 characters to search your extensions.",
+                            color = InkShelf2Colors.Muted, fontSize = 13.sp,
+                        )
+                        waiting && unifiedSeries.isEmpty() -> Row(verticalAlignment = Alignment.CenterVertically) {
+                            InkShelf2LoadingIndicator(
+                                modifier = Modifier.size(17.dp),
+                                color = InkShelf2Colors.AccentLight,
+                                strokeWidth = 2.dp,
+                            )
+                            Spacer(Modifier.width(9.dp))
+                            Text("Searching ${sources.size} comic sources…",
+                                color = InkShelf2Colors.Muted, fontSize = 12.sp)
+                        }
+                        error != null -> InkShelf2RetryCard(
+                            title = "Search unavailable", message = error.orEmpty(),
+                            onRetry = { searchRetry += 1 },
+                        )
+                        foundQuery == term && found != null -> {
+                            val result = found!!
+                            Text(
+                                "${unifiedSeries.size} comics from ${result.searchedSources - result.failedSources}" +
+                                    " of ${result.searchedSources} sources",
+                                color = InkShelf2Colors.Muted, fontSize = 12.sp,
+                            )
+                            if (result.failedSources > 0) {
+                                val allFailed = result.failedSources >= result.searchedSources
+                                InkShelf2RetryCard(
+                                    title = if (allFailed) "Sources unavailable" else "Some sources unavailable",
+                                    message = if (allFailed)
+                                        "None of your sources responded. Check your connection or source availability."
+                                    else "${result.failedSources} source(s) did not respond. Available results are shown below.",
+                                    onRetry = { searchRetry += 1 },
+                                )
+                            }
+                        }
+                    }
                 }
-            } else {
-                // One results page. Character portraits only appear when the typed query matches.
+            }
+            if (term.length >= 2) {
+                // Compact visual shortcuts replace the release text buttons, not the comics grid.
                 if (people.isNotEmpty()) item(key = "arc-search-character-shelf") {
                     InkShelf2SectionHeading("Characters", showSeeAll = false, onClick = null)
-                    ArcSearchPortraitShelf(people, onPerson)
-                }
-                val failed = if (foundQuery == term) found?.failedSources ?: 0 else 0
-                if (sources.isEmpty()) {
-                    item(key = "arc-search-source-setup") {
-                        ArcEmptyAction("No comic sources enabled",
-                            "Set up a source to find readable series. Characters and guides can still match.",
-                            "Set Up Sources", onSetUpSources)
-                    }
-                } else if (waiting && unifiedSeries.isEmpty()) {
-                    item(key = "arc-search-wait") { InkShelf2SkeletonShelf("Finding comics…") }
-                } else if (error != null || (foundQuery == term && found?.let { it.failedSources > 0 && it.failedSources >= it.searchedSources } == true)) {
-                    item(key = "arc-search-retry") {
-                        InkShelf2RetryCard("Sources unavailable", error ?: "Your comic sources did not respond.",
-                            onRetry = { searchRetry += 1 }, modifier = Modifier.padding(horizontal = 16.dp))
-                    }
-                }
-                if (unifiedSeries.isNotEmpty()) {
-                    item(key = "arc-search-comics-heading") {
-                        InkShelf2SectionHeading("Comics", showSeeAll = false, onClick = null)
-                    }
-                    if (failed > 0) item(key = "arc-search-partial") {
-                        InkShelf2TextAction("$failed source(s) missed · Retry", { searchRetry += 1 },
-                            modifier = Modifier.padding(horizontal = 16.dp))
-                    }
-                    items(unifiedSeries.chunked(2), key = { "comic:" + it.first().manga.source + ":" + it.first().manga.url }) { row ->
-                        ArcSearchGridRow(row, 2) { result, modifier -> ArcSearchSeriesCard(result, modifier, onSeries) }
+                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(people, key = { it.id }) { person ->
+                            ArcSearchPortraitCard(person, Modifier.width(76.dp), onPerson)
+                        }
                     }
                 }
                 if (guides.isNotEmpty()) item(key = "arc-search-guide-shelf") {
-                    InkShelf2SectionHeading("Events & Guides", showSeeAll = false, onClick = null)
+                    val heading = when {
+                        guides.all { it.subtitle == "Event" } -> "Events"
+                        guides.none { it.subtitle == "Event" } -> "Reading guides"
+                        else -> "Events & reading guides"
+                    }
+                    InkShelf2SectionHeading(heading, showSeeAll = false, onClick = null)
                     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(guides, key = { it.key }) { guide ->
-                            ArcSearchGuideTile(guide, Modifier.width(208.dp), onGuide)
+                            ArcSearchGuideTile(guide, Modifier.width(152.dp), onGuide)
                         }
                     }
+                }
+                if (unifiedSeries.isNotEmpty()) {
+                    item(key = "arc-search-filters") {
+                        ArcSearchFilters(
+                            results = unifiedSeries, source = sourceFilter, year = yearFilter,
+                            count = matchingSeries.size,
+                            onSource = { sourceFilter = it }, onYear = { yearFilter = it },
+                            onClear = { sourceFilter = null; yearFilter = null },
+                        )
+                    }
+                    if (matchingSeries.isEmpty()) item(key = "arc-search-filtered-empty") {
+                        ArcEmptyAction("No matching results", "Your search returned comics, but none match these filters.",
+                            "Clear Filters", { sourceFilter = null; yearFilter = null })
+                    }
+                    items(matchingSeries.chunked(3), key = { "comic:" + it.first().manga.source + ":" + it.first().manga.url }) { row ->
+                        ArcSearchGridRow(row, 3) { result, modifier -> ArcSearchSeriesCard(result, modifier, onSeries) }
+                    }
+                } else if (waiting && sources.isNotEmpty()) {
+                    item(key = "arc-search-wait") { InkShelf2SkeletonShelf("Finding comics…") }
                 }
                 if (foundQuery == term && pageable.isNotEmpty()) item(key = "arc-search-more") {
                     LazyRow(contentPadding = PaddingValues(horizontal = 12.dp)) {
