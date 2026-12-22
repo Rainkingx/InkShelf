@@ -535,6 +535,11 @@ internal fun InkShelf2DiscoverScreen(
             }
             DiscoverPreviews(newestCards, personalCards, acclaimedCards, hiddenCards, trendingCards, art)
         }
+    val previewCurrentRuns = remember(newest, enabledSourceIds) {
+        newest.filter { it.source in enabledSourceIds && it.url.isNotBlank() && !it.thumbnail_url.isNullOrBlank() }
+            .filter { InkShelf2GuideEdition.titleKey(it.title).isNotBlank() }
+            .distinctBy { InkShelf2GuideEdition.titleKey(it.title) }
+    }
     val dailySpotlightStore = remember(context) { ArcDiscoverSpotlightStore(context) }
     val spotlightPools = remember(newest) {
         mapOf(ArcDiscoverSpotlightRotation.Shelf.NEW_THIS_WEEK to newest)
@@ -1224,8 +1229,13 @@ internal fun InkShelf2DiscoverScreen(
             // Fixed item indices keep mock-up category shortcuts functional.
             item(key = "trending-hero") {
                 val christmas = christmasSpotlight
-                val daily = if (spotlightPreview) newest.firstOrNull()?.let {
-                    ArcDiscoverSpotlightStore.Card(ArcDiscoverSpotlightRotation.Shelf.NEW_THIS_WEEK, it)
+                // Preview only: use the editorial cycle to advance through the
+                // same kind of eligible titles as the live store, without
+                // modifying the saved daily rotation or repeating the lead comic.
+                val daily = if (spotlightPreview) {
+                    ArcDiscoverSpotlightRotation.editorialPick(previewCurrentRuns, editorialSlot.cycle)?.let {
+                        ArcDiscoverSpotlightStore.Card(ArcDiscoverSpotlightRotation.Shelf.NEW_THIS_WEEK, it)
+                    }
                 } else dailySpotlight
                 val category = editorialSlot.category
                 val creator = creatorSpotlight

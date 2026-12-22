@@ -88,14 +88,14 @@ class ArcGroupedSearchTest {
     }
 
     @Test
-    fun compactCharacterHeaderDoesNotInventGuidesOrUncertainIdentities() {
+    fun compactCharacterHeaderKeepsCanonicalIdentitiesAndAllGuides() {
         assertEquals("Bruce Wayne", arcCharacterCanonicalName("batman", "Batman"))
         assertEquals("Gwen Stacy", arcCharacterCanonicalName("spidergwen", "Spider-Gwen"))
         assertEquals("Peter Parker", arcCharacterCanonicalName("spiderman", "Spider-Man"))
         assertEquals(null, arcCharacterCanonicalName("joker", "Joker"))
         assertEquals(null, arcCharacterCanonicalName("milesmorales", "Miles Morales"))
         for (id in listOf("joker", "doom", "ironman")) {
-            assertEquals(null, ArcCharacterGuides.forCharacter(id))
+            assertTrue(ArcCharacterGuides.forCharacter(id)?.entries?.size == 5)
         }
     }
 
@@ -164,7 +164,20 @@ class ArcGroupedSearchTest {
     @Test
     fun starterBatchUsesExactEditionsAndOneGuidePerCharacter() {
         val guides = ArcCharacterGuides.all
-        assertEquals(4, guides.map { it.characterId }.toSet().size)
+        assertEquals(32, guides.size)
+        assertEquals(ArcCharacters.characters.map { it.id }.toSet(), guides.map { it.characterId }.toSet())
+        assertTrue(guides.all { !it.artwork.isNullOrBlank() && it.entries.isNotEmpty() })
+        val original = setOf("spiderman", "batman", "milesmorales", "spidergwen")
+        guides.filterNot { it.characterId in original }.forEach { guide ->
+            val character = ArcCharacters.characters.first { it.id == guide.characterId }
+            assertEquals(5, guide.entries.size)
+            assertEquals((1..5).toList(), guide.entries.map { it.issue.position })
+            assertTrue(guide.entries.all { entry ->
+                entry.reason.isNotBlank() && character.popular.any { pick ->
+                    pick.series == entry.issue.series && pick.year == entry.issue.yearBegan && pick.number == entry.issue.number
+                }
+            })
+        }
         val issues = guides.flatMap { guide -> guide.entries.map { it.issue } }
         assertEquals(issues.size, issues.map { it.id }.toSet().size)
         val batman = requireNotNull(ArcCharacterGuides.forCharacter("batman"))

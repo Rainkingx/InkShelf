@@ -114,4 +114,24 @@ class ArcDiscoverSpotlightRotationTest {
         assertEquals("#1–102", fantasticFour.issues)
         assertEquals("#48–50", galactus.issues)
     }
+
+    @Test
+    fun `current run preview advances through all seven eligible sample titles`() {
+        val start = LocalDate.of(2026, 12, 27)
+        val titles = listOf("Absolute Flash", "New Run A", "New Run B", "New Run C", "New Run D", "New Run E", "New Run F")
+        val picks = List(28) { ArcDiscoverSpotlightRotation.editorialSlot(start.plusDays(it.toLong())) }
+            .filter { it.category == ArcDiscoverSpotlightRotation.EditorialCategory.CURRENT_RUN }
+            .map { ArcDiscoverSpotlightRotation.editorialPick(titles, it.cycle) }
+        assertEquals(titles, picks)
+        assertEquals(1, picks.count { it == "Absolute Flash" })
+    }
+
+    @Test
+    fun `Sinestro Corps War looks up the specific collected crossover rather than the entire Green Lantern run`() {
+        val sinestro = ArcThemeSpotlights.all[1].series.single { it.id == "sinestro-war" }
+        assertEquals(InkShelf2Spotlight.Edition.VERIFIED, InkShelf2Spotlight.edition(sinestro, "Green Lantern: The Sinestro Corps War (2008)"))
+        assertEquals(InkShelf2Spotlight.Edition.CHECK_YEAR, InkShelf2Spotlight.edition(sinestro, "Green Lantern: Sinestro Corps War"))
+        assertEquals(InkShelf2Spotlight.Edition.DIFFERENT, InkShelf2Spotlight.edition(sinestro, "Green Lantern (2005)"))
+        assertEquals(InkShelf2Spotlight.Edition.DIFFERENT, InkShelf2Spotlight.edition(sinestro, "Green Lantern: The Sinestro Corps War Vol. 1 (2008)"))
+    }
 }
