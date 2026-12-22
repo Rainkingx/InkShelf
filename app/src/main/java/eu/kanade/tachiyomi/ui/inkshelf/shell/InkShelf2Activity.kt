@@ -1869,7 +1869,13 @@ class InkShelf2Activity : AppCompatActivity() {
                         },
                     )
                     selectedDiscoverShelf != null -> pageState.SaveableStateProvider("shelf:${selectedDiscoverShelf}") {
-                        InkShelf2DiscoverShelfScreen(
+                        val sharedTheme = ArcThemeSpotlights.forCollection(selectedDiscoverShelf)
+                        if (sharedTheme != null) {
+                            InkShelf2SpotlightEventScreen(event = sharedTheme, sources = enabledSources,
+                                padding = padding, onBack = { selectedDiscoverShelf = null }, onOpen = openComicDetails,
+                                additionalComics = curatedShelves.firstOrNull { it.title == selectedDiscoverShelf }?.comics.orEmpty(),
+                                additionalPager = curatedPager)
+                        } else InkShelf2DiscoverShelfScreen(
                         title = selectedDiscoverShelf!!,
                         comics = when (selectedDiscoverShelf) {
                             "New This Week" -> discover?.newest.orEmpty()

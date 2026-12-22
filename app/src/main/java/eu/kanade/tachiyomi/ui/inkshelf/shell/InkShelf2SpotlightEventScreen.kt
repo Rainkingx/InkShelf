@@ -38,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,6 +57,7 @@ import eu.kanade.tachiyomi.source.CatalogueSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -82,9 +84,12 @@ internal fun InkShelf2SpotlightEventScreen(
     padding: PaddingValues,
     onBack: () -> Unit,
     onOpen: (Manga) -> Unit,
+    additionalComics: List<Manga>? = null,
+    additionalPager: InkShelf2CuratedPager? = null,
 ) {
     BackHandler { onBack() }
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val engine = remember { InkShelf2SourcesEngine() }
     val preferred = InkShelf2Spotlight.preferredSource(sources)
     val sourceIds = sources.map { it.id }
@@ -176,6 +181,8 @@ internal fun InkShelf2SpotlightEventScreen(
 
     val related = InkShelf2Spotlight.related(event, relatedFeed.filterNot { it.isVideo })
     val themeCollection = event.id.startsWith("theme-")
+    val fromCollection = additionalComics != null
+    val extra = ArcThemeSpotlights.moreComics(event, additionalComics.orEmpty() + additionalPager?.comics.orEmpty())
     LazyColumn(
         modifier = Modifier.fillMaxSize().inkShelf2Atmosphere(),
         contentPadding = PaddingValues(
@@ -191,7 +198,7 @@ internal fun InkShelf2SpotlightEventScreen(
                         Icon(Icons.Outlined.ArrowBack, "Back to Discover",
                             tint = InkShelf2Colors.Text)
                     }
-                    Text("DISCOVER / SPOTLIGHT", color = InkShelf2Colors.AccentLight,
+                    Text(if (fromCollection) "DISCOVER / COLLECTIONS" else "DISCOVER / SPOTLIGHT", color = InkShelf2Colors.AccentLight,
                         fontWeight = FontWeight.Bold, fontSize = 11.sp)
                 }
                 Spacer(Modifier.height(8.dp))
@@ -413,6 +420,29 @@ internal fun InkShelf2SpotlightEventScreen(
                 ) {
                     Text("Try other enabled sources for missing series",
                         color = InkShelf2Colors.AccentLight)
+                }
+            }
+        }
+
+        // Keep the collection’s original source-backed entries and its optional
+        // additional search terms, after the exact spotlight picks.
+        if (fromCollection && (extra.isNotEmpty() || additionalPager?.hasMore == true)) {
+            item(key = "more-theme-comics") {
+                InkShelf2SectionHeading("More from your sources", showSeeAll = false, onClick = null)
+                if (extra.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    ArcComicCoverShelf(wideCoverWidth = 105.dp) { coverWidth ->
+                        items(extra, key = { "${it.source}:${it.url}" }) { comic ->
+                            ComicCoverCard(comic, onClick = { onOpen(comic) }, width = coverWidth, libraryShape = true)
+                        }
+                    }
+                }
+                if (additionalPager != null && additionalPager.hasMore) {
+                    TextButton(onClick = { scope.launch {
+                        additionalPager.loadNext(extra + matches.values.map { it.manga })
+                    } }, enabled = !additionalPager.loading, modifier = Modifier.padding(horizontal = 16.dp)) {
+                        Text(if (additionalPager.loading) "Checking sources…" else if (additionalPager.failed) "Retry" else "Find more comics", color = InkShelf2Colors.AccentLight)
+                    }
                 }
             }
         }

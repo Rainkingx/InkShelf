@@ -136,7 +136,11 @@ internal object InkShelf2DiscoverCuration {
             "Coda", "Kingdom Come", "Silver Surfer: Requiem", "Local Man"),
     )
 
-    fun seeAllSearchTerms(shelf: String): List<String> = seeAllTitles[shelf].orEmpty()
+    fun seeAllSearchTerms(shelf: String): List<String> {
+        val alreadyCurated = ArcThemeSpotlights.forCollection(shelf)?.series.orEmpty()
+            .flatMap { it.searchTerms }.map(InkShelf2GuideEdition::titleKey).toSet()
+        return seeAllTitles[shelf].orEmpty().filter { InkShelf2GuideEdition.titleKey(it) !in alreadyCurated }
+    }
     fun exactShelfMatch(comic: Manga, title: String): Boolean {
         val actual = titleKey(comic).replace(" and ", " ")
         return actual == normalized(title).replace(" and ", " ")
@@ -241,7 +245,9 @@ internal object InkShelf2DiscoverCuration {
         val collections = indexedCategories.mapNotNull { indexedCategory ->
             val comics = indexed.asSequence().filter(indexedCategory::matches)
                 .take(60).map { it.manga }.toList()
-            if (comics.isEmpty()) null
+            // Editorial theme entries are available even when the current
+            // cache contains zero titles; their source matching happens on open.
+            if (comics.isEmpty() && ArcThemeSpotlights.forCollection(indexedCategory.category.title) == null) null
             else Shelf(indexedCategory.category.title, indexedCategory.category.description, comics)
         }
         return featured + collections +

@@ -1366,16 +1366,19 @@ internal fun InkShelf2DiscoverScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         items(curated, key = { it.title }) { collection ->
+                            val theme = ArcThemeSpotlights.forCollection(collection.title)
+                            var themeArtFailed by remember(theme?.id, theme?.artworkUrl) { mutableStateOf(false) }
                             Box(
                                 modifier = Modifier.width(160.dp).height(112.dp)
                                     .clip(RoundedCornerShape(13.dp))
                                     .clickable { onSeeAll(collection.title) },
                             ) {
                                 AsyncImage(
-                                    model = collectionArt[collection.title],
+                                    model = theme?.artworkUrl?.takeUnless { themeArtFailed } ?: collectionArt[collection.title],
                                     contentDescription = null,
                                     modifier = Modifier.fillMaxSize(),
                                     contentScale = ContentScale.Crop,
+                                    onError = { themeArtFailed = true },
                                 )
                                 Box(
                                     modifier = Modifier.fillMaxSize().background(
@@ -1387,7 +1390,7 @@ internal fun InkShelf2DiscoverScreen(
                                 Column(modifier = Modifier.align(Alignment.BottomStart).padding(10.dp)) {
                                     Text(collection.title, color = InkShelf2Colors.Text, fontSize = 15.sp,
                                         fontWeight = FontWeight.Bold, maxLines = 2)
-                                    Text("${collection.comics.size} comics", color = InkShelf2Colors.AccentLight,
+                                    Text(theme?.let { "${it.series.size} reading picks" } ?: "${collection.comics.size} comics", color = InkShelf2Colors.AccentLight,
                                         fontSize = 10.sp)
                                 }
                             }

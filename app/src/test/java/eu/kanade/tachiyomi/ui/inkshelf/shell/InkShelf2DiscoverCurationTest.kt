@@ -30,6 +30,27 @@ class InkShelf2DiscoverCurationTest {
         assertEquals(listOf(recent, original, spider, tags), shelves.getValue("Browse All").comics)
     }
 
+    @Test fun themeCollectionsShareSpotlightPicksEvenWithEmptyCache() {
+        val shelves = InkShelf2DiscoverCuration.build(null, emptyList(), setOf(1L)).associateBy { it.title }
+        assertEquals(ArcThemeSpotlights.all.map { it.title }.toSet(), shelves.keys)
+        val cosmic = requireNotNull(ArcThemeSpotlights.forCollection("Cosmic Epics"))
+        assertEquals(14, cosmic.series.size)
+        assertTrue(shelves.getValue(cosmic.title).comics.isEmpty())
+        assertTrue(cosmic.series.any { it.id == "galactus-trilogy" })
+        assertEquals(null, ArcThemeSpotlights.forCollection("Marvel Universe"))
+        assertTrue(InkShelf2DiscoverCuration.seeAllSearchTerms("Cosmic Epics").none { it == "Annihilation" })
+    }
+
+    @Test fun keepsAdditionalDifferentEditionsWithoutDuplicateSpotlightPicks() {
+        val cosmic = requireNotNull(ArcThemeSpotlights.forCollection("Cosmic Epics"))
+        val original = comic("The Fantastic Four (1961)", "original")
+        val newRun = comic("Fantastic Four (1998)", "new")
+        val cosmicExtra = comic("Green Lantern (2005)", "lantern")
+        assertEquals(listOf(newRun, cosmicExtra), ArcThemeSpotlights.moreComics(cosmic, listOf(original, newRun, cosmicExtra)))
+        val horror = requireNotNull(ArcThemeSpotlights.forCollection("Horror"))
+        assertTrue(ArcThemeSpotlights.moreComics(horror, listOf(comic("Green Arrow (2023)", "arrow"))).isEmpty())
+    }
+
     @Test fun capsCollectionButPreservesBrowseAll() {
         val feed = (1..70).map { comic("Batman story $it", "bat-$it") }
         val discover = InkShelf2Engine.Discover(feed, emptyList(), emptyList(), emptyList())

@@ -1,5 +1,7 @@
 package eu.kanade.tachiyomi.ui.inkshelf.shell
 
+import eu.kanade.tachiyomi.data.database.models.Manga
+
 /**
  * Editorial selections for daily Discover themes. Publication records,
  * not synthetic Manga or claimed source availability. Details use the
@@ -10,6 +12,18 @@ internal object ArcThemeSpotlights {
         officialUrl: String, art: String, pulse: List<String>, series: List<InkShelf2Spotlight.Series>) =
         InkShelf2Spotlight.Event("theme-$id", title, "Editorial collection", label, summary,
             officialUrl, "2026-12-27", "2099-12-31", pulse, series, art)
+
+    fun forCollection(title: String?): InkShelf2Spotlight.Event? =
+        all.firstOrNull { it.title == title }
+
+    /** Spotlight picks are the shared editorial list. Keep different editions
+     * and existing related comics, but avoid showing the same pick twice. */
+    fun moreComics(collection: InkShelf2Spotlight.Event, comics: List<Manga>): List<Manga> =
+        comics.filter { comic ->
+            comic.url.isNotBlank() && comic.title.isNotBlank() && !comic.thumbnail_url.isNullOrBlank() &&
+                collection.series.none { InkShelf2Spotlight.edition(it, comic.title) != InkShelf2Spotlight.Edition.DIFFERENT } &&
+                !(collection.id == "theme-horror" && InkShelf2GuideEdition.titleKey(comic.title).contains("green arrow"))
+        }.distinctBy { InkShelf2ComicIdentity.editionKey(it).ifBlank { "${it.source}:${it.url}" } }
 
     val all = listOf(
         collection("horror", "Horror", "DARKNESS AWAITS",
