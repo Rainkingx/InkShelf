@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -69,6 +70,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -438,7 +440,8 @@ internal fun InkShelf2DiscoverScreen(
             val personalCards = previews.select(personalPicks.take(9), 9, { it.manga })
             val acclaimedCards = previews.select(acclaimed?.comics.orEmpty(), 12, { it })
             val hiddenCards = hiddenGems?.comics.orEmpty().take(12)
-            val trendingCards = previews.select(trending, 20, { it })
+            // Keep the source-balanced feed order for the numbered preview; never invent a global popularity ranking.
+            val trendingCards = previews.select(trending, 10, { it }, preserveOrder = true)
             val art = curated.associate { collection ->
                 collection.title to previews.select(collection.comics, 1, { it }).firstOrNull()
             }
@@ -1296,7 +1299,7 @@ internal fun InkShelf2DiscoverScreen(
                 DiscoverSeeAllHeading("Trending Now", onClick = { onSeeAll("Trending Right Now") })
                 Spacer(Modifier.height(7.dp))
                 if (trendingPreview.isEmpty() && refreshingDiscover) InkShelf2SkeletonShelf()
-                else DiscoverShelf(trendingPreview, onOpen)
+                else DiscoverRankedTrendingShelf(trendingPreview, onOpen)
             }
         }
         item { Spacer(Modifier.height(6.dp)) }
@@ -1365,6 +1368,76 @@ private fun DiscoverShelf(comics: List<Manga>, onOpen: (Manga) -> Unit) {
     }
 }
 
+
+/** Numbered positions in ARC's source-balanced trending feed, not a global sales chart. */
+@Composable
+private fun DiscoverRankedTrendingShelf(comics: List<Manga>, onOpen: (Manga) -> Unit) {
+    if (comics.isEmpty()) {
+        InkShelf2EmptyShelf("No comics available in this shelf yet.")
+        return
+    }
+    // Give the cover most of the slot, with the rank showing behind its lower left.
+    // Two complete cards and the start of the third indicate horizontal scrolling.
+    Text(
+        "Trending from your comic sources",
+        color = InkShelf2Colors.Muted, fontSize = 10.sp, lineHeight = 13.sp,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 3.dp),
+    )
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val slotWidth = ((maxWidth - 42.dp) / 2.15f).coerceIn(126.dp, 200.dp)
+        val coverWidth = slotWidth * 0.72f
+        val coverHeight = coverWidth / 0.71f
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            itemsIndexed(comics.take(10), key = { _, comic -> "${comic.source}:${comic.url}" }) { index, comic ->
+                val rank = index + 1
+                val rankSize = if (rank < 10) 88.sp else 46.sp
+                val shape = RoundedCornerShape(9.dp)
+                Column(
+                    modifier = Modifier.width(slotWidth)
+                        .clip(shape)
+                        .clickable(role = Role.Button, onClickLabel = "Open ${comic.title}") { onOpen(comic) },
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Box(Modifier.fillMaxWidth().height(coverHeight)) {
+                        Text(
+                            rank.toString(),
+                            modifier = Modifier.align(Alignment.BottomStart),
+                            color = InkShelf2Colors.AccentLight.copy(alpha = 0.95f),
+                            fontFamily = FontFamily.SansSerif,
+                            fontSize = rankSize,
+                            lineHeight = rankSize,
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = 0.sp,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                        Box(
+                            Modifier.align(Alignment.CenterEnd)
+                                .width(coverWidth).height(coverHeight)
+                                .clip(shape)
+                                .background(InkShelf2Colors.SurfaceRaised)
+                                .border(1.dp, InkShelf2Colors.Border.copy(alpha = 0.7f), shape),
+                        ) {
+                            InkShelf2LoadingArtwork(
+                                model = comic, contentDescription = comic.title,
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Crop, arcFallback = true,
+                            )
+                        }
+                    }
+                    Text(
+                        comic.title, modifier = Modifier.padding(start = slotWidth - coverWidth),
+                        color = InkShelf2Colors.Text, fontSize = 11.sp,
+                        lineHeight = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
 
 /** Personal picks preserve the existing horizontal shelf, with transparent reasons. */
 @Composable
