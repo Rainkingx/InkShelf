@@ -214,8 +214,8 @@ internal fun ArcSearchPortraitCard(character: ArcCharacters.Character, modifier:
     }
     Column(modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { onOpen(character.id) },
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(CircleShape).background(InkShelf2Colors.SurfaceRaised),
+        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Box(Modifier.size(58.dp).clip(CircleShape).background(InkShelf2Colors.SurfaceRaised),
             contentAlignment = Alignment.Center) {
             Text(character.name.split(' ', '-').filter { it.isNotBlank() }.take(2)
                 .joinToString("") { it.take(1).uppercase(Locale.ROOT) },
@@ -225,8 +225,8 @@ internal fun ArcSearchPortraitCard(character: ArcCharacters.Character, modifier:
                 contentScale = ContentScale.Crop, onError = { if (art == portrait) portraitFailed = true })
         }
         Text(character.name, color = InkShelf2Colors.Text, textAlign = TextAlign.Center,
-            fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Text(character.publisher, color = InkShelf2Colors.Muted, textAlign = TextAlign.Center, fontSize = 10.sp)
+            fontWeight = FontWeight.SemiBold, fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = 0.sp,
+            maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -246,16 +246,17 @@ internal fun resolveArcSearchGuideArtwork(guide: ArcSearchGuideCard, cachedCover
 internal fun ArcSearchGuideTile(guide: ArcSearchGuideCard, modifier: Modifier, onOpen: (ArcSearchGuideCard) -> Unit) {
     val artwork = rememberArcSearchGuideArtwork(guide)
     Column(modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { onOpen(guide) },
-        verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Box(Modifier.fillMaxWidth().aspectRatio(1.78f).clip(RoundedCornerShape(8.dp))
+        verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(2.2f).clip(RoundedCornerShape(8.dp))
             .background(InkShelf2Colors.SurfaceRaised), contentAlignment = Alignment.Center) {
             Icon(Icons.Outlined.AutoStories, null, tint = InkShelf2Colors.AccentLight)
             if (!artwork.isNullOrBlank()) AsyncImage(artwork, null, Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop)
         }
-        Text(guide.title, color = InkShelf2Colors.Text, fontSize = 13.sp,
+        Text(guide.title, color = InkShelf2Colors.Text, fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = 0.sp,
             fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Text(guide.subtitle, color = InkShelf2Colors.Muted, fontSize = 11.sp)
+        Text(guide.subtitle, color = InkShelf2Colors.Muted, fontSize = 10.sp,
+            lineHeight = 12.sp, letterSpacing = 0.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
