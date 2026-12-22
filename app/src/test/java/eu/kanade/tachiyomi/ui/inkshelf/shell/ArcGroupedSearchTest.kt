@@ -193,6 +193,20 @@ class ArcGroupedSearchTest {
     }
 
     @Test
+    fun wolverineGuideUsesTheOriginal2001Edition() {
+        val issue = requireNotNull(ArcCharacterGuides.forCharacter("wolverine"))
+            .entries.single { it.issue.series == "Wolverine: The Origin" }.issue
+        assertEquals(2001, issue.yearBegan)
+        assertEquals("1", issue.number)
+        assertEquals("/31653-wolverine-the-origin-2001-2002.html", issue.batcaveSeriesPath)
+        assertEquals(3, InkShelf2GuideAutoMatch.rank(issue, "Wolverine: The Origin (2001-2002)"))
+        assertEquals(0, InkShelf2GuideAutoMatch.rank(issue, "Wolverine: Origins (2006)"))
+        assertEquals(0, InkShelf2GuideAutoMatch.rank(issue, "Wolverine: The Origin (2013)"))
+        assertTrue(InkShelf2GuideAutoMatch.strictEditionMatches(issue, "Wolverine: The Origin",
+            "Wolverine: The Origin (2001-2002)", verifiedSeriesPath = true))
+    }
+
+    @Test
     fun yearOneRecommendsTheOriginalLongHalloweenWithoutChangingItsFourIssues() {
         val guide = requireNotNull(ArcCharacterGuides.forCharacter("batman"))
         val next = requireNotNull(guide.readNext)

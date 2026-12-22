@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.ui.inkshelf.shell
 import androidx.compose.runtime.collectAsState
 import eu.kanade.tachiyomi.network.ArcMetronGate
 import eu.kanade.tachiyomi.data.cache.ArcSharedArtwork
+import eu.kanade.tachiyomi.data.cache.ArcIssueCoverStore
 import eu.kanade.tachiyomi.network.ArcMetronException
 
 import android.content.Context
@@ -72,7 +73,7 @@ internal object ArcCharacters {
         PopularPick("solo88", "Wolverine", "Wolverine", 1988, "1"),
         PopularPick("weaponx", "Weapon X", "Marvel Comics Presents", 1988, "72"),
         PopularPick("xmen91", "X-Men", "X-Men", 1991, "1"),
-        PopularPick("origin", "Origin", "Origin", 2001, "1", listOf("Wolverine: Origin", "Origin: The True Story of Wolverine"), featureSeries = true),
+        PopularPick("origin", "Wolverine: The Origin", "Wolverine: The Origin", 2001, "1", listOf("Origin", "Wolverine: Origin", "Origin: The True Story of Wolverine"), featuringPath = "/31653-wolverine-the-origin-2001-2002.html", featureSeries = true),
         PopularPick("oldman", "Old Man Logan", "Old Man Logan", 2016, "1", featureSeries = true),
         PopularPick("solo20", "Wolverine", "Wolverine", 2020, "1"),
         PopularPick("uncanny", "Days of Future Past", "Uncanny X-Men", 1963, "141", listOf("The Uncanny X-Men", "X-Men")),
@@ -607,6 +608,19 @@ internal fun ArcCharacterProfile(
     var popularLoading by remember(sources.map { it.id }) { mutableStateOf(true) }
     val foreground by ArcMetronGate.foreground.collectAsState()
     val readingGuide = ArcCharacterGuides.forCharacter(character.id)
+    // All character guide rows reuse local exact-issue artwork, just as Events do.
+    // Refresh after saving a cover or when the popular lookup has filled the local chapter cache.
+    val coverRevision by ArcIssueCoverStore.revision.collectAsState()
+    var guideLocalCovers by remember(readingGuide) { mutableStateOf(emptyMap<Int, String>()) }
+    LaunchedEffect(readingGuide, coverRevision, popularLoading) {
+        val issues = readingGuide?.let { guide ->
+            guide.entries.map { it.issue } + listOfNotNull(guide.readNext?.issue)
+        }.orEmpty()
+        try {
+            guideLocalCovers = InkShelf2CachedGuideArtwork.load(context, issues)
+        } catch (cancel: CancellationException) { throw cancel }
+        catch (_: Exception) { /* Leave Metron fallback available. */ }
+    }
     val canonicalName = arcCharacterCanonicalName(character.id, character.name)
     val profileScroll = rememberLazyListState()
     LaunchedEffect(jumpToGuide, readingGuide) {
@@ -825,13 +839,13 @@ internal fun ArcCharacterProfile(
                 }
             }
             items(readingGuide.entries, key = { "character-guide-issue:${it.issue.id}" }) { entry ->
-                ArcCharacterGuideIssueRow(entry) { openReadingGuideIssue(entry.issue) }
+                ArcCharacterGuideIssueRow(entry, guideLocalCovers[entry.issue.id]) { openReadingGuideIssue(entry.issue) }
             }
             readingGuide.readNext?.let { next ->
                 item(key = "character-guide-read-next:${next.issue.id}") {
                     Column {
                         InkShelf2SectionHeading("Read next", showSeeAll = false, onClick = null)
-                        ArcCharacterGuideIssueRow(next) { openReadingGuideIssue(next.issue) }
+                        ArcCharacterGuideIssueRow(next, guideLocalCovers[next.issue.id]) { openReadingGuideIssue(next.issue) }
                     }
                 }
             }
@@ -916,13 +930,14 @@ internal fun ArcCharacterProfile(
 }
 
 @Composable
-private fun ArcCharacterGuideIssueRow(entry: ArcCharacterGuides.Entry, onRead: () -> Unit) {
+private fun ArcCharacterGuideIssueRow(entry: ArcCharacterGuides.Entry, localCover: String?, onRead: () -> Unit) {
     val context = LocalContext.current
     val issue = entry.issue
-    var cover by remember(issue) { mutableStateOf<String?>(null) }
-    LaunchedEffect(issue) {
-        cover = InkShelf2GuidesData.issueCover(context, issue)
+    var fallbackCover by remember(issue) { mutableStateOf<String?>(null) }
+    LaunchedEffect(issue, localCover) {
+        if (localCover == null) fallbackCover = InkShelf2GuidesData.issueCover(context, issue)
     }
+    val cover = localCover ?: fallbackCover
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(8.dp))
             .clickable(onClickLabel = "Read " + issue.displayName, onClick = onRead).padding(vertical = 4.dp),
