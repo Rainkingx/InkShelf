@@ -47,6 +47,7 @@ import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.ui.base.controller.BaseController
 import eu.kanade.tachiyomi.ui.extension.ExtensionFilterController
 import eu.kanade.tachiyomi.ui.library.ModernLibraryStatus
+import eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2ReleaseRadar
 import eu.kanade.tachiyomi.ui.main.BottomSheetController
 import eu.kanade.tachiyomi.ui.main.FloatingSearchInterface
 import eu.kanade.tachiyomi.ui.main.InkShelfHeaderInterface
@@ -1767,7 +1768,8 @@ class BrowseController :
      * Builds a curated "Trending Now" shelf from a broader slice of enabled-source Popular feeds.
      *
      * Ranking deliberately combines several signals instead of exposing a raw source list:
-     * - cross-source agreement is the strongest signal;
+     * - genuine same-source rank gains over the last seven days lead;
+     * - confirmed recent releases and cross-source agreement break ties;
      * - page 1 / high rank is treated as fresher/stronger than deeper Popular pages;
      * - duplicate editions/issues are collapsed with a dedicated series-title normalizer;
      * - anything already represented in the user's Library is removed before ranking;
@@ -1841,6 +1843,8 @@ class BrowseController :
                     val bestPage: Int,
                     val bestRank: Int,
                     val score: Int,
+                    val movement: ArcTrendingHistory.Movement,
+                    val recentRelease: Boolean,
                 )
 
                 fun entrySignal(entry: RankedTrend): Int {
@@ -1849,6 +1853,8 @@ class BrowseController :
                     return (320 - pagePenalty - rankPenalty).coerceAtLeast(0)
                 }
 
+                // Record raw first-page ranks before excluding library titles or missing artwork.
+                val charts = java.util.concurrent.ConcurrentHashMap<Long, List<String>>()
                 val ranked =
                     trendSources
                         .map { source ->
@@ -1865,6 +1871,9 @@ class BrowseController :
                                                             .orEmpty()
                                                     }.orEmpty()
 
+                                                if (popularPage == 1 && mangas.isNotEmpty()) {
+                                                    charts[source.id] = mangas.map { it.url.trim() }
+                                                }
                                                 mangas.mapIndexedNotNull { rank, manga ->
                                                     val key = normalizeDiscoverRankTitle(manga.title)
                                                     if (
@@ -1899,6 +1908,10 @@ class BrowseController :
                         }.awaitAll()
                         .flatten()
 
+                val movements = cacheContext?.let { ArcTrendingHistory.observe(it, charts) }.orEmpty()
+                // Existing verified store-date cache only; do not request more Metron data here.
+                val releases = cacheContext?.let { InkShelf2ReleaseRadar.recentForBadges(it, allowRefresh = false) }.orEmpty()
+                val today = java.time.LocalDate.now()
                 val groups =
                     ranked
                         .groupBy { item -> normalizeDiscoverRankTitle(item.manga.title) }
@@ -1937,9 +1950,14 @@ class BrowseController :
                                 bestPage = best.page,
                                 bestRank = best.rank,
                                 score = groupScore,
+                                movement = entries.mapNotNull { movements[it.source.id to it.manga.url.trim()] }
+                                    .maxByOrNull { it.score } ?: ArcTrendingHistory.Movement(),
+                                recentRelease = entries.any { InkShelf2ReleaseRadar.releaseBadge(it.manga.title, releases, today) != null },
                             )
                         }.sortedWith(
-                            compareByDescending<TrendGroup> { it.score }
+                            compareByDescending<TrendGroup> { it.movement.score }
+                                .thenByDescending { it.recentRelease }
+                                .thenByDescending { it.score }
                                 .thenByDescending { it.sourceCount }
                                 .thenBy { it.bestPage }
                                 .thenBy { it.bestRank }
@@ -1955,7 +1973,7 @@ class BrowseController :
 
                 fun fillWithSourceCap(cap: Int) {
                     groups.forEach { group ->
-                        if (selected.size >= 6 || group.key in selectedKeys) return@forEach
+                        if (selected.size >= 10 || group.key in selectedKeys) return@forEach
 
                         val representative =
                             group.entries
@@ -1977,17 +1995,22 @@ class BrowseController :
                 // Keep the normal cap tight, relaxing only when the user's enabled-source set is
                 // too small to make a full shelf. This is intentionally stricter than raw feeds.
                 fillWithSourceCap(2)
-                if (selected.size < 6) fillWithSourceCap(3)
-                if (selected.size < 6) fillWithSourceCap(4)
+                if (selected.size < 10) fillWithSourceCap(3)
+                if (selected.size < 10) fillWithSourceCap(4)
+                if (selected.size < 10) fillWithSourceCap(10)
 
+                val groupOrder = groups.mapIndexed { index, group -> group.key to index }.toMap()
                 val trends =
-                    selected
-                        .take(6)
+                    selected.sortedBy { groupOrder[it.first.key] ?: Int.MAX_VALUE }
+                        .take(10)
                         .mapNotNull { (group, representative) ->
                             runCatching {
                                 val manga = networkToLocalManga(representative.manga, representative.source.id)
                                 val reason =
                                     when {
+                                        group.movement.newEntry -> "New in a source popular chart"
+                                        group.movement.climb > 0 -> "Up ${group.movement.climb} places on a source chart"
+                                        group.recentRelease -> "Recent release in a popular series"
                                         group.sourceCount >= 3 && group.firstPageSourceCount >= 2 ->
                                             "Strong across ${group.sourceCount} popular feeds"
                                         group.sourceCount >= 2 && group.topTenFirstPageCount >= 2 ->
@@ -2001,7 +2024,7 @@ class BrowseController :
                                         group.bestPage == 1 ->
                                             "Strong on a current popular feed"
                                         else ->
-                                            "Rising through current popular results"
+                                            "In current popular results"
                                     }
                                 DiscoverRecommendation(manga, reason)
                             }.getOrNull()

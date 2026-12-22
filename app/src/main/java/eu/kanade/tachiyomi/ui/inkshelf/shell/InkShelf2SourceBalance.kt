@@ -103,7 +103,13 @@ internal object InkShelf2SourceBalance {
         sourceNames: Map<Long, String>,
         library: List<Manga>,
     ): InkShelf2Engine.Discover {
-        val trending = balance(discover.trending, sourceNames, library)
+        // Preserve the computed popularity/movement order after edition deduplication.
+        val trendOrder = discover.trending.mapIndexed { index, manga ->
+            InkShelf2ComicIdentity.editionKey(manga).ifBlank { "${manga.source}:${manga.url}" } to index
+        }.groupBy({ it.first }, { it.second }).mapValues { (_, indexes) -> indexes.minOrNull() ?: Int.MAX_VALUE }
+        val trending = balance(discover.trending, sourceNames, library).sortedBy { manga ->
+            trendOrder[InkShelf2ComicIdentity.editionKey(manga).ifBlank { "${manga.source}:${manga.url}" }] ?: Int.MAX_VALUE
+        }
         val newest = balance(discover.newest, sourceNames, library)
         val ordered = balance(discover.recommendationDetails.map { it.manga }, sourceNames, library)
         val picksBySource = discover.recommendationDetails.associateBy {

@@ -529,7 +529,7 @@ internal fun InkShelf2DiscoverScreen(
             val acclaimedCards = previews.select(acclaimed?.comics.orEmpty(), 12, { it })
             val hiddenCards = hiddenGems?.comics.orEmpty().take(12)
             // Keep the source-balanced feed order for the numbered preview; never invent a global popularity ranking.
-            val trendingCards = previews.select(trending, 10, { it }, preserveOrder = true)
+            val trendingCards = trending.take(10)
             val art = curated.associate { collection ->
                 collection.title to previews.select(collection.comics, 1, { it }).firstOrNull()
             }
@@ -1536,7 +1536,7 @@ private fun DiscoverRankedTrendingShelf(comics: List<Manga>, onOpen: (Manga) -> 
     // Give the cover most of the slot, with the rank showing behind its lower left.
     // Two complete cards and the start of the third indicate horizontal scrolling.
     Text(
-        "Trending from your comic sources",
+        "Risers and recent releases from your sources",
         color = InkShelf2Colors.Muted, fontSize = 10.sp, lineHeight = 13.sp,
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 3.dp),
     )

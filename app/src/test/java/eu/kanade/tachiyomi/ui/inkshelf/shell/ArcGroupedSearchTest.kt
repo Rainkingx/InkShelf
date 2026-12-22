@@ -6,6 +6,34 @@ import org.junit.Test
 
 class ArcGroupedSearchTest {
     @Test
+    fun trendingUsesObservedClimbsAndNewEntrantsNotFabricatedRanks() {
+        val history = eu.kanade.tachiyomi.ui.source.ArcTrendingHistory
+        val movement = history.movement(listOf("a", "b", "c", "d"), listOf("d", "b", "new", "a"))
+        assertEquals(3, movement.getValue("d").climb)
+        assertEquals(0, movement.getValue("b").score)
+        assertEquals(0, movement.getValue("a").score)
+        assertTrue(movement.getValue("new").newEntry)
+        assertEquals(0, movement.getValue("new").climb)
+        assertTrue(history.movement(emptyList(), listOf("a")).isEmpty())
+        assertTrue(history.movement(listOf("a", "b", "c", "d"), listOf("d")).isEmpty())
+        val stable = history.movement(listOf("a", "b"), listOf("a", "b"))
+        assertTrue(stable.values.all { it.score == 0 })
+    }
+
+    @Test
+    fun trendingBaselineIsAnActualSnapshotWithinSevenDays() {
+        val history = eu.kanade.tachiyomi.ui.source.ArcTrendingHistory
+        val day = 86_400_000L
+        val now = 20 * day
+        val stale = eu.kanade.tachiyomi.ui.source.ArcTrendingHistory.Snapshot(now - 8 * day, listOf("a"))
+        val baseline = eu.kanade.tachiyomi.ui.source.ArcTrendingHistory.Snapshot(now - 6 * day, listOf("a"))
+        val recent = eu.kanade.tachiyomi.ui.source.ArcTrendingHistory.Snapshot(now - day, listOf("b"))
+        val justNow = eu.kanade.tachiyomi.ui.source.ArcTrendingHistory.Snapshot(now - 60_000, listOf("c"))
+        assertEquals(baseline, history.baseline(listOf(stale, recent, baseline, justNow), now))
+        assertEquals(null, history.baseline(listOf(stale, justNow), now))
+    }
+
+    @Test
     fun releaseBadgesRequireExactEditionAndRecentStoreDate() {
         val today = java.time.LocalDate.of(2026, 12, 22)
         val first = InkShelf2ReleaseRadar.Issue(1, "Example Comic", 2026, "1", today.minusDays(2))
