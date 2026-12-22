@@ -90,4 +90,28 @@ class ArcDiscoverSpotlightRotationTest {
         assertEquals(listOf("#101–108", "#129–137", "#154–167"), all[3].series.map { it.issues })
         assertEquals(3, all[3].series.map { it.displayTitle }.distinct().size)
     }
+
+    @Test
+    fun `phone-tested spotlight titles resolve the correct source entries`() {
+        val miller = ArcCreatorSpotlights.all.first().series.associateBy { it.id }
+        val bornAgain = miller.getValue("born-again")
+        val yearOne = miller.getValue("year-one")
+        val sinCity = miller.getValue("sin-city")
+        assertEquals(InkShelf2Spotlight.Edition.CHECK_YEAR, InkShelf2Spotlight.edition(bornAgain, "Daredevil: Born Again"))
+        assertEquals(InkShelf2Spotlight.Edition.VERIFIED, InkShelf2Spotlight.edition(bornAgain, "Daredevil: Born Again (1987)"))
+        assertEquals(InkShelf2Spotlight.Edition.DIFFERENT, InkShelf2Spotlight.edition(bornAgain, "Daredevil (1964)"))
+        assertEquals(InkShelf2Spotlight.Edition.CHECK_YEAR, InkShelf2Spotlight.edition(yearOne, "Batman: Year One"))
+        assertEquals(InkShelf2Spotlight.Edition.VERIFIED, InkShelf2Spotlight.edition(yearOne, "Batman: Year One (1988)"))
+        assertEquals(InkShelf2Spotlight.Edition.DIFFERENT, InkShelf2Spotlight.edition(yearOne, "Batman (1940)"))
+        assertEquals(InkShelf2Spotlight.Edition.VERIFIED, InkShelf2Spotlight.edition(sinCity, "Sin City (1992-1993)"))
+        assertEquals(InkShelf2Spotlight.Edition.DIFFERENT, InkShelf2Spotlight.edition(sinCity, "Sin City (2021)"))
+        val fantasticFour = ArcCreatorSpotlights.all[1].series.first()
+        val galactus = ArcThemeSpotlights.all[1].series.first { it.id == "galactus-trilogy" }
+        for (series in listOf(fantasticFour, galactus)) {
+            assertEquals(InkShelf2Spotlight.Edition.VERIFIED, InkShelf2Spotlight.edition(series, "The Fantastic Four (1961)"))
+            assertEquals(InkShelf2Spotlight.Edition.DIFFERENT, InkShelf2Spotlight.edition(series, "The Fantastic Four (1998)"))
+        }
+        assertEquals("#1–102", fantasticFour.issues)
+        assertEquals("#48–50", galactus.issues)
+    }
 }

@@ -37,7 +37,7 @@ internal object ArcThemeSpotlights {
             listOf("annihilation", "guardians of the galaxy", "silver surfer", "green lantern", "blackest night", "thanos", "descender"),
             listOf(
                 InkShelf2Spotlight.Series("infinity-gauntlet", "Infinity Gauntlet", 1991, "Thanos reshapes reality with the Infinity Gems.", issues = "#1–6", aliases = listOf("The Infinity Gauntlet"), group = "Marvel · Cosmic classics"),
-                InkShelf2Spotlight.Series("galactus-trilogy", "Fantastic Four", 1961, "The original Galactus trilogy introduces the Silver Surfer and the Devourer of Worlds.", issues = "#48–50", group = "Marvel · Cosmic classics", displayTitle = "The Galactus Trilogy"),
+                InkShelf2Spotlight.Series("galactus-trilogy", "Fantastic Four", 1961, "The original Galactus trilogy introduces the Silver Surfer and the Devourer of Worlds.", issues = "#48–50", aliases = listOf("The Fantastic Four"), group = "Marvel · Cosmic classics", displayTitle = "The Galactus Trilogy"),
                 InkShelf2Spotlight.Series("surfer-requiem", "Silver Surfer: Requiem", 2007, "A personal story about the Silver Surfer facing mortality.", group = "Marvel · Cosmic classics"),
                 InkShelf2Spotlight.Series("annihilation", "Annihilation", 2006, "Nova and scattered cosmic heroes unite against Annihilus.", group = "Marvel · Galactic wars"),
                 InkShelf2Spotlight.Series("annihilation-conquest", "Annihilation: Conquest", 2007, "The Kree empire faces a new threat after the Annihilation Wave.", group = "Marvel · Galactic wars"),

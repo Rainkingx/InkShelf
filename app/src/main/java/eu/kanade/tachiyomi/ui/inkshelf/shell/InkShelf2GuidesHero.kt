@@ -7,6 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -22,6 +23,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,8 +40,12 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -292,16 +298,41 @@ internal fun InkShelf2SpotlightCard(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth(0.58f),
                 )
-                Text(
-                    title,
-                    color = if (light) InkShelf2Colors.Text else Color.White,
-                    fontSize = 27.sp,
-                    lineHeight = 30.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth(0.58f),
-                )
+                // Keep a single-word or hyphenated name together when it can
+                // fit by reducing the headline size. Preserve normal word wraps
+                // on longer titles, but never prefer a one-letter final line.
+                BoxWithConstraints(Modifier.fillMaxWidth(0.58f)) {
+                    val density = LocalDensity.current
+                    val widthPx = with(density) { maxWidth.roundToPx() }.coerceAtLeast(1)
+                    val style = LocalTextStyle.current.copy(fontWeight = FontWeight.ExtraBold)
+                    val measurer = rememberTextMeasurer()
+                    val size = remember(title, widthPx, density, style, measurer) {
+                        val singleName = title.none(Char::isWhitespace)
+                        (27 downTo 20).firstOrNull { candidate ->
+                            val measured = measurer.measure(
+                                text = AnnotatedString(title),
+                                style = style.copy(fontSize = candidate.sp, lineHeight = (candidate + 3).sp),
+                                overflow = TextOverflow.Ellipsis,
+                                maxLines = 3,
+                                constraints = Constraints(maxWidth = widthPx),
+                            )
+                            val finalLine = measured.lineCount - 1
+                            val orphan = finalLine > 0 &&
+                                title.substring(measured.getLineStart(finalLine),
+                                    measured.getLineEnd(finalLine, visibleEnd = true)).trim().length <= 1
+                            !measured.hasVisualOverflow && !orphan &&
+                                (!singleName || measured.lineCount == 1)
+                        } ?: 20
+                    }
+                    Text(
+                        title,
+                        color = if (light) InkShelf2Colors.Text else Color.White,
+                        style = style.copy(fontSize = size.sp, lineHeight = (size + 3).sp),
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
                 Text(
                     subtitle,
                     color = if (light) InkShelf2Colors.Muted else Color.White.copy(alpha = 0.84f),
