@@ -34,6 +34,8 @@ internal object InkShelf2Spotlight {
         val alternateYears: List<Int> = emptyList(),
         val artworkUrl: String? = null,
         val group: String? = null,
+        // Optional editorial story heading; title/year remain the source matching key.
+        val displayTitle: String? = null,
     ) {
         val editionTitle: String get() = title + " (" + year + ")"
         val searchTerms: List<String> get() = (listOf(title) + aliases).distinct()

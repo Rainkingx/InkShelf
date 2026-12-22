@@ -56,4 +56,38 @@ class ArcDiscoverSpotlightRotationTest {
         assertEquals(setOf("another"), pick.seen)
         assertNull(ArcDiscoverSpotlightRotation.choose(emptyMap()))
     }
+
+    @Test
+    fun `daily themed preview can reach every curated collection`() {
+        val start = LocalDate.of(2026, 12, 27)
+        val all = ArcThemeSpotlights.all
+        val selected = List(28) { ArcDiscoverSpotlightRotation.editorialSlot(start.plusDays(it.toLong())) }
+            .filter { it.category == ArcDiscoverSpotlightRotation.EditorialCategory.THEME }
+            .mapNotNull { ArcDiscoverSpotlightRotation.editorialPick(all, it.cycle)?.title }
+        assertEquals(listOf("Horror", "Cosmic Epics", "Mystery & Crime", "Sci-Fi", "Fantasy", "Indie Spotlight", "X-Men Essentials"), selected)
+        assertEquals(listOf(11, 14, 6, 5, 5, 4, 5), all.map { it.series.size })
+        for (event in all) {
+            assertEquals(event.series.size, event.series.map { it.id }.distinct().size)
+            assertTrue(event.series.all { it.title.isNotBlank() && it.year in 1900..2026 })
+            assertTrue(event.series.none { it.title.contains("Green Arrow", ignoreCase = true) })
+        }
+        val horror = all.first().series
+        assertEquals(listOf("Midnight X-Men", "Midnight Spider-Man", "Midnight Fantastic Four"), horror.filter { it.group == "Marvel Midnight" }.map { it.title })
+        assertTrue(horror.any { it.title == "Alien" && it.year == 2021 })
+        val days = all.last().series.first()
+        assertEquals("Days of Future Past (1981)", days.displayTitle)
+        assertEquals(InkShelf2Spotlight.Edition.VERIFIED, InkShelf2Spotlight.edition(days, "Uncanny X-Men (1963)"))
+        assertEquals(InkShelf2Spotlight.Edition.DIFFERENT, InkShelf2Spotlight.edition(days, "Uncanny X-Men (2013)"))
+    }
+
+    @Test
+    fun `creator spotlight choices preserve agreed reading ranges`() {
+        val all = ArcCreatorSpotlights.all
+        assertEquals(listOf("Frank Miller", "Jack Kirby", "Alan Moore", "Chris Claremont"), all.map { it.title })
+        assertEquals(listOf("dkr", "born-again", "year-one", "sin-city", "ronin"), all[0].series.map { it.id })
+        assertEquals(listOf("#1–102", "#1–11", "#83–125", "#126–179", "#1–18", "#1–40"), all[1].series.map { it.issues })
+        assertEquals(listOf("Watchmen", "V for Vendetta", "From Hell"), all[2].series.map { it.title })
+        assertEquals(listOf("#101–108", "#129–137", "#154–167"), all[3].series.map { it.issues })
+        assertEquals(3, all[3].series.map { it.displayTitle }.distinct().size)
+    }
 }

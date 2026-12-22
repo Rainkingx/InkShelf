@@ -175,6 +175,7 @@ internal fun InkShelf2SpotlightEventScreen(
     }
 
     val related = InkShelf2Spotlight.related(event, relatedFeed.filterNot { it.isVideo })
+    val themeCollection = event.id.startsWith("theme-")
     LazyColumn(
         modifier = Modifier.fillMaxSize().inkShelf2Atmosphere(),
         contentPadding = PaddingValues(
@@ -242,7 +243,7 @@ internal fun InkShelf2SpotlightEventScreen(
                         Text(if (event.id == "doom-essential")
                             event.series.size.toString() + " ESSENTIAL READS · IN ORDER"
                             else if (event.id == "comic-christmas") event.series.size.toString() + " FESTIVE READS"
-                            else if (event.id.startsWith("creator-")) event.series.size.toString() + " ESSENTIAL READS"
+                            else if (event.id.startsWith("creator-") || themeCollection) event.series.size.toString() + " READING PICKS"
                             else event.series.size.toString() + " CONNECTED SERIES",
                             color = InkShelf2Colors.Text.copy(alpha = 0.9f), fontSize = 11.sp)
                     }
@@ -257,6 +258,7 @@ internal fun InkShelf2SpotlightEventScreen(
                 }) {
                     Text(if (event.id == "comic-christmas") "Featured comic · official publisher page"
                         else if (event.id.startsWith("creator-")) "About the creator · publisher reference"
+                        else if (themeCollection) "Featured reading · publisher reference"
                         else "Official " + event.publisher + " event page",
                         color = InkShelf2Colors.AccentLight)
                     Spacer(Modifier.width(6.dp))
@@ -271,6 +273,7 @@ internal fun InkShelf2SpotlightEventScreen(
                 Text(if (event.id == "doom-essential") "Essential reading order"
                     else if (event.id == "comic-christmas") "Christmas reading collection"
                     else if (event.id.startsWith("creator-")) "Essential reading"
+                    else if (themeCollection) "Explore the collection"
                     else "Explore the series", color = InkShelf2Colors.Text,
                     fontWeight = FontWeight.Bold, fontSize = 22.sp)
                 if (event.id == "doom-essential") {
@@ -325,7 +328,7 @@ internal fun InkShelf2SpotlightEventScreen(
                         fontSize = 10.sp)
                     Spacer(Modifier.height(5.dp))
                 }
-                Text(if (christmasCollection) series.title else series.title + " (" + series.year + ")",
+                Text(series.displayTitle ?: if (christmasCollection) series.title else series.title + " (" + series.year + ")",
                     color = InkShelf2Colors.Text, fontWeight = FontWeight.Bold,
                     fontSize = 16.sp)
                 if (!series.issues.isNullOrBlank()) {
@@ -414,16 +417,18 @@ internal fun InkShelf2SpotlightEventScreen(
             }
         }
 
-        item(key = "spotlight-beyond-panels") {
-            ArcBeyondPanelsShelf(event.title, ArcVideoSubject.EVENT,
-                subjectId = event.id, modifier = Modifier.padding(horizontal = 16.dp))
+        if (!themeCollection) {
+            item(key = "spotlight-beyond-panels") {
+                ArcBeyondPanelsShelf(event.title, ArcVideoSubject.EVENT,
+                    subjectId = event.id, modifier = Modifier.padding(horizontal = 16.dp))
+            }
         }
-        item(key = "pulse-title") {
+        if (!themeCollection || related.isNotEmpty()) item(key = "pulse-title") {
             Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                 Text("In The Pulse", color = InkShelf2Colors.Text,
                     fontWeight = FontWeight.Bold, fontSize = 22.sp)
                 Spacer(Modifier.height(4.dp))
-                Text("News and previews about this universe",
+                Text(if (themeCollection) "Related news and previews" else "News and previews about this universe",
                     color = InkShelf2Colors.Muted, fontSize = 12.sp)
             }
         }
@@ -462,7 +467,7 @@ internal fun InkShelf2SpotlightEventScreen(
                     }
                 }
             }
-        } else {
+        } else if (!themeCollection) {
             item(key = "pulse-empty") {
                 Text("No matching Pulse headlines yet. See the official event page for announcements.",
                     modifier = Modifier.padding(horizontal = 16.dp),

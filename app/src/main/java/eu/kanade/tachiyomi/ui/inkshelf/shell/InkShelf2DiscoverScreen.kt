@@ -134,9 +134,9 @@ internal object ArcCreatorSpotlights {
                 InkShelf2Spotlight.Series("dkr", "Batman: The Dark Knight Returns", 1986,
                     "An older Bruce Wayne returns to a troubled Gotham. Miller, Klaus Janson and Lynn Varley reinvent the superhero epic.", "#1–4", listOf("The Dark Knight Returns", "Batman The Dark Knight Returns"), artworkUrl = "https://static.dc.com/dc/files/default_images/1278_400x600.jpg?w=160"),
                 InkShelf2Spotlight.Series("born-again", "Daredevil", 1964,
-                    "Born Again (1986): Miller and David Mazzucchelli put Matt Murdock through a devastating fall and hard-won recovery.", "#227–233"),
+                    "Born Again (1986): Miller and David Mazzucchelli put Matt Murdock through a devastating fall and hard-won recovery.", "#227–233", displayTitle = "Daredevil: Born Again (1986)"),
                 InkShelf2Spotlight.Series("year-one", "Batman", 1940,
-                    "Year One (1987): Miller and David Mazzucchelli follow the early careers of Bruce Wayne and James Gordon in a corrupt Gotham.", "#404–407"),
+                    "Year One (1987): Miller and David Mazzucchelli follow the early careers of Bruce Wayne and James Gordon in a corrupt Gotham.", "#404–407", displayTitle = "Batman: Year One (1987)"),
                 InkShelf2Spotlight.Series("sin-city", "Sin City Volume 1: The Hard Goodbye", 2021,
                     "Sin City began in 1991. Start with The Hard Goodbye, Miller's black-and-white crime noir about Marv (mature readers).", aliases = listOf("Frank Miller's Sin City Volume 1: The Hard Goodbye", "Frank Miller's Sin City Volume 1: The Hard Goodbye (Fourth Edition)", "Sin City: The Hard Goodbye", "Sin City The Hard Goodbye"), alternateYears = listOf(2010)),
                 InkShelf2Spotlight.Series("ronin", "Ronin", 1983,
@@ -147,30 +147,31 @@ internal object ArcCreatorSpotlights {
             "https://www.dc.com/talent/jack-kirby", listOf("jack kirby", "fourth world", "new gods"),
             "https://batcave.biz/uploads/characters/227.webp",
             listOf(
-                InkShelf2Spotlight.Series("ff", "Fantastic Four", 1961, "Kirby and Stan Lee launch the First Family and introduce Doctor Doom and Galactus.", "#1, #5, #48–50"),
-                InkShelf2Spotlight.Series("new-gods", "The New Gods", 1971, "Kirby's cosmic Fourth World saga.", "#1–11", listOf("New Gods")),
-                InkShelf2Spotlight.Series("mister-miracle", "Mister Miracle", 1971, "Scott Free escapes Apokolips in Kirby's adventure series.", "#1–18"),
-                InkShelf2Spotlight.Series("forever-people", "The Forever People", 1971, "A new generation visits Earth in the Fourth World.", "#1–11", listOf("Forever People")),
+                InkShelf2Spotlight.Series("ff", "Fantastic Four", 1961, "Kirby and Stan Lee build the foundations of Marvel's universe, introducing Doctor Doom, Galactus, the Inhumans and Black Panther.", issues = "#1–102"),
+                InkShelf2Spotlight.Series("new-gods", "The New Gods", 1971, "Kirby's Fourth World mythology explores the conflict between New Genesis and Apokolips.", issues = "#1–11", aliases = listOf("New Gods")),
+                InkShelf2Spotlight.Series("thor-jim", "Journey into Mystery", 1952, "Begin the Lee and Kirby Thor run with the God of Thunder's first appearance and early Asgardian adventures.", issues = "#83–125", group = "The Mighty Thor / Journey into Mystery", displayTitle = "Journey into Mystery (Thor, 1962–1966)"),
+                InkShelf2Spotlight.Series("thor", "Thor", 1966, "Continue after the series changes title. The myths of Asgard meet cosmic science fiction.", issues = "#126–179", aliases = listOf("The Mighty Thor", "Mighty Thor"), group = "The Mighty Thor / Journey into Mystery", displayTitle = "The Mighty Thor (1966–1970)"),
+                InkShelf2Spotlight.Series("mister-miracle", "Mister Miracle", 1971, "Scott Free and Big Barda escape Apokolips in Kirby's inventive Fourth World adventure.", issues = "#1–18"),
+                InkShelf2Spotlight.Series("kamandi", "Kamandi: The Last Boy on Earth", 1972, "Kirby and collaborators imagine a post-apocalyptic Earth ruled by intelligent animals.", issues = "#1–40", aliases = listOf("Kamandi, the Last Boy on Earth", "Kamandi", "Kamandi The Last Boy on Earth")),
             )),
         collection("moore", "Alan Moore", "BEYOND THE SUPERHERO",
             "Moore's collaborations with artists explore the limits of the superhero genre, political power and the strange corners of fantasy and horror.",
-            "https://www.dc.com/talent/alan-moore", listOf("alan moore", "watchmen", "swamp thing"),
+            "https://www.dc.com/talent/alan-moore", listOf("alan moore", "watchmen", "v for vendetta", "from hell"),
             "https://static.dc.com/dc/files/default_images/1462_400x600.jpg?w=160",
             listOf(
-                InkShelf2Spotlight.Series("watchmen", "Watchmen", 1986, "With Dave Gibbons and John Higgins: an investigation that challenges superhero mythology.", "#1–12", artworkUrl = "https://static.dc.com/dc/files/default_images/1462_400x600.jpg?w=160"),
-                InkShelf2Spotlight.Series("v", "V for Vendetta", 1988, "With David Lloyd: resistance against an authoritarian state.", "#1–10"),
-                InkShelf2Spotlight.Series("swamp", "The Saga of the Swamp Thing", 1982, "Start Moore's celebrated Swamp Thing run with collaborators Stephen Bissette and John Totleben.", "#20 onwards", listOf("Saga of the Swamp Thing", "Swamp Thing")),
-                InkShelf2Spotlight.Series("joke", "Batman: The Killing Joke", 1988, "Moore and Brian Bolland explore Batman and the Joker.", "One-shot", listOf("The Killing Joke")),
+                InkShelf2Spotlight.Series("watchmen", "Watchmen", 1986, "With Dave Gibbons and John Higgins: a mystery that challenges superhero mythology.", issues = "#1–12", artworkUrl = "https://static.dc.com/dc/files/default_images/1462_400x600.jpg?w=160"),
+                InkShelf2Spotlight.Series("v", "V for Vendetta", 1988, "With David Lloyd: resistance against an authoritarian state.", issues = "#1–10"),
+                InkShelf2Spotlight.Series("from-hell", "From Hell", 1999, "Moore and Eddie Campbell use Victorian London to explore historical crime, power and conspiracy (mature readers).", alternateYears = listOf(1991, 2004, 2016)),
             )),
         collection("claremont", "Chris Claremont", "THE MUTANT LEGACY",
             "Claremont's character-driven stories with artists including John Byrne and Frank Miller transformed Marvel's mutants. Start with these landmark stories.",
             "https://share.marvel.com/comics/discover/2361/celebrate-60-years-of-the-x-men",
-            listOf("chris claremont", "x-men", "wolverine"),
+            listOf("chris claremont", "x-men", "phoenix", "brood saga"),
             "https://raw.githubusercontent.com/Rainkingx/Arc-artwork-/main/wolverine.webp?v=2",
             listOf(
-                InkShelf2Spotlight.Series("dark-phoenix", "X-Men", 1963, "The Dark Phoenix Saga, written by Claremont with John Byrne.", "#129–137", listOf("Uncanny X-Men")),
-                InkShelf2Spotlight.Series("future-past", "X-Men", 1963, "Days of Future Past: Claremont and Byrne explore a dystopian future.", "#141–142", listOf("Uncanny X-Men")),
-                InkShelf2Spotlight.Series("wolverine", "Wolverine", 1982, "Claremont's limited series with artist Frank Miller.", "#1–4"),
+                InkShelf2Spotlight.Series("phoenix", "X-Men", 1963, "Jean Grey's cosmic evolution and the Shi'ar conflict transform the team's adventures.", issues = "#101–108", aliases = listOf("Uncanny X-Men", "The Uncanny X-Men"), displayTitle = "The Phoenix Saga (1976–1977)"),
+                InkShelf2Spotlight.Series("dark-phoenix", "X-Men", 1963, "Claremont and John Byrne tell the story of the Hellfire Club and Jean Grey's tragic fall.", issues = "#129–137", aliases = listOf("Uncanny X-Men", "The Uncanny X-Men"), displayTitle = "The Dark Phoenix Saga (1980)"),
+                InkShelf2Spotlight.Series("brood", "X-Men", 1963, "Claremont with Dave Cockrum and Paul Smith combines alien horror with mutant adventure.", issues = "#154–167", aliases = listOf("Uncanny X-Men", "The Uncanny X-Men"), displayTitle = "The Brood Saga (1982–1983)"),
             )),
     )
 }
@@ -267,8 +268,7 @@ internal fun InkShelf2DiscoverScreen(
         ArcDiscoverSpotlightRotation.editorialPick(ordered, editorialSlot.cycle)
     }
     val themeSpotlight = remember(editorialSlot) {
-        ArcDiscoverSpotlightRotation.editorialPick(listOf("Horror", "Cosmic Epics", "Mystery & Crime",
-            "Sci-Fi", "Fantasy", "Indie Spotlight", "X-Men Essentials"), editorialSlot.cycle)
+        ArcDiscoverSpotlightRotation.editorialPick(ArcThemeSpotlights.all, editorialSlot.cycle)
     }
     var characterSpotlightArt by remember(characterSpotlight?.id) { mutableStateOf<String?>(null) }
     LaunchedEffect(characterSpotlight?.id, editorialSlot.category) {
@@ -287,6 +287,7 @@ internal fun InkShelf2DiscoverScreen(
     }
     val activeSpotlight = christmasSpotlight?.takeIf { it.id == activeSpotlightId }
         ?: ArcCreatorSpotlights.all.firstOrNull { it.id == activeSpotlightId }
+        ?: ArcThemeSpotlights.all.firstOrNull { it.id == activeSpotlightId }
         ?: spotlightEvents.firstOrNull { it.id == activeSpotlightId }
     val searchHistory = remember(context) { ArcSearchHistory(context) }
     var recentSearches by remember { mutableStateOf(searchHistory.read()) }
@@ -1263,14 +1264,13 @@ internal fun InkShelf2DiscoverScreen(
                         onOpen = { onSearchCharacter(character.id) },
                     )
                 } else if (category == ArcDiscoverSpotlightRotation.EditorialCategory.THEME && theme != null) {
-                    val collection = curatedShelves.firstOrNull { it.title == theme }
                     InkShelf2SpotlightCard(
                         eyebrow = "THEMED READS",
-                        title = theme,
-                        subtitle = collection?.description ?: "Explore a curated collection",
-                        artwork = collection?.comics?.firstOrNull { !it.thumbnail_url.isNullOrBlank() }?.thumbnail_url,
+                        title = theme.title,
+                        subtitle = theme.label,
+                        artwork = theme.artworkUrl,
                         actionLabel = "Explore Collection",
-                        onOpen = { onSeeAll(theme) },
+                        onOpen = { activeSpotlightId = theme.id },
                     )
                 } else if (daily != null) {
                     InkShelf2SpotlightCard(
@@ -1295,7 +1295,7 @@ internal fun InkShelf2DiscoverScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween) {
                         TextButton(onClick = {
-                            spotlightPreviewOffset = if (spotlightPreviewOffset >= 15) -1 else spotlightPreviewOffset + 1
+                            spotlightPreviewOffset = if (spotlightPreviewOffset >= ArcThemeSpotlights.all.size * ArcDiscoverSpotlightRotation.EditorialCategory.entries.size - 1) -1 else spotlightPreviewOffset + 1
                         }) { Text(if (spotlightPreview) "Preview next spotlight" else "Preview rotation",
                             color = InkShelf2Colors.AccentLight, fontSize = 11.sp) }
                         if (spotlightPreview) TextButton(onClick = { spotlightPreviewOffset = -1 }) {
