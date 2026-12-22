@@ -6,9 +6,10 @@ import org.junit.Test
 
 class ArcGroupedSearchTest {
     @Test
-    fun clearingPortraitResultsReturnsToTheCharactersCategory() {
-        assertEquals(ArcSearchTab.CHARACTERS, arcSearchTabAfterClearing(fromCharacterCategory = true))
-        assertEquals(ArcSearchTab.ALL, arcSearchTabAfterClearing(fromCharacterCategory = false))
+    fun ordinaryTitleSearchDoesNotShowAnUnrelatedCharacterDirectory() {
+        assertTrue(arcSearchCharacters("").isEmpty())
+        assertTrue(arcSearchCharacters("The Walking Dead").isEmpty())
+        assertTrue(arcSearchCharacters("Spider-Man").any { it.id == "spiderman" })
     }
 
     @Test
@@ -31,14 +32,17 @@ class ArcGroupedSearchTest {
     }
 
     @Test
-    fun allSeriesGridIsLimitedToTwoRowsAndYieldsToMatchingGuides() {
-        val results = (1..8).toList()
-        val event = ArcSearchGuideCard("event:1", "World War Hulk", null, "Event", guideId = 1)
-        val characterGuide = ArcSearchGuideCard("character:batman", "Batman: Year One", null, "Reading Guide", characterId = "batman")
-        assertEquals(listOf(listOf(1, 2), listOf(3, 4)), arcAllSeriesPreviewRows(results, emptyList()))
-        assertEquals(listOf(listOf(1, 2), listOf(3)), arcAllSeriesPreviewRows(results.take(3), emptyList()))
-        assertTrue(arcAllSeriesPreviewRows(results, listOf(event)).isEmpty())
-        assertTrue(arcAllSeriesPreviewRows(results, listOf(characterGuide)).isEmpty())
+    fun unifiedComicsKeepEveryDirectMatchAndAppendOnlyDistinctRelatedRuns() {
+        fun result(url: String, title: String, source: Long = 1L) =
+            InkShelf2SourcesEngine.SourceResult(
+                eu.kanade.tachiyomi.data.database.models.Manga.create(url, title, source), "Source",
+            )
+        val direct = (1..8).map { result("/$it", "Direct $it") }
+        val related = result("/related", "Related")
+        val differentSource = result("/1", "Other source", 2L)
+        assertEquals(direct + listOf(related, differentSource),
+            arcUnifiedSearchSeries(direct, listOf(direct.first(), related, differentSource, related)))
+        assertEquals(listOf(related), arcUnifiedSearchSeries(emptyList(), listOf(related)))
     }
 
     @Test
