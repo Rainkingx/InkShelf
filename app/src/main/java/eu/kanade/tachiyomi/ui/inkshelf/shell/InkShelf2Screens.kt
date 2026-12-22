@@ -1243,28 +1243,38 @@ internal fun InkShelf2DetailsScreen(
                     Spacer(Modifier.height(4.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.Top,
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text(
-                            synopsisText,
-                            modifier = Modifier.weight(1f).padding(top = 6.dp, bottom = 6.dp),
-                            color = InkShelf2Colors.Muted,
-                            fontSize = 13.sp,
-                            lineHeight = 19.sp,
-                            maxLines = if (synopsisExpanded) Int.MAX_VALUE else 2,
-                            overflow = TextOverflow.Ellipsis,
-                            onTextLayout = { result ->
-                                if (!synopsisExpanded) synopsisOverflows = result.hasVisualOverflow
-                            },
-                        )
+                        Text("Synopsis", color = InkShelf2Colors.Text,
+                            fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         if (synopsisOverflows || synopsisExpanded) {
                             InkShelf2TextAction(
-                                label = if (synopsisExpanded) "Less" else "More",
+                                label = if (synopsisExpanded) "Read less" else "Read more",
                                 onClick = { synopsisExpanded = !synopsisExpanded },
                                 fontSize = 12.sp,
                             )
                         }
                     }
+                    // Source descriptions can start with publisher metadata and
+                    // blank lines. Keep the preview compact and full-width;
+                    // preserve the original paragraph spacing when expanded.
+                    val synopsisPreview = remember(synopsisText) {
+                        synopsisText.replace(Regex("""\s+"""), " ").trim()
+                    }
+                    Text(
+                        if (synopsisExpanded) synopsisText else synopsisPreview,
+                        modifier = Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 6.dp),
+                        color = InkShelf2Colors.Muted,
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                        maxLines = if (synopsisExpanded) Int.MAX_VALUE else 4,
+                        overflow = TextOverflow.Ellipsis,
+                        onTextLayout = { result ->
+                            if (!synopsisExpanded) synopsisOverflows =
+                                result.hasVisualOverflow
+                        },
+                    )
                 }
                 HorizontalDivider(color = InkShelf2Colors.Border.copy(alpha = 0.35f))
                 Row(
