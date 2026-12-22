@@ -242,6 +242,7 @@ internal fun InkShelf2SpotlightEventScreen(
                         Text(if (event.id == "doom-essential")
                             event.series.size.toString() + " ESSENTIAL READS · IN ORDER"
                             else if (event.id == "comic-christmas") event.series.size.toString() + " FESTIVE READS"
+                            else if (event.id.startsWith("creator-")) event.series.size.toString() + " ESSENTIAL READS"
                             else event.series.size.toString() + " CONNECTED SERIES",
                             color = InkShelf2Colors.Text.copy(alpha = 0.9f), fontSize = 11.sp)
                     }
@@ -255,6 +256,7 @@ internal fun InkShelf2SpotlightEventScreen(
                     }
                 }) {
                     Text(if (event.id == "comic-christmas") "Featured comic · official publisher page"
+                        else if (event.id.startsWith("creator-")) "About the creator · publisher reference"
                         else "Official " + event.publisher + " event page",
                         color = InkShelf2Colors.AccentLight)
                     Spacer(Modifier.width(6.dp))
@@ -268,6 +270,7 @@ internal fun InkShelf2SpotlightEventScreen(
             Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                 Text(if (event.id == "doom-essential") "Essential reading order"
                     else if (event.id == "comic-christmas") "Christmas reading collection"
+                    else if (event.id.startsWith("creator-")) "Essential reading"
                     else "Explore the series", color = InkShelf2Colors.Text,
                     fontWeight = FontWeight.Bold, fontSize = 22.sp)
                 if (event.id == "doom-essential") {

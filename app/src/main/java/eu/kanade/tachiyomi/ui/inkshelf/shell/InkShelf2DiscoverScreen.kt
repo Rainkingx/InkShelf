@@ -116,6 +116,67 @@ internal fun arcUnifiedSearchSeries(
 ): List<InkShelf2SourcesEngine.SourceResult> =
     (direct + related).distinctBy { it.manga.source to it.manga.url }
 
+
+// Editorial collections are deliberately small and edition-specific; the existing
+// Spotlight reader resolves source-backed titles and never creates fake comics.
+internal object ArcCreatorSpotlights {
+    private fun collection(id: String, title: String, label: String, summary: String,
+        url: String, terms: List<String>, art: String, series: List<InkShelf2Spotlight.Series>) =
+        InkShelf2Spotlight.Event("creator-$id", title, "Marvel, DC & Indie", label, summary,
+            url, "2026-12-27", "2099-12-31", terms, series, art)
+
+    val all = listOf(
+        collection("miller", "Frank Miller", "THE DARK KNIGHT AND BEYOND",
+            "From Gotham to Hell's Kitchen and beyond, Miller's noir storytelling and bold visual approach helped reshape superhero comics. Explore these collaborations and creator-owned stories.",
+            "https://www.dc.com/talent/frank-miller", listOf("frank miller", "dark knight returns", "born again"),
+            "https://static.dc.com/2026-02/BMTDKR40th_House-Ad_2Page.jpg",
+            listOf(
+                InkShelf2Spotlight.Series("dkr", "Batman: The Dark Knight Returns", 1986,
+                    "Writer and artist Miller with Klaus Janson and Lynn Varley.", "#1–4", listOf("The Dark Knight Returns", "Batman The Dark Knight Returns"), artworkUrl = "https://static.dc.com/dc/files/default_images/1278_400x600.jpg?w=160"),
+                InkShelf2Spotlight.Series("year-one", "Batman", 1940,
+                    "Year One: Miller and artist David Mazzucchelli revisit Bruce Wayne's beginnings.", "#404–407"),
+                InkShelf2Spotlight.Series("born-again", "Daredevil", 1964,
+                    "Born Again: Miller and David Mazzucchelli take Matt Murdock to his lowest point.", "#227–233"),
+                InkShelf2Spotlight.Series("wolverine", "Wolverine", 1982,
+                    "Miller illustrates Chris Claremont's first Wolverine limited series.", "#1–4"),
+                InkShelf2Spotlight.Series("ronin", "Ronin", 1983,
+                    "Miller and Lynn Varley take a samurai tale into a futuristic New York.", "#1–6"),
+                InkShelf2Spotlight.Series("300", "300", 1998,
+                    "Miller and Lynn Varley's stylised historical epic."),
+            )),
+        collection("kirby", "Jack Kirby", "THE KING OF COMICS",
+            "From Marvel's First Family to DC's Fourth World, Kirby's energetic artwork and cosmic imagination built worlds that generations of readers still explore.",
+            "https://www.dc.com/talent/jack-kirby", listOf("jack kirby", "fourth world", "new gods"),
+            "https://batcave.biz/uploads/characters/227.webp",
+            listOf(
+                InkShelf2Spotlight.Series("ff", "Fantastic Four", 1961, "Kirby and Stan Lee launch the First Family and introduce Doctor Doom and Galactus.", "#1, #5, #48–50"),
+                InkShelf2Spotlight.Series("new-gods", "The New Gods", 1971, "Kirby's cosmic Fourth World saga.", "#1–11", listOf("New Gods")),
+                InkShelf2Spotlight.Series("mister-miracle", "Mister Miracle", 1971, "Scott Free escapes Apokolips in Kirby's adventure series.", "#1–18"),
+                InkShelf2Spotlight.Series("forever-people", "The Forever People", 1971, "A new generation visits Earth in the Fourth World.", "#1–11", listOf("Forever People")),
+            )),
+        collection("moore", "Alan Moore", "BEYOND THE SUPERHERO",
+            "Moore's collaborations with artists explore the limits of the superhero genre, political power and the strange corners of fantasy and horror.",
+            "https://www.dc.com/talent/alan-moore", listOf("alan moore", "watchmen", "swamp thing"),
+            "https://static.dc.com/dc/files/default_images/1462_400x600.jpg?w=160",
+            listOf(
+                InkShelf2Spotlight.Series("watchmen", "Watchmen", 1986, "With Dave Gibbons and John Higgins: an investigation that challenges superhero mythology.", "#1–12", artworkUrl = "https://static.dc.com/dc/files/default_images/1462_400x600.jpg?w=160"),
+                InkShelf2Spotlight.Series("v", "V for Vendetta", 1988, "With David Lloyd: resistance against an authoritarian state.", "#1–10"),
+                InkShelf2Spotlight.Series("swamp", "The Saga of the Swamp Thing", 1982, "Start Moore's celebrated Swamp Thing run with collaborators Stephen Bissette and John Totleben.", "#20 onwards", listOf("Saga of the Swamp Thing", "Swamp Thing")),
+                InkShelf2Spotlight.Series("joke", "Batman: The Killing Joke", 1988, "Moore and Brian Bolland explore Batman and the Joker.", "One-shot", listOf("The Killing Joke")),
+            )),
+        collection("claremont", "Chris Claremont", "THE MUTANT LEGACY",
+            "Claremont's character-driven stories with artists including John Byrne and Frank Miller transformed Marvel's mutants. Start with these landmark stories.",
+            "https://share.marvel.com/comics/discover/2361/celebrate-60-years-of-the-x-men",
+            listOf("chris claremont", "x-men", "wolverine"),
+            "https://raw.githubusercontent.com/Rainkingx/Arc-artwork-/main/wolverine.webp?v=2",
+            listOf(
+                InkShelf2Spotlight.Series("dark-phoenix", "X-Men", 1963, "The Dark Phoenix Saga, written by Claremont with John Byrne.", "#129–137", listOf("Uncanny X-Men")),
+                InkShelf2Spotlight.Series("future-past", "X-Men", 1963, "Days of Future Past: Claremont and Byrne explore a dystopian future.", "#141–142", listOf("Uncanny X-Men")),
+                InkShelf2Spotlight.Series("wolverine", "Wolverine", 1982, "Claremont's limited series with artist Frank Miller.", "#1–4"),
+            )),
+    )
+}
+
 private data class DiscoverPreviews(
     val newest: List<Manga>,
     val personal: List<InkShelf2Engine.PersonalPick>,
@@ -193,13 +254,41 @@ internal fun InkShelf2DiscoverScreen(
             spotlightDay = LocalDate.now(ZoneOffset.UTC)
         }
     }
-    val christmasSpotlight = remember(context, spotlightDay, spotlightEvents) {
-        if (ArcDiscoverSpotlightRotation.isChristmas(spotlightDay)) {
+    // Dev-only date preview lets the tester see every category without changing
+    // the phone clock, holiday content, or the real saved spotlight rotation.
+    var spotlightPreviewOffset by rememberSaveable { mutableStateOf(-1) }
+    val spotlightPreview = eu.kanade.tachiyomi.BuildConfig.FLAVOR == "dev" && spotlightPreviewOffset >= 0
+    val editorialDay = if (spotlightPreview) LocalDate.of(2026, 12, 27).plusDays(spotlightPreviewOffset.toLong()) else spotlightDay
+    val editorialSlot = remember(editorialDay) { ArcDiscoverSpotlightRotation.editorialSlot(editorialDay) }
+    val creatorSpotlight = remember(editorialSlot) {
+        ArcDiscoverSpotlightRotation.editorialPick(ArcCreatorSpotlights.all, editorialSlot.cycle)
+    }
+    val characterSpotlight = remember(editorialSlot) {
+        val roster = ArcCharacters.characters
+        val ordered = roster.filter { it.id == "doom" } + roster.filterNot { it.id == "doom" }
+        ArcDiscoverSpotlightRotation.editorialPick(ordered, editorialSlot.cycle)
+    }
+    val themeSpotlight = remember(editorialSlot) {
+        ArcDiscoverSpotlightRotation.editorialPick(listOf("Horror", "Cosmic Epics", "Mystery & Crime",
+            "Sci-Fi", "Fantasy", "Indie Spotlight", "X-Men Essentials"), editorialSlot.cycle)
+    }
+    var characterSpotlightArt by remember(characterSpotlight?.id) { mutableStateOf<String?>(null) }
+    LaunchedEffect(characterSpotlight?.id, editorialSlot.category) {
+        if (editorialSlot.category == ArcDiscoverSpotlightRotation.EditorialCategory.CHARACTER) {
+            characterSpotlight?.let { character ->
+                characterSpotlightArt = ArcRemotePortraits.portrait(context, character.id)
+                    ?: ArcCharacters.cardProfile(context, character)?.image
+            }
+        }
+    }
+    val christmasSpotlight = remember(context, spotlightDay, spotlightEvents, spotlightPreview) {
+        if (!spotlightPreview && ArcDiscoverSpotlightRotation.isChristmas(spotlightDay)) {
             InkShelf2Spotlight.bundledChristmas(context, spotlightDay.toString())
                 ?: spotlightEvents.firstOrNull { it.id == "comic-christmas" && spotlightDay.toString() in it.featuredFrom..it.expires }
         } else null
     }
     val activeSpotlight = christmasSpotlight?.takeIf { it.id == activeSpotlightId }
+        ?: ArcCreatorSpotlights.all.firstOrNull { it.id == activeSpotlightId }
         ?: spotlightEvents.firstOrNull { it.id == activeSpotlightId }
     val searchHistory = remember(context) { ArcSearchHistory(context) }
     var recentSearches by remember { mutableStateOf(searchHistory.read()) }
@@ -448,19 +537,16 @@ internal fun InkShelf2DiscoverScreen(
             DiscoverPreviews(newestCards, personalCards, acclaimedCards, hiddenCards, trendingCards, art)
         }
     val dailySpotlightStore = remember(context) { ArcDiscoverSpotlightStore(context) }
-    val spotlightPools = remember(newest, acclaimed, hiddenGems) {
-        mapOf(
-            ArcDiscoverSpotlightRotation.Shelf.NEW_THIS_WEEK to newest,
-            ArcDiscoverSpotlightRotation.Shelf.CRITICALLY_ACCLAIMED to acclaimed?.comics.orEmpty(),
-            ArcDiscoverSpotlightRotation.Shelf.HIDDEN_GEMS to hiddenGems?.comics.orEmpty(),
-        )
+    val spotlightPools = remember(newest) {
+        mapOf(ArcDiscoverSpotlightRotation.Shelf.NEW_THIS_WEEK to newest)
     }
     var dailySpotlight by remember(spotlightDay, enabledSourceIds) {
         mutableStateOf<ArcDiscoverSpotlightStore.Card?>(null)
     }
     LaunchedEffect(spotlightDay, enabledSourceIds, spotlightPools, christmasSpotlight,
-        curatedLoading, refreshingDiscover, query) {
-        if (christmasSpotlight == null && query.isBlank()) {
+        curatedLoading, refreshingDiscover, query, spotlightPreview, editorialSlot.category) {
+        if (!spotlightPreview && christmasSpotlight == null && query.isBlank() &&
+            editorialSlot.category == ArcDiscoverSpotlightRotation.EditorialCategory.CURRENT_RUN) {
             dailySpotlight = dailySpotlightStore.today(
                 spotlightDay, enabledSourceIds, spotlightPools,
                 allowNewPick = !curatedLoading && !refreshingDiscover,
@@ -1139,7 +1225,14 @@ internal fun InkShelf2DiscoverScreen(
             // Fixed item indices keep mock-up category shortcuts functional.
             item(key = "trending-hero") {
                 val christmas = christmasSpotlight
-                val daily = dailySpotlight
+                val daily = if (spotlightPreview) newest.firstOrNull()?.let {
+                    ArcDiscoverSpotlightStore.Card(ArcDiscoverSpotlightRotation.Shelf.NEW_THIS_WEEK, it)
+                } else dailySpotlight
+                val category = editorialSlot.category
+                val creator = creatorSpotlight
+                val character = characterSpotlight
+                val theme = themeSpotlight
+                Column {
                 if (christmas != null) {
                     InkShelf2SpotlightCard(
                         eyebrow = "CHRISTMAS COMICS",
@@ -1153,11 +1246,39 @@ internal fun InkShelf2DiscoverScreen(
                             keyboard?.hide()
                         },
                     )
+                } else if (category == ArcDiscoverSpotlightRotation.EditorialCategory.CREATOR && creator != null) {
+                    InkShelf2SpotlightCard(
+                        eyebrow = "CREATOR SPOTLIGHT",
+                        title = creator.title,
+                        subtitle = creator.label,
+                        artwork = creator.artworkUrl,
+                        actionLabel = "Explore their work",
+                        onOpen = { activeSpotlightId = creator.id },
+                    )
+                } else if (category == ArcDiscoverSpotlightRotation.EditorialCategory.CHARACTER && character != null) {
+                    InkShelf2SpotlightCard(
+                        eyebrow = "CHARACTER CLOSE-UP",
+                        title = character.name,
+                        subtitle = "${character.publisher} · Explore their story",
+                        artwork = characterSpotlightArt ?: ArcCharacters.curatedPortrait(character.id),
+                        actionLabel = "Explore Character",
+                        onOpen = { onSearchCharacter(character.id) },
+                    )
+                } else if (category == ArcDiscoverSpotlightRotation.EditorialCategory.THEME && theme != null) {
+                    val collection = curatedShelves.firstOrNull { it.title == theme }
+                    InkShelf2SpotlightCard(
+                        eyebrow = "THEMED READS",
+                        title = theme,
+                        subtitle = collection?.description ?: "Explore a curated collection",
+                        artwork = collection?.comics?.firstOrNull { !it.thumbnail_url.isNullOrBlank() }?.thumbnail_url,
+                        actionLabel = "Explore Collection",
+                        onOpen = { onSeeAll(theme) },
+                    )
                 } else if (daily != null) {
                     InkShelf2SpotlightCard(
-                        eyebrow = "DAILY SPOTLIGHT",
+                        eyebrow = "CURRENT RUN",
                         title = daily.comic.title,
-                        subtitle = daily.shelf.label,
+                        subtitle = "Recently updated · New This Week",
                         artwork = daily.comic.thumbnail_url,
                         actionLabel = "View Comic",
                         onOpen = {
@@ -1170,6 +1291,20 @@ internal fun InkShelf2DiscoverScreen(
                     InkShelf2SkeletonShelf("Finding today’s spotlight…")
                 } else {
                     InkShelf2EmptyShelf("Today's spotlight will appear when a comic is available.")
+                }
+                if (eu.kanade.tachiyomi.BuildConfig.FLAVOR == "dev") {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween) {
+                        TextButton(onClick = {
+                            spotlightPreviewOffset = if (spotlightPreviewOffset >= 15) -1 else spotlightPreviewOffset + 1
+                        }) { Text(if (spotlightPreview) "Preview next spotlight" else "Preview rotation",
+                            color = InkShelf2Colors.AccentLight, fontSize = 11.sp) }
+                        if (spotlightPreview) TextButton(onClick = { spotlightPreviewOffset = -1 }) {
+                            Text("Return to today", color = InkShelf2Colors.Muted, fontSize = 11.sp)
+                        }
+                    }
+                }
                 }
             }
             item(key = "shortcuts") {

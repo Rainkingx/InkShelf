@@ -18,6 +18,19 @@ class ArcDiscoverSpotlightRotationTest {
     }
 
     @Test
+    fun `editorial calendar cycles through four categories and changes content`() {
+        val start = LocalDate.of(2026, 12, 27)
+        val kinds = ArcDiscoverSpotlightRotation.EditorialCategory.entries
+        val slots = List(12) { ArcDiscoverSpotlightRotation.editorialSlot(start.plusDays(it.toLong())) }
+        assertEquals(List(12) { kinds[it % 4] }, slots.map { it.category })
+        assertEquals(List(12) { (it / 4).toLong() }, slots.map { it.cycle })
+        val creators = listOf("Miller", "Kirby", "Moore", "Claremont")
+        assertEquals(creators, List(4) { ArcDiscoverSpotlightRotation.editorialPick(creators, it.toLong()) })
+        assertEquals(slots[0], ArcDiscoverSpotlightRotation.editorialSlot(start))
+        assertNull(ArcDiscoverSpotlightRotation.editorialPick(emptyList<String>(), 0))
+    }
+
+    @Test
     fun `rotates shelves without repeating shared titles or skipping unseen comics`() {
         val pools = mapOf(
             Shelf.NEW_THIS_WEEK to listOf("shared", "new"),

@@ -9,6 +9,20 @@ internal object ArcDiscoverSpotlightRotation {
         HIDDEN_GEMS("Hidden Gems"),
     }
 
+    enum class EditorialCategory { CREATOR, CHARACTER, THEME, CURRENT_RUN }
+    data class EditorialSlot(val category: EditorialCategory, val cycle: Long)
+
+    /** Calendar-driven, independent of app launches, search, and feed refreshes. */
+    fun editorialSlot(date: LocalDate): EditorialSlot {
+        val day = date.toEpochDay() - LocalDate.of(2026, 12, 27).toEpochDay()
+        val categories = EditorialCategory.entries
+        return EditorialSlot(categories[Math.floorMod(day, categories.size.toLong()).toInt()],
+            Math.floorDiv(day, categories.size.toLong()))
+    }
+
+    fun <T> editorialPick(items: List<T>, cycle: Long): T? =
+        if (items.isEmpty()) null else items[Math.floorMod(cycle, items.size.toLong()).toInt()]
+
     data class Pick(val shelf: Shelf, val key: String, val seen: Set<String>, val nextShelf: Shelf)
 
     fun isChristmas(date: LocalDate): Boolean = date.monthValue == 12 && date.dayOfMonth <= 26
