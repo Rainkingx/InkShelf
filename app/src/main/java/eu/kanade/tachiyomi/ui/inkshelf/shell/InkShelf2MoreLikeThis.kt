@@ -172,9 +172,8 @@ internal fun InkShelf2MoreLikeThisShelf(
     onOpen: (Manga) -> Unit,
 ) {
     if (picks.isEmpty()) return
-    // Keep extra bottom breathing room for gesture/navigation curves on
-    // smaller phones; only the cover artwork itself should be rounded/clipped.
-    Column(modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 40.dp)) {
+    // The Details page owns its bottom breathing room; do not insert it between shelves.
+    Column(modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
         Column(Modifier.padding(horizontal = 16.dp)) {
             InkShelf2PageHeading("More Like This")
             Spacer(Modifier.height(4.dp))

@@ -1090,7 +1090,7 @@ internal fun InkShelf2RelatedPulse(comicTitle: String) {
     val related = remember(comicTitle, feed) { InkShelf2PulseMatcher.related(comicTitle, feed.filterNot { it.isVideo }) }
     if (related.isEmpty()) return
 
-    Spacer(Modifier.height(20.dp))
+    Spacer(Modifier.height(8.dp))
     Text(
         "In The Pulse",
         fontSize = 22.sp,

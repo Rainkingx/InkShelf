@@ -1463,6 +1463,11 @@ internal fun InkShelf2DetailsScreen(
                 }
             }
         }
+        if (similarComics.isNotEmpty()) {
+            item(key = "related-content-bottom-space") {
+                Spacer(Modifier.height(40.dp))
+            }
+        }
     }
 }
 
