@@ -82,6 +82,34 @@ internal fun Modifier.inkShelf2Atmosphere(): Modifier = this
         if (skin != null && size.width > 0f && size.height > 0f) {
             drawRect(Brush.verticalGradient(listOf(skin.metal.copy(alpha = 0.48f),
                 InkShelf2Colors.Background, skin.metal.copy(alpha = 0.20f))))
+            val doom = InkShelf2Themes.eventSkin != null
+            val pattern = if (doom) ArcSignatureBackground.GEOMETRIC else InkShelf2Themes.signatureBackground
+            val light = InkShelf2Themes.current.isLight
+            if (pattern == ArcSignatureBackground.CLEAN) return@drawBehind
+            if (pattern == ArcSignatureBackground.FINE_GRID) {
+                val step = 28.dp.toPx()
+                val grid = skin.gold.copy(alpha = if (light) 0.065f else 0.075f)
+                var x = 0f
+                while (x <= size.width) {
+                    drawLine(grid, Offset(x, 0f), Offset(x, size.height), 0.7.dp.toPx())
+                    x += step
+                }
+                var y = 0f
+                while (y <= size.height && y / step <= 100f) {
+                    drawLine(grid, Offset(0f, y), Offset(size.width, y), 0.7.dp.toPx())
+                    y += step
+                }
+                return@drawBehind
+            }
+            if (pattern == ArcSignatureBackground.BRUSHED_METAL) {
+                val count = (size.height / 4.dp.toPx()).toInt().coerceIn(1, 160)
+                repeat(count) { i ->
+                    val y = size.height * i / count
+                    val alpha = if (i % 5 == 0) 0.043f else 0.017f
+                    drawLine(skin.gold.copy(alpha = alpha), Offset(0f, y), Offset(size.width, y), 0.65.dp.toPx())
+                }
+                return@drawBehind
+            }
             val cx = size.width * 0.82f
             val cy = size.width * 0.38f
             val r = size.width * 0.38f
@@ -95,8 +123,8 @@ internal fun Modifier.inkShelf2Atmosphere(): Modifier = this
                 moveTo(cx+r*0.86f,cy-r*0.5f); lineTo(cx-r*0.86f,cy+r*0.5f)
                 moveTo(cx,cy-r); lineTo(cx,cy+r)
             }
-            drawPath(rune, skin.gold.copy(alpha = 0.09f), style = Stroke(1.2.dp.toPx()))
-            drawCircle(Brush.radialGradient(listOf(skin.energy.copy(alpha = 0.11f), Color.Transparent),
+            drawPath(rune, skin.gold.copy(alpha = if (light) 0.065f else 0.09f), style = Stroke(1.2.dp.toPx()))
+            drawCircle(Brush.radialGradient(listOf(skin.energy.copy(alpha = if (light) 0.045f else 0.11f), Color.Transparent),
                 center = Offset(cx, cy), radius = size.width * 0.8f),
                 radius = size.width * 0.8f, center = Offset(cx, cy))
             repeat(12) { i ->

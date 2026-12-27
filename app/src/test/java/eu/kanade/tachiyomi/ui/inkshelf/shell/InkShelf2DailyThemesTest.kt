@@ -107,4 +107,35 @@ class InkShelf2DailyThemesTest {
         assertNull(InkShelf2Themes.signatureSkinFor(InkShelf2Themes.DOOM_ID, presets.first().colors))
         assertTrue(!InkShelf2Themes.isSignature(InkShelf2Themes.DOOM_ID))
     }
+
+    @Test fun characterSignatureThemesKeepIdsAndLightAndDarkContrast() {
+        val characters = InkShelf2Themes.characterSignaturePresets
+        assertEquals(15, characters.size)
+        if (InkShelf2Themes.coverEditorEnabled) {
+            assertEquals(InkShelf2Themes.presets.size, InkShelf2Themes.presets.map { it.id }.distinct().size)
+            for (character in characters) assertEquals(character, InkShelf2Themes.presets.first { it.id == character.id })
+        }
+        assertEquals(characters.size, characters.map { it.id }.distinct().size)
+        assertEquals(7, characters.count { it.colors.isLight })
+        assertTrue(characters.first { it.id == "god_emperor_doom" }.colors.isLight)
+        for (preset in characters) {
+            val palette = preset.colors
+            val skin = requireNotNull(InkShelf2Themes.signatureSkinFor(preset.id, palette))
+            assertEquals("The Pulse", skin.pulseTitle)
+            assertTrue(preset.id, arcContrast(skin.text, skin.metalLight) >= 4.5f)
+            assertTrue(preset.id, arcContrast(skin.gold, palette.background) >= 4.5f)
+            assertTrue(preset.id, arcContrast(skin.gold, skin.metalLight) >= 3f)
+            assertTrue(preset.id, arcContrast(palette.onAccent, palette.accent) >= 4.5f)
+            assertTrue(preset.id, arcContrast(palette.onAccent, palette.highlight) >= 4.5f)
+            assertNull(InkShelf2Themes.signatureSkinFor(preset.id, InkShelf2Themes.original))
+        }
+        assertEquals(ArcSignatureBackground.CLEAN,
+            InkShelf2Themes.resolveSignatureBackground("god_emperor_doom", null))
+        assertEquals(ArcSignatureBackground.BRUSHED_METAL,
+            InkShelf2Themes.resolveSignatureBackground("iron_man", "invalid"))
+        assertEquals(ArcSignatureBackground.FINE_GRID,
+            InkShelf2Themes.resolveSignatureBackground("iron_man", "FINE_GRID"))
+        assertEquals(ArcSignatureBackground.GEOMETRIC,
+            InkShelf2Themes.resolveSignatureBackground("signature_emerald", null))
+    }
 }

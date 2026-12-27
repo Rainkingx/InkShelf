@@ -438,6 +438,36 @@ internal fun InkShelf2ThemesScreen(
                 },
             )
         }
+        if (advanced && InkShelf2Themes.metallicSkin != null && InkShelf2Themes.eventSkin == null && !editingCustom) {
+            item(key = "signature-background") {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 19.dp)) {
+                    Text("BACKGROUND STYLE", color = InkShelf2Colors.AccentLight,
+                        fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+                    Text("Choose a background for this theme.", color = InkShelf2Colors.Muted,
+                        fontSize = 12.sp, lineHeight = 16.sp)
+                    ArcSignatureBackground.entries.chunked(2).forEach { row ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            row.forEach { pattern ->
+                                val chosen = InkShelf2Themes.signatureBackground == pattern
+                                val shape = RoundedCornerShape(8.dp)
+                                Box(
+                                    Modifier.weight(1f).height(42.dp).clip(shape)
+                                        .background(if (chosen) InkShelf2Colors.SurfaceRaised else InkShelf2Colors.Surface)
+                                        .border(1.dp, if (chosen) InkShelf2Colors.Trim else InkShelf2Colors.Border.copy(alpha = 0.45f), shape)
+                                        .clickable { InkShelf2Themes.selectSignatureBackground(context, pattern) },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(if (chosen) "✓ " + pattern.label else pattern.label,
+                                        color = InkShelf2Colors.Text, fontWeight = if (chosen) FontWeight.Bold else FontWeight.Normal,
+                                        fontSize = 13.sp)
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(6.dp))
+                    }
+                }
+            }
+        }
         item {
             Text("LIGHT THEMES", modifier = Modifier.padding(horizontal = 19.dp),
                 color = InkShelf2Colors.AccentLight, fontSize = 12.sp,
