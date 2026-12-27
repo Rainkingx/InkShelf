@@ -454,7 +454,7 @@ internal fun InkShelf2ThemesScreen(
                 color = InkShelf2Colors.AccentLight, fontSize = 12.sp,
                 fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
         }
-        items(InkShelf2Themes.presets.filter { !it.colors.isLight && it.id != InkShelf2Themes.DOOM_ID }, key = { it.id }) { preset ->
+        items(InkShelf2Themes.presets.filter { !it.colors.isLight && it.id != InkShelf2Themes.DOOM_ID && !InkShelf2Themes.isSignature(it.id) }, key = { it.id }) { preset ->
             val selected = !editingCustom && savedThemeId == preset.id
             InkShelfPresetRow(
                 preset,
@@ -464,6 +464,19 @@ internal fun InkShelf2ThemesScreen(
                     resetDraft(preset.colors)
                 },
             )
+        }
+        if (InkShelf2Themes.coverEditorEnabled) {
+            item(key = "signature-heading") {
+                Text("ARC SIGNATURE", modifier = Modifier.padding(horizontal = 19.dp),
+                    color = InkShelf2Colors.AccentLight, fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+            }
+            items(InkShelf2Themes.signaturePresets, key = { it.id }) { preset ->
+                InkShelfPresetRow(preset, !editingCustom && savedThemeId == preset.id, onClick = {
+                    InkShelf2Themes.select(context, preset.id)
+                    resetDraft(preset.colors)
+                })
+            }
         }
         if (InkShelf2Themes.limitedThemesVisible) item(key = "doom-edition") {
             Text("LIMITED EDITION THEMES", modifier = Modifier.padding(horizontal = 19.dp),

@@ -87,4 +87,24 @@ class InkShelf2DailyThemesTest {
         assertTrue(arcContrast(arcReadable(Color.Black, Color.Blue), Color.Blue) >= 4.5f)
         assertEquals(base, InkShelf2Themes.custom(base.accent, base.highlight, base.background, emptyMap()))
     }
+
+    @Test fun signatureColourwaysAreDistinctAndLegibleWithoutDoomEventContent() {
+        val presets = InkShelf2Themes.signaturePresets
+        assertEquals(5, presets.size)
+        assertEquals(5, presets.map { it.id }.distinct().size)
+        for (preset in presets) {
+            assertTrue(InkShelf2Themes.isSignature(preset.id))
+            assertTrue(!preset.colors.isLight)
+            val skin = requireNotNull(InkShelf2Themes.signatureSkinFor(preset.id, preset.colors))
+            assertEquals("The Pulse", skin.pulseTitle)
+            assertEquals(preset.colors.border, skin.gold)
+            assertTrue(arcContrast(skin.text, skin.metalLight) >= 4.5f)
+            assertTrue(arcContrast(skin.gold, preset.colors.background) >= 4.5f)
+            assertTrue(arcContrast(preset.colors.onAccent, preset.colors.accent) >= 4.5f)
+            assertTrue(arcContrast(preset.colors.onAccent, preset.colors.highlight) >= 4.5f)
+            assertNull(InkShelf2Themes.signatureSkinFor(preset.id, InkShelf2Themes.original))
+        }
+        assertNull(InkShelf2Themes.signatureSkinFor(InkShelf2Themes.DOOM_ID, presets.first().colors))
+        assertTrue(!InkShelf2Themes.isSignature(InkShelf2Themes.DOOM_ID))
+    }
 }

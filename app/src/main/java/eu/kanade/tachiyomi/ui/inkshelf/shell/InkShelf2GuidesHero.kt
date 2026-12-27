@@ -213,7 +213,7 @@ internal fun InkShelf2SpotlightCard(
     artworkAlignment: Alignment = Alignment.Center,
     onArtworkError: () -> Unit = {},
 ) {
-    val eventSkin = InkShelf2Themes.eventSkin
+    val eventSkin = InkShelf2Themes.metallicSkin
     val shape = RoundedCornerShape(if (eventSkin != null) 10.dp else 20.dp)
     val backdrop = InkShelf2Colors.Background
     val light = InkShelf2Themes.current.isLight

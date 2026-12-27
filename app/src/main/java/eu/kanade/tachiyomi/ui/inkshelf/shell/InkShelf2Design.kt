@@ -78,7 +78,7 @@ internal object InkShelf2Metrics {
 internal fun Modifier.inkShelf2Atmosphere(): Modifier = this
     .background(InkShelf2Colors.Background)
     .drawBehind {
-        val skin = InkShelf2Themes.eventSkin
+        val skin = InkShelf2Themes.metallicSkin
         if (skin != null && size.width > 0f && size.height > 0f) {
             drawRect(Brush.verticalGradient(listOf(skin.metal.copy(alpha = 0.48f),
                 InkShelf2Colors.Background, skin.metal.copy(alpha = 0.20f))))
@@ -142,13 +142,19 @@ internal fun InkShelf2ActionButton(
     enabled: Boolean = true,
     leadingIcon: ImageVector? = null,
 ) {
-    val skin = InkShelf2Themes.eventSkin
+    val skin = InkShelf2Themes.metallicSkin
     val palette = InkShelf2Themes.current
     val buttonColour = if (outlined) palette.secondaryButton else palette.primaryButton
     val shape = if (skin != null) RoundedCornerShape(8.dp) else InkShelf2Metrics.ButtonCorner
     val background = when {
         skin != null && enabled && outlined -> Brush.verticalGradient(listOf(skin.metalLight, skin.metal, InkShelf2Colors.Background))
-        skin != null && enabled -> Brush.verticalGradient(listOf(Color(0xFF9BF4BF), InkShelf2Colors.Accent, Color(0xFF249F63)))
+        skin != null && enabled -> Brush.verticalGradient(
+            if (InkShelf2Themes.eventSkin != null) {
+                listOf(Color(0xFF9BF4BF), InkShelf2Colors.Accent, Color(0xFF249F63))
+            } else {
+                listOf(palette.highlight, palette.accent, palette.accent)
+            },
+        )
         !enabled -> Brush.horizontalGradient(listOf(InkShelf2Colors.Surface, InkShelf2Colors.Surface))
         buttonColour != null -> Brush.horizontalGradient(listOf(buttonColour, buttonColour))
         outlined -> Brush.horizontalGradient(listOf(InkShelf2Colors.Surface, InkShelf2Colors.SurfaceRaised))
@@ -255,7 +261,7 @@ internal fun InkShelf2LinkHeading(
 
 @Composable
 internal fun InkShelf2PageHeading(text: String, modifier: Modifier = Modifier) {
-    val skin = InkShelf2Themes.eventSkin
+    val skin = InkShelf2Themes.metallicSkin
     if (skin != null) {
         Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(width = 3.dp, height = 24.dp).background(skin.gold))
@@ -290,7 +296,7 @@ internal fun InkShelf2SectionHeading(
         Text(
             text = text,
             modifier = Modifier.weight(1f).padding(end = 8.dp),
-            color = InkShelf2Themes.eventSkin?.gold ?: InkShelf2Themes.current.headingText,
+            color = InkShelf2Themes.metallicSkin?.gold ?: InkShelf2Themes.current.headingText,
             fontSize = 19.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 2,
@@ -410,7 +416,7 @@ internal fun InkShelf2SearchField(
         keyboardActions = KeyboardActions(onSearch = { onSearch?.invoke() }),
         singleLine = true,
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(if (InkShelf2Themes.eventSkin != null) 8.dp else 24.dp),
+        shape = RoundedCornerShape(if (InkShelf2Themes.metallicSkin != null) 8.dp else 24.dp),
         colors = OutlinedTextFieldDefaults.colors(
             focusedTextColor = InkShelf2Colors.Text,
             unfocusedTextColor = InkShelf2Colors.Text,

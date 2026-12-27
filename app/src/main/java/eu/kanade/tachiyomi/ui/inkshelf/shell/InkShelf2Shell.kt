@@ -96,10 +96,10 @@ object InkShelf2Colors {
     val SurfaceRaised: Color get() = InkShelf2Themes.current.surfaceRaised
     val Accent: Color get() = InkShelf2Themes.current.accent
     val AccentLight: Color get() = InkShelf2Themes.current.highlight
-    val Text: Color get() = InkShelf2Themes.eventSkin?.text ?: InkShelf2Themes.current.text
-    val Muted: Color get() = InkShelf2Themes.eventSkin?.muted ?: InkShelf2Themes.current.muted
+    val Text: Color get() = InkShelf2Themes.metallicSkin?.text ?: InkShelf2Themes.current.text
+    val Muted: Color get() = InkShelf2Themes.metallicSkin?.muted ?: InkShelf2Themes.current.muted
     val OnAccent: Color get() = InkShelf2Themes.current.onAccent
-    val Trim: Color get() = InkShelf2Themes.eventSkin?.gold ?: AccentLight
+    val Trim: Color get() = InkShelf2Themes.metallicSkin?.gold ?: AccentLight
     val PulseTitle: String get() = InkShelf2Themes.eventSkin?.pulseTitle ?: "The Pulse"
     val Border: Color get() = InkShelf2Themes.current.border
     val AccentGradient: Brush
@@ -339,7 +339,7 @@ private fun InkShelf2Header(
     pulseHasNewStories: Boolean,
     notificationCount: Int,
 ) {
-    val skin = InkShelf2Themes.eventSkin
+    val skin = InkShelf2Themes.metallicSkin
     val palette = InkShelf2Themes.current
     val headerText = if (palette.hasCustomHeader) palette.headerText else InkShelf2Colors.Text
     val headerAccent = if (palette.hasCustomHeader) arcReadable(palette.highlight, palette.headerBackground)
@@ -448,7 +448,7 @@ private fun InkShelf2BottomNavigation(
     onTabSelected: (InkShelf2Tab) -> Unit,
     onSearch: () -> Unit,
 ) {
-    val skin = InkShelf2Themes.eventSkin
+    val skin = InkShelf2Themes.metallicSkin
     val barShape = if (skin != null) RoundedCornerShape(topStart = 9.dp, topEnd = 9.dp)
         else RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
     Column(

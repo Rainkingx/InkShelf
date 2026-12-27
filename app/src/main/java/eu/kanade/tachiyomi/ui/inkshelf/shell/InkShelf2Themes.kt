@@ -117,6 +117,41 @@ internal object InkShelf2Themes {
         ),
     )
 
+    // Signature colourways are ordinary selectable themes, not seasonal events.
+    // Keep them Dev-only until their rendering has been reviewed on a phone.
+    val signaturePresets = listOf(
+        preset(
+            "signature_emerald", "Emerald & Gold", "Deep emerald · brushed gold",
+            0xFF090C10, 0xFF1A2025, 0xFF30373F, 0xFF37CB7B, 0xFF80F3B3, 0xFFC2A66D,
+        ),
+        preset(
+            "signature_midnight", "Midnight & Silver", "Midnight blue · polished silver",
+            0xFF080D19, 0xFF172334, 0xFF2B394F, 0xFF6EA9F8, 0xFFA8D2FF, 0xFFB7C7DA,
+        ),
+        preset(
+            "signature_amethyst", "Purple & Platinum", "Amethyst · cool platinum",
+            0xFF100B18, 0xFF21182F, 0xFF392D48, 0xFFBA85F2, 0xFFDFC2FF, 0xFFCDD0DF,
+        ),
+        preset(
+            "signature_crimson", "Crimson & Bronze", "Deep crimson · warm bronze",
+            0xFF140B10, 0xFF281A20, 0xFF422A32, 0xFFFF8492, 0xFFFFB7BC, 0xFFCC9B73,
+        ),
+        preset(
+            "signature_ice", "Charcoal & Ice Blue", "Graphite · frosted blue",
+            0xFF0B1015, 0xFF1B252C, 0xFF303C45, 0xFF74D1EE, 0xFFB7EDFA, 0xFF91C9DC,
+        ),
+    )
+
+    fun isSignature(id: String): Boolean = signaturePresets.any { it.id == id }
+
+    fun signatureSkinFor(id: String, palette: InkShelf2Palette): InkShelf2EventSkin? {
+        val preset = signaturePresets.firstOrNull { it.id == id && it.colors == palette } ?: return null
+        return InkShelf2EventSkin(
+            preset.colors.surface, preset.colors.surfaceRaised, preset.colors.border,
+            Color(0xFFE5E8EB), Color(0xFFB4BDC4), preset.colors.accent, "The Pulse",
+        )
+    }
+
     val presets = listOf(
         preset(
             "original", "ARC Original", "Signature purple & black",
@@ -174,7 +209,7 @@ internal object InkShelf2Themes {
             "she_hulk", "She-Hulk", "White, emerald & purple",
             0xFFFFFFFF, 0xFFF1F8F1, 0xFFE4F1E6, 0xFF23743D, 0xFF7836A5, 0xFFB8D4BE,
         ),
-    )
+    ) + if (coverEditorEnabled) signaturePresets else emptyList()
 
     fun systemPalette(uiMode: Int): InkShelf2Palette =
         if (uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES) original
@@ -195,6 +230,11 @@ internal object InkShelf2Themes {
     val eventSkin: InkShelf2EventSkin?
         get() = if (selectedId == DOOM_ID && current == presets.first { it.id == DOOM_ID }.colors)
             doomSkin else null
+
+    // The event skin remains exclusive to Doom: greetings, loading rune and
+    // Latverian content must not follow the reusable metallic styling.
+    val metallicSkin: InkShelf2EventSkin?
+        get() = eventSkin ?: if (coverEditorEnabled) signatureSkinFor(selectedId, current) else null
 
     private fun preferences(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
