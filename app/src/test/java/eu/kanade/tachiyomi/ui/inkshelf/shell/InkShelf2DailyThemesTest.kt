@@ -138,4 +138,20 @@ class InkShelf2DailyThemesTest {
         assertEquals(ArcSignatureBackground.GEOMETRIC,
             InkShelf2Themes.resolveSignatureBackground("signature_emerald", null))
     }
+    @Test fun themeGalleryFiltersPreserveSelectionsAndDoNotDuplicate() {
+        val presets = InkShelf2Themes.presets
+        val custom = InkShelf2Preset("custom", "My Custom Theme", "", InkShelf2Themes.original)
+        val all = arcThemeGalleryPresets(presets, custom, "All")
+        assertEquals(presets.size + 1, all.size)
+        assertEquals(all.size, all.map { it.id }.distinct().size)
+        assertEquals(listOf(custom), arcThemeGalleryPresets(presets, custom, "Custom"))
+        assertTrue(arcThemeGalleryPresets(presets, null, "Custom").isEmpty())
+        val characters = arcThemeGalleryPresets(presets, custom, "Characters")
+        assertTrue(characters.any { it.id == "iron_man" })
+        assertTrue(characters.any { it.id == InkShelf2Themes.DOOM_ID })
+        assertTrue(characters.none { it.id == "original" || it.id == "custom" || InkShelf2Themes.isSignature(it.id) })
+        val signature = arcThemeGalleryPresets(presets, custom, "Signature")
+        assertEquals(presets.filter { InkShelf2Themes.isSignature(it.id) }, signature)
+    }
+
 }
