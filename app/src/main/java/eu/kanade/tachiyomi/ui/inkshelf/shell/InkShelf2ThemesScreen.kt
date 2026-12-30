@@ -14,8 +14,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -81,7 +79,15 @@ internal fun InkShelf2ThemesScreen(
     val context = LocalContext.current
     var cinematicEnabled by remember(context) { mutableStateOf(InkShelf2CinematicSplash.enabled(context)) }
     var section by rememberSaveable { mutableStateOf("gallery") }
-    var category by rememberSaveable { mutableStateOf("All") }
+    var category by rememberSaveable {
+        mutableStateOf(
+            when {
+                InkShelf2Themes.isSignature(InkShelf2Themes.selectedId) -> "Signature"
+                InkShelf2Themes.current.isLight -> "Light"
+                else -> "Dark"
+            },
+        )
+    }
     val galleryScroll = rememberLazyListState()
     val editorScroll = rememberLazyListState()
     val openingScroll = rememberLazyListState()
@@ -375,7 +381,7 @@ internal fun InkShelf2ThemesScreen(
         it.id != InkShelf2Themes.DOOM_ID || InkShelf2Themes.limitedThemesVisible
     }
     val current = if (savedThemeId == "custom") saved else allPresets.firstOrNull { it.id == savedThemeId }
-    val visible = arcThemeGalleryPresets(allPresets, saved, category)
+    val visible = arcThemeGalleryPresets(allPresets, category)
     val listState = when (section) {
         "editor" -> editorScroll
         "opening" -> openingScroll
@@ -389,7 +395,7 @@ internal fun InkShelf2ThemesScreen(
             top = padding.calculateTopPadding() + 4.dp,
             bottom = padding.calculateBottomPadding() + 24.dp,
         ),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "theme-title") {
             Row(
@@ -513,28 +519,30 @@ internal fun InkShelf2ThemesScreen(
                 }
             }
             item(key = "category-tabs") {
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("All", "Characters", "Signature", "Custom").forEach { name ->
-                        FilterChip(selected = category == name, onClick = { category = name },
-                            label = { Text(name) })
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    listOf("Light", "Dark", "Signature").filter { name ->
+                        arcThemeGalleryPresets(allPresets, name).isNotEmpty()
+                    }.forEach { name ->
+                        FilterChip(
+                            selected = category == name,
+                            onClick = { category = name },
+                            modifier = Modifier.weight(1f),
+                            label = {
+                                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                    Text(name, maxLines = 1)
+                                }
+                            },
+                        )
                     }
-                }
-            }
-            if (category == "Custom") {
-                item(key = "create-custom") {
-                    InkShelf2ActionButton(
-                        label = if (saved == null) "Create your own theme" else "Edit current colours",
-                        onClick = { section = "editor" },
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
-                        outlined = true,
-                    )
                 }
             }
             items(visible.chunked(2), key = { row -> row.joinToString("|") { it.id } }) { row ->
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     row.forEach { preset ->
                         ArcThemeGalleryCard(
@@ -547,6 +555,34 @@ internal fun InkShelf2ThemesScreen(
                         )
                     }
                     if (row.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+            item(key = "personal-theme-settings") {
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text("YOUR PREFERENCES", color = InkShelf2Colors.Muted,
+                        fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                    listOfNotNull(system, saved).forEach { preset ->
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                                .background(InkShelf2Colors.SurfaceRaised)
+                                .clickable {
+                                    InkShelf2Themes.select(context, preset.id)
+                                    resetDraft(InkShelf2Themes.current)
+                                }.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(preset.title, color = InkShelf2Colors.Text, fontWeight = FontWeight.SemiBold)
+                                Text(preset.description, color = InkShelf2Colors.Muted, fontSize = 12.sp)
+                            }
+                            if (savedThemeId == preset.id) {
+                                Icon(Icons.Outlined.CheckCircle, "Selected theme", tint = InkShelf2Colors.AccentLight)
+                            }
+                        }
+                    }
                 }
             }
             item(key = "opening-settings") {
@@ -569,15 +605,16 @@ internal fun InkShelf2ThemesScreen(
     }
 }
 
-/** The gallery uses one stable ID per preset, including the saved custom theme. */
+/** Each built-in palette belongs to exactly one category. System and custom are separate. */
 internal fun arcThemeGalleryPresets(
-    presets: List<InkShelf2Preset>, saved: InkShelf2Preset?, category: String,
-): List<InkShelf2Preset> = when (category) {
-    "Characters" -> presets.filter { it.id == InkShelf2Themes.DOOM_ID ||
-        InkShelf2Themes.characterSignaturePresets.any { character -> character.id == it.id } }
-    "Signature" -> presets.filter { InkShelf2Themes.isSignature(it.id) }
-    "Custom" -> listOfNotNull(saved)
-    else -> presets + listOfNotNull(saved)
+    presets: List<InkShelf2Preset>, category: String,
+): List<InkShelf2Preset> = presets.filter { preset ->
+    preset.id != InkShelf2Themes.SYSTEM_ID && preset.id != "custom" &&
+        when (category) {
+            "Signature" -> InkShelf2Themes.isSignature(preset.id)
+            "Light" -> !InkShelf2Themes.isSignature(preset.id) && preset.colors.isLight
+            else -> !InkShelf2Themes.isSignature(preset.id) && !preset.colors.isLight
+        }
 }
 
 @Composable
@@ -598,8 +635,10 @@ private fun ArcThemeGalleryCard(
             Text(preset.title, modifier = Modifier.weight(1f).heightIn(min = 36.dp),
                 color = InkShelf2Colors.Text, fontSize = 13.sp, fontWeight = FontWeight.Bold,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (selected) Icon(Icons.Outlined.CheckCircle, "Selected theme",
-                tint = InkShelf2Colors.AccentLight, modifier = Modifier.size(18.dp))
+            Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) {
+                if (selected) Icon(Icons.Outlined.CheckCircle, "Selected theme",
+                    tint = InkShelf2Colors.AccentLight, modifier = Modifier.size(18.dp))
+            }
         }
         Text(preset.description, color = InkShelf2Colors.Muted, fontSize = 10.sp,
             modifier = Modifier.heightIn(min = 30.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)

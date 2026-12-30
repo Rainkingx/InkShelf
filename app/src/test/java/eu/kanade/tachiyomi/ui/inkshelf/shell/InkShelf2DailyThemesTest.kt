@@ -140,18 +140,25 @@ class InkShelf2DailyThemesTest {
     }
     @Test fun themeGalleryFiltersPreserveSelectionsAndDoNotDuplicate() {
         val presets = InkShelf2Themes.presets
+        val system = InkShelf2Preset(InkShelf2Themes.SYSTEM_ID, "Follow system", "", InkShelf2Themes.original)
         val custom = InkShelf2Preset("custom", "My Custom Theme", "", InkShelf2Themes.original)
-        val all = arcThemeGalleryPresets(presets, custom, "All")
-        assertEquals(presets.size + 1, all.size)
-        assertEquals(all.size, all.map { it.id }.distinct().size)
-        assertEquals(listOf(custom), arcThemeGalleryPresets(presets, custom, "Custom"))
-        assertTrue(arcThemeGalleryPresets(presets, null, "Custom").isEmpty())
-        val characters = arcThemeGalleryPresets(presets, custom, "Characters")
-        assertTrue(characters.any { it.id == "iron_man" })
-        assertTrue(characters.any { it.id == InkShelf2Themes.DOOM_ID })
-        assertTrue(characters.none { it.id == "original" || it.id == "custom" || InkShelf2Themes.isSignature(it.id) })
-        val signature = arcThemeGalleryPresets(presets, custom, "Signature")
+        val all = presets + listOf(system, custom)
+        val light = arcThemeGalleryPresets(all, "Light")
+        val dark = arcThemeGalleryPresets(all, "Dark")
+        val signature = arcThemeGalleryPresets(all, "Signature")
+        assertTrue(light.isNotEmpty())
+        assertTrue(dark.isNotEmpty())
+        assertTrue(light.all { it.colors.isLight })
+        assertTrue(dark.none { it.colors.isLight })
+        assertTrue(light.any { it.id == "spider_gwen" })
+        assertTrue(dark.any { it.id == "iron_man" })
+        assertTrue(dark.any { it.id == InkShelf2Themes.DOOM_ID })
         assertEquals(presets.filter { InkShelf2Themes.isSignature(it.id) }, signature)
+        val grouped = light + dark + signature
+        assertEquals(presets.size, grouped.size)
+        assertEquals(presets.map { it.id }.toSet(), grouped.map { it.id }.toSet())
+        assertEquals(grouped.size, grouped.map { it.id }.distinct().size)
+        assertTrue(grouped.none { it.id == system.id || it.id == custom.id })
     }
 
 }
