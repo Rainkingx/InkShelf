@@ -1,11 +1,10 @@
-## ARC v2.2.5
+## ARC v2.2.6 — Appearance update
 
-- **Discover:** A daily spotlight rotation across characters, creators, themed reads and current series, richer themed Collections, larger covers on phone shelves, and a numbered Trending Now shelf that follows changes in your enabled sources.
-- **Search:** One clean results screen with three-column comic covers and compact character, event and reading-guide matches where relevant.
-- **Characters:** Expanded reading guides and curated comic picks, with more portraits and improved edition and cover matching.
-- **Comic details:** Clearer Read, Add to and Download controls, a more visible synopsis, and tidier spacing and artwork in related sections.
-- **New releases:** Recent release labels where verified dates are available, plus smaller visual improvements across Home, Discover and Events.
+- A redesigned Appearance & Themes gallery with two-column previews, Light, Dark and Signature categories, and a visible selected theme.
+- Five metallic Signature colourways and fifteen refreshed character palettes, including God Emperor Doom, Wolverine, Venom and Green Lantern. The original Doom theme remains selectable.
+- Four background styles for compatible character and Signature themes, remembered separately for each theme.
+- Customise colours with a live preview and Fine-tune controls for headers, buttons and cards. Opening animation and artwork have their own settings.
 
-Achievement covers, the experimental cover-based theme editor and spotlight rotation preview remain in ARC Dev for testing.
+Achievements, automatic cover-based colour extraction and the spotlight preview remain in ARC Dev. No changes to the reader, library database, downloads or reading progress.
 
-Trending Now reflects source popularity changes, not industry-wide sales rankings.
+Install the signed `InkShelf.apk` over your existing ARC installation; do not uninstall or clear app data. ARC Dev is a separate installation.

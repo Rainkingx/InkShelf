@@ -56,9 +56,20 @@ internal data class InkShelf2EventSkin(
     val text: Color, val muted: Color, val energy: Color, val pulseTitle: String,
 )
 
+internal enum class ArcSignatureBackground(val label: String) {
+    GEOMETRIC("Geometric"),
+    FINE_GRID("Fine grid"),
+    BRUSHED_METAL("Brushed metal"),
+    CLEAN("Clean"),
+}
+
 internal object InkShelf2Themes {
     const val DOOM_ID = "doom_latveria"
     const val SYSTEM_ID = "system"
+    // Reviewed appearance features ship in both standard and Dev builds.
+    const val signatureThemesEnabled = true
+    const val fineTuneEnabled = true
+    // Automatic colour extraction from cover images remains experimental.
     val coverEditorEnabled: Boolean get() = BuildConfig.DEBUG && BuildConfig.FLAVOR == "dev"
     const val DEFAULT_LIGHT_ID = "spider_gwen"
     private val doomSkin = InkShelf2EventSkin(
@@ -117,7 +128,93 @@ internal object InkShelf2Themes {
         ),
     )
 
-    val presets = listOf(
+    // Signature colourways are ordinary selectable themes, not seasonal events.
+    // Reviewed on a phone and available in the public appearance gallery.
+    val signaturePresets = listOf(
+        preset(
+            "signature_emerald", "Emerald & Gold", "Deep emerald · brushed gold",
+            0xFF090C10, 0xFF1A2025, 0xFF30373F, 0xFF37CB7B, 0xFF80F3B3, 0xFFC2A66D,
+        ),
+        preset(
+            "signature_midnight", "Midnight & Silver", "Midnight blue · polished silver",
+            0xFF080D19, 0xFF172334, 0xFF2B394F, 0xFF6EA9F8, 0xFFA8D2FF, 0xFFB7C7DA,
+        ),
+        preset(
+            "signature_amethyst", "Purple & Platinum", "Amethyst · cool platinum",
+            0xFF100B18, 0xFF21182F, 0xFF392D48, 0xFFBA85F2, 0xFFDFC2FF, 0xFFCDD0DF,
+        ),
+        preset(
+            "signature_crimson", "Crimson & Bronze", "Deep crimson · warm bronze",
+            0xFF140B10, 0xFF281A20, 0xFF422A32, 0xFFFF8492, 0xFFFFB7BC, 0xFFCC9B73,
+        ),
+        preset(
+            "signature_ice", "Charcoal & Ice Blue", "Graphite · frosted blue",
+            0xFF0B1015, 0xFF1B252C, 0xFF303C45, 0xFF74D1EE, 0xFFB7EDFA, 0xFF91C9DC,
+        ),
+    )
+
+    // Existing character IDs persist; no duplicate rows, migration or lost selection.
+    val characterSignaturePresets = listOf(
+        preset("iron_man", "Iron Man", "Armour red · brushed gold",
+            0xFF15090C, 0xFF2C161B, 0xFF47242B, 0xFFF4777E, 0xFFFFB6AD, 0xFFD9B56F),
+        preset("x_men", "X-Men", "Royal blue · golden yellow",
+            0xFF080F20, 0xFF14243F, 0xFF293B5B, 0xFF74ADF9, 0xFFB4D4FF, 0xFFE4C355),
+        preset("hulk", "Hulk", "Deep purple · gamma green",
+            0xFF100A19, 0xFF251630, 0xFF3C284E, 0xFF80D866, 0xFFC1F49F, 0xFFD19EF0),
+        preset("batman", "Batman", "Graphite · antique gold",
+            0xFF08090D, 0xFF1B1D23, 0xFF333640, 0xFFE2B93F, 0xFFF8DD87, 0xFFC4A467),
+        preset("spider_man", "Spider-Man", "Midnight blue · crimson",
+            0xFF090F20, 0xFF18243C, 0xFF2B3551, 0xFFF47782, 0xFFFFA7B1, 0xFFEF8791),
+        preset("wolverine", "Wolverine", "Midnight · amber yellow",
+            0xFF080F1C, 0xFF142338, 0xFF2C3D55, 0xFFE9B74A, 0xFFFFDF93, 0xFFCBAB63),
+        preset("venom", "Venom", "Jet black · polished silver",
+            0xFF050609, 0xFF17191F, 0xFF2B3039, 0xFFBCC6D1, 0xFFE6EBF0, 0xFFADB8C5),
+        preset("green_lantern", "Green Lantern", "Black · emerald energy",
+            0xFF07110D, 0xFF14251E, 0xFF293D34, 0xFF64DE9D, 0xFFB5F6CC, 0xFF91CCA6),
+        preset("god_emperor_doom", "God Emperor Doom", "Porcelain white · champagne gold",
+            0xFFFCFBF7, 0xFFF5F0E4, 0xFFECE5D5, 0xFF79591F, 0xFF88672C, 0xFF8B671F),
+        preset("moon_knight", "Moon Knight", "Ivory · brushed silver",
+            0xFFFAFAF5, 0xFFF2F2ED, 0xFFE4E6E8, 0xFF505D6B, 0xFF525C68, 0xFF536171),
+        preset("fantastic_four", "Fantastic Four", "Ice white · cobalt & silver",
+            0xFFFFFFFF, 0xFFF0F7FF, 0xFFE3EFFC, 0xFF1763B5, 0xFF2256A3, 0xFF4E6784),
+        preset("spider_gwen", "Spider-Gwen", "Porcelain · pink & turquoise",
+            0xFFFFFFFF, 0xFFFFF3F8, 0xFFF9E7F0, 0xFFB31861, 0xFFA52164, 0xFF00756F),
+        preset("storm", "Storm", "Pearl white · violet & gold",
+            0xFFFAF9F6, 0xFFF5F1FA, 0xFFECE6F4, 0xFF6841A5, 0xFF5C3998, 0xFF84601A),
+        preset("captain_america", "Captain America", "White · navy & crimson",
+            0xFFFFFFFF, 0xFFF1F5FC, 0xFFE6ECF6, 0xFF193D80, 0xFF244E91, 0xFFAD233B),
+        preset("she_hulk", "She-Hulk", "White · emerald & purple",
+            0xFFFFFFFF, 0xFFF1F8F1, 0xFFE4F1E6, 0xFF23743D, 0xFF246D3E, 0xFF7836A5),
+    )
+
+    fun isSignature(id: String): Boolean = signaturePresets.any { it.id == id }
+
+    fun defaultSignatureBackground(id: String): ArcSignatureBackground = when (id) {
+        "iron_man", "wolverine", "moon_knight", "venom" -> ArcSignatureBackground.BRUSHED_METAL
+        "x_men", "spider_man", "fantastic_four", "captain_america" -> ArcSignatureBackground.FINE_GRID
+        "god_emperor_doom", "spider_gwen" -> ArcSignatureBackground.CLEAN
+        else -> ArcSignatureBackground.GEOMETRIC
+    }
+
+    fun resolveSignatureBackground(id: String, stored: String?): ArcSignatureBackground =
+        ArcSignatureBackground.entries.firstOrNull { it.name == stored } ?: defaultSignatureBackground(id)
+
+    private val signatureSkins = (signaturePresets + characterSignaturePresets).associate { preset ->
+        val palette = preset.colors
+        preset.id to (palette to InkShelf2EventSkin(
+            palette.surface, palette.surfaceRaised, palette.border,
+            if (palette.isLight) Color(0xFF26252A) else Color(0xFFE5E8EB),
+            if (palette.isLight) Color(0xFF57525C) else Color(0xFFB4BDC4),
+            palette.accent, "The Pulse",
+        ))
+    }
+
+    fun signatureSkinFor(id: String, palette: InkShelf2Palette): InkShelf2EventSkin? {
+        val entry = signatureSkins[id] ?: return null
+        return if (entry.first == palette) entry.second else null
+    }
+
+    private val standardPresets = listOf(
         preset(
             "original", "ARC Original", "Signature purple & black",
             0xFF08060D, 0xFF150E21, 0xFF21132D, 0xFFB72AF2, 0xFFE169F7, 0xFF744686,
@@ -176,6 +273,13 @@ internal object InkShelf2Themes {
         ),
     )
 
+    val presets = if (signatureThemesEnabled) {
+        val byId = characterSignaturePresets.associateBy { it.id }
+        standardPresets.map { byId[it.id] ?: it } +
+            characterSignaturePresets.filter { character -> standardPresets.none { it.id == character.id } } +
+            signaturePresets
+    } else standardPresets
+
     fun systemPalette(uiMode: Int): InkShelf2Palette =
         if (uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES) original
         else presets.first { it.id == DEFAULT_LIGHT_ID }.colors
@@ -196,6 +300,25 @@ internal object InkShelf2Themes {
         get() = if (selectedId == DOOM_ID && current == presets.first { it.id == DOOM_ID }.colors)
             doomSkin else null
 
+    // The event skin remains exclusive to Doom: greetings, loading rune and
+    // Latverian content must not follow the reusable metallic styling.
+    val metallicSkin: InkShelf2EventSkin?
+        get() = eventSkin ?: if (signatureThemesEnabled) signatureSkinFor(selectedId, current) else null
+
+    var signatureBackground by mutableStateOf(ArcSignatureBackground.GEOMETRIC)
+        private set
+
+    private fun restoreSignatureBackground(context: Context) {
+        signatureBackground = resolveSignatureBackground(selectedId,
+            preferences(context).getString("signature_background_" + selectedId, null))
+    }
+
+    fun selectSignatureBackground(context: Context, background: ArcSignatureBackground) {
+        if (!signatureThemesEnabled || signatureSkinFor(selectedId, current) == null) return
+        preferences(context).edit().putString("signature_background_" + selectedId, background.name).apply()
+        signatureBackground = background
+    }
+
     private fun preferences(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -208,7 +331,7 @@ internal object InkShelf2Themes {
         customColor(context, CUSTOM_PRIMARY, original.accent),
         customColor(context, CUSTOM_HIGHLIGHT, original.highlight),
         customColor(context, CUSTOM_BACKGROUND, original.background),
-        if (coverEditorEnabled) {
+        if (fineTuneEnabled) {
             val prefs = preferences(context)
             ArcThemePart.entries.mapNotNull { part ->
                 val key = part.preferenceKey
@@ -247,6 +370,7 @@ internal object InkShelf2Themes {
         }
         selectedId = if (requested == "custom" || requested == SYSTEM_ID || presets.any { it.id == requested }) requested else "original"
         current = chosen
+        restoreSignatureBackground(context)
     }
 
     fun hasSavedCustom(context: Context): Boolean =
@@ -271,6 +395,7 @@ internal object InkShelf2Themes {
         preferences(context).edit().putString(SELECTED, chosen.id).apply()
         selectedId = chosen.id
         current = chosen.colors
+        restoreSignatureBackground(context)
     }
 
     /** Unsaved editor changes affect only the running Compose preview. */
@@ -286,7 +411,7 @@ internal object InkShelf2Themes {
             .putInt(CUSTOM_HIGHLIGHT, secondary.toArgb())
             .putInt(CUSTOM_BACKGROUND, background.toArgb())
             .putString(SELECTED, "custom")
-        if (coverEditorEnabled) ArcThemePart.entries.forEach { part ->
+        if (fineTuneEnabled) ArcThemePart.entries.forEach { part ->
             val colour = style[part]
             if (colour == null) editor.remove(part.preferenceKey)
             else editor.putInt(part.preferenceKey, colour.toArgb())

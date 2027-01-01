@@ -87,4 +87,87 @@ class InkShelf2DailyThemesTest {
         assertTrue(arcContrast(arcReadable(Color.Black, Color.Blue), Color.Blue) >= 4.5f)
         assertEquals(base, InkShelf2Themes.custom(base.accent, base.highlight, base.background, emptyMap()))
     }
+
+    @Test fun signatureColourwaysAreDistinctAndLegibleWithoutDoomEventContent() {
+        val presets = InkShelf2Themes.signaturePresets
+        assertEquals(5, presets.size)
+        assertEquals(5, presets.map { it.id }.distinct().size)
+        for (preset in presets) {
+            assertTrue(InkShelf2Themes.isSignature(preset.id))
+            assertTrue(!preset.colors.isLight)
+            val skin = requireNotNull(InkShelf2Themes.signatureSkinFor(preset.id, preset.colors))
+            assertEquals("The Pulse", skin.pulseTitle)
+            assertEquals(preset.colors.border, skin.gold)
+            assertTrue(arcContrast(skin.text, skin.metalLight) >= 4.5f)
+            assertTrue(arcContrast(skin.gold, preset.colors.background) >= 4.5f)
+            assertTrue(arcContrast(preset.colors.onAccent, preset.colors.accent) >= 4.5f)
+            assertTrue(arcContrast(preset.colors.onAccent, preset.colors.highlight) >= 4.5f)
+            assertNull(InkShelf2Themes.signatureSkinFor(preset.id, InkShelf2Themes.original))
+        }
+        assertNull(InkShelf2Themes.signatureSkinFor(InkShelf2Themes.DOOM_ID, presets.first().colors))
+        assertTrue(!InkShelf2Themes.isSignature(InkShelf2Themes.DOOM_ID))
+    }
+
+    @Test fun characterSignatureThemesKeepIdsAndLightAndDarkContrast() {
+        val characters = InkShelf2Themes.characterSignaturePresets
+        assertEquals(15, characters.size)
+        if (InkShelf2Themes.signatureThemesEnabled) {
+            assertEquals(InkShelf2Themes.presets.size, InkShelf2Themes.presets.map { it.id }.distinct().size)
+            for (character in characters) assertEquals(character, InkShelf2Themes.presets.first { it.id == character.id })
+        }
+        assertEquals(characters.size, characters.map { it.id }.distinct().size)
+        assertEquals(7, characters.count { it.colors.isLight })
+        assertTrue(characters.first { it.id == "god_emperor_doom" }.colors.isLight)
+        for (preset in characters) {
+            val palette = preset.colors
+            val skin = requireNotNull(InkShelf2Themes.signatureSkinFor(preset.id, palette))
+            assertEquals("The Pulse", skin.pulseTitle)
+            assertTrue(preset.id, arcContrast(skin.text, skin.metalLight) >= 4.5f)
+            assertTrue(preset.id, arcContrast(skin.gold, palette.background) >= 4.5f)
+            assertTrue(preset.id, arcContrast(skin.gold, skin.metalLight) >= 3f)
+            assertTrue(preset.id, arcContrast(palette.onAccent, palette.accent) >= 4.5f)
+            assertTrue(preset.id, arcContrast(palette.onAccent, palette.highlight) >= 4.5f)
+            assertNull(InkShelf2Themes.signatureSkinFor(preset.id, InkShelf2Themes.original))
+        }
+        assertEquals(ArcSignatureBackground.CLEAN,
+            InkShelf2Themes.resolveSignatureBackground("god_emperor_doom", null))
+        assertEquals(ArcSignatureBackground.BRUSHED_METAL,
+            InkShelf2Themes.resolveSignatureBackground("iron_man", "invalid"))
+        assertEquals(ArcSignatureBackground.FINE_GRID,
+            InkShelf2Themes.resolveSignatureBackground("iron_man", "FINE_GRID"))
+        assertEquals(ArcSignatureBackground.GEOMETRIC,
+            InkShelf2Themes.resolveSignatureBackground("signature_emerald", null))
+    }
+    @Test fun reviewedAppearanceFeaturesAvailableInStandardAndDev() {
+        assertTrue(InkShelf2Themes.signatureThemesEnabled)
+        assertTrue(InkShelf2Themes.fineTuneEnabled)
+        assertEquals(5, InkShelf2Themes.presets.count { InkShelf2Themes.isSignature(it.id) })
+        assertEquals(15, InkShelf2Themes.characterSignaturePresets.size)
+        assertEquals(eu.kanade.tachiyomi.BuildConfig.DEBUG && eu.kanade.tachiyomi.BuildConfig.FLAVOR == "dev", InkShelf2Themes.coverEditorEnabled)
+        if (eu.kanade.tachiyomi.BuildConfig.FLAVOR == "standard") assertTrue(!InkShelf2Themes.coverEditorEnabled)
+    }
+
+    @Test fun themeGalleryFiltersPreserveSelectionsAndDoNotDuplicate() {
+        val presets = InkShelf2Themes.presets
+        val system = InkShelf2Preset(InkShelf2Themes.SYSTEM_ID, "Follow system", "", InkShelf2Themes.original)
+        val custom = InkShelf2Preset("custom", "My Custom Theme", "", InkShelf2Themes.original)
+        val all = presets + listOf(system, custom)
+        val light = arcThemeGalleryPresets(all, "Light")
+        val dark = arcThemeGalleryPresets(all, "Dark")
+        val signature = arcThemeGalleryPresets(all, "Signature")
+        assertTrue(light.isNotEmpty())
+        assertTrue(dark.isNotEmpty())
+        assertTrue(light.all { it.colors.isLight })
+        assertTrue(dark.none { it.colors.isLight })
+        assertTrue(light.any { it.id == "spider_gwen" })
+        assertTrue(dark.any { it.id == "iron_man" })
+        assertTrue(dark.any { it.id == InkShelf2Themes.DOOM_ID })
+        assertEquals(presets.filter { InkShelf2Themes.isSignature(it.id) }, signature)
+        val grouped = light + dark + signature
+        assertEquals(presets.size, grouped.size)
+        assertEquals(presets.map { it.id }.toSet(), grouped.map { it.id }.toSet())
+        assertEquals(grouped.size, grouped.map { it.id }.distinct().size)
+        assertTrue(grouped.none { it.id == system.id || it.id == custom.id })
+    }
+
 }

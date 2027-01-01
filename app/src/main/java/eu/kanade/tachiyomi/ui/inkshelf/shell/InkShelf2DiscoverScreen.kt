@@ -93,7 +93,7 @@ internal fun arcUseDiscoverSearchLauncher(searchFocusToken: Int, hasGuideTarget:
 
 @Composable
 private fun ArcDiscoverSearchLauncher(modifier: Modifier, onOpen: () -> Unit) {
-    val shape = RoundedCornerShape(if (InkShelf2Themes.eventSkin != null) 8.dp else 24.dp)
+    val shape = RoundedCornerShape(if (InkShelf2Themes.metallicSkin != null) 8.dp else 24.dp)
     Row(
         modifier = modifier.heightIn(min = 56.dp).clip(shape)
             .background(InkShelf2Colors.Surface).border(1.dp, InkShelf2Colors.Border, shape)

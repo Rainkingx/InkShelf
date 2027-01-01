@@ -259,7 +259,7 @@ internal fun InkShelf2HomeScreen(
                 ) { index ->
                     val day = slides[index]
                     val pick = day.picks.firstOrNull()
-                    val heroShape = RoundedCornerShape(if (InkShelf2Themes.eventSkin != null) 10.dp else 20.dp)
+                    val heroShape = RoundedCornerShape(if (InkShelf2Themes.metallicSkin != null) 10.dp else 20.dp)
                     Box(
                         modifier = Modifier.fillMaxWidth()
                             .then(
@@ -278,7 +278,7 @@ internal fun InkShelf2HomeScreen(
                             .background(InkShelf2Colors.Surface)
                             .border(
                                 1.dp,
-                                if (InkShelf2Themes.eventSkin != null) InkShelf2Colors.Trim.copy(alpha = 0.85f)
+                                if (InkShelf2Themes.metallicSkin != null) InkShelf2Colors.Trim.copy(alpha = 0.85f)
                                 else InkShelf2Colors.AccentLight.copy(alpha = 0.30f),
                                 heroShape,
                             )
