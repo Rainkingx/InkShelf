@@ -211,20 +211,36 @@ private fun ArcHubVideoCard(card: VideoCard, modifier: Modifier, onOpen: (InkShe
     }
 }
 
+/** Home previews are original YouTube watch links only. Validate both candidate
+ * and final ranked output without relying on Android Uri in pure unit tests. */
+internal fun arcHomeVideoApproved(video: InkShelf2PulseArticle): Boolean {
+    if (!video.isVideo) return false
+    return runCatching {
+        val uri = java.net.URI(video.url)
+        val host = uri.host.orEmpty().lowercase(Locale.ROOT)
+        val ids = uri.rawQuery.orEmpty().split('&')
+            .filter { it.startsWith("v=") }.map { it.removePrefix("v=") }
+        uri.scheme.equals("https", ignoreCase = true) &&
+            uri.rawUserInfo == null && (uri.port == -1 || uri.port == 443) &&
+            host in setOf("youtube.com", "www.youtube.com") && uri.path == "/watch" &&
+            ids.size == 1 && ids.single().matches(Regex("[A-Za-z0-9_-]{11}"))
+    }.getOrDefault(false)
+}
+
 /** Small Home preview reuses existing approved videos; never fetches a separate catalogue. */
 internal fun arcHomeVideoPicks(
     libraryTitles: List<String>,
     feed: List<InkShelf2PulseArticle>,
 ): List<InkShelf2PulseArticle> {
     val videos = (feed + ArcBeyondPanels.featuredVideos())
-        .filter { it.isVideo && InkShelf2PulseFeed.isApprovedArticleLink(it.url) }
+        .filter(::arcHomeVideoApproved)
         .distinctBy { it.url }.sortedByDescending { it.publishedAt }
     val personal = libraryTitles.distinct().take(12).flatMap { title ->
         ArcBeyondPanels.ranked(title, ArcVideoSubject.SERIES, null, videos)
-            .filter { it.match != ArcVideoMatch.RELATED }.take(2).map { it.article }
+            .filter { it.match != ArcVideoMatch.RELATED && arcHomeVideoApproved(it.article) }.take(2).map { it.article }
     }
     val editorial = videos.filter { classifyVideo(it.title) != null }
-    return (personal + editorial).distinctBy { it.url }.take(6)
+    return (personal + editorial).filter(::arcHomeVideoApproved).distinctBy { it.url }.take(6)
 }
 
 @Composable
