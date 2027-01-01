@@ -16,6 +16,9 @@ internal fun arcUiLabel(label: String): String {
 }
 
 private val arcUiLabels = mapOf(
+    "Scan" to R.string.arc_l10n_home_scan,
+    "Videos" to R.string.arc_l10n_home_videos,
+    "Releases" to R.string.arc_l10n_home_releases,
     "New issues" to R.string.arc_l10n_new_issues_79760f,
     "Not started" to R.string.arc_l10n_not_started_db2c45,
     "Change reading status" to R.string.arc_l10n_change_reading_status_8b8b14,

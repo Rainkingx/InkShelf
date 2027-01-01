@@ -215,10 +215,7 @@ internal fun InkShelf2DiscoverScreen(
     guideIssueTarget: InkShelf2GuideIssue? = null,
     onClearGuideTarget: () -> Unit = {},
     onAutoOpenGuideMatch: (Manga, InkShelf2GuideIssue) -> Unit,
-    onReleaseRadar: () -> Unit,
-    onPulse: () -> Unit,
-    onComicScan: () -> Unit,
-    onBeyondPanels: () -> Unit,
+    onCharactersSeeAll: () -> Unit,
     curatedLoading: Boolean = false,
 ) {
     val engine = remember { InkShelf2SourcesEngine() }
@@ -1230,6 +1227,12 @@ internal fun InkShelf2DiscoverScreen(
                 }
             }
         } else if (exploreLanding) {
+            item(key = "arc-explore-characters") {
+                TextButton(onClick = onCharactersSeeAll, modifier = Modifier.padding(horizontal = 16.dp)) {
+                    Text(arcUiLabel("Characters"), color = InkShelf2Colors.AccentLight)
+                    Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = InkShelf2Colors.AccentLight)
+                }
+            }
             if (sources.isEmpty()) item(key = "arc-explore-setup") {
                 ArcEmptyAction("Get ready to read", "Enable a comic source to find readable comics.",
                     "Set Up Sources", onSetUpSources)
@@ -1330,44 +1333,6 @@ internal fun InkShelf2DiscoverScreen(
                         }
                     }
                 }
-                }
-            }
-            item(key = "shortcuts") {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    val shortcuts = listOf(
-                        Triple("Pulse", Icons.Outlined.ShowChart, onPulse),
-                        Triple("Comic Scan", Icons.Outlined.QrCodeScanner, onComicScan),
-                        Triple("Beyond the Panel", Icons.Outlined.PlayCircleOutline, onBeyondPanels),
-                        Triple("Release Radar", Icons.Outlined.DateRange, onReleaseRadar),
-                    )
-                    shortcuts.forEach { (label, image, action) ->
-                        Column(
-                            modifier = Modifier.weight(1f).clickable(onClick = action).padding(horizontal = 2.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Box(
-                                modifier = Modifier.size(45.dp)
-                                    .clip(RoundedCornerShape(13.dp))
-                                    .background(InkShelf2Colors.SurfaceRaised)
-                                    .border(
-                                        1.dp,
-                                        InkShelf2Colors.Border.copy(alpha = 0.75f),
-                                        RoundedCornerShape(13.dp),
-                                    ),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(image, contentDescription = null,
-                                    modifier = Modifier.size(23.dp), tint = InkShelf2Colors.AccentLight)
-                            }
-                            Spacer(Modifier.height(5.dp))
-                            Text(arcUiLabel(label), color = InkShelf2Colors.Text, fontSize = 10.sp,
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
                 }
             }
             item(key = "collections") {

@@ -13,6 +13,20 @@ import org.junit.Test
  */
 class InkShelf2PulseMatcherTest {
 
+    @Test
+    fun homeVideoPreviewIsPersonalBoundedAndExcludesNews() {
+        val news = item("New Batman comic announced")
+        val existing = ArcBeyondPanels.featuredVideos()
+        val picks = arcHomeVideoPicks(listOf("Absolute Batman (2024)"), listOf(news) + existing)
+        assertTrue(picks.isNotEmpty())
+        assertTrue(picks.first().title.contains("Absolute Batman"))
+        assertTrue(picks.all { it.isVideo && InkShelf2PulseFeed.isApprovedArticleLink(it.url) })
+        assertTrue(picks.size <= 6)
+        assertEquals(picks.size, picks.map { it.url }.toSet().size)
+        assertFalse(picks.any { it.url == news.url })
+    }
+
+
     private fun item(title: String, date: Long = 1L, video: Boolean = false) =
         InkShelf2PulseArticle(
             title = title,

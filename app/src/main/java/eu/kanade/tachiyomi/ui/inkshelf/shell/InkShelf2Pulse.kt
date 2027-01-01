@@ -672,7 +672,7 @@ internal fun InkShelf2PulsePreview(
     ).take(2)
     InkShelf2SectionHeading(InkShelf2Colors.PulseTitle, onClick = null)
     Text(
-        "Comic-book news, reviews & videos",
+        "Comic-book news & reviews",
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
         color = InkShelf2Colors.Muted,
         fontSize = 12.sp,

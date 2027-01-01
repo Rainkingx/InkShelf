@@ -42,6 +42,10 @@ import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.CheckCircleOutline
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.ShowChart
+import androidx.compose.material.icons.outlined.QrCodeScanner
+import androidx.compose.material.icons.outlined.PlayCircleOutline
+import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.pullrefresh.PullRefreshIndicator
 import androidx.compose.material.pullrefresh.pullRefresh
 import androidx.compose.material.pullrefresh.rememberPullRefreshState
@@ -124,9 +128,9 @@ internal fun InkShelf2HomeScreen(
     onLibrary: () -> Unit,
     onDayPicks: (InkShelf2Engine.Day) -> Unit,
     onTrendingSeeAll: () -> Unit,
-    onCharacterOpen: (String) -> Unit = {},
-    onCharacterGuideOpen: (String) -> Unit = {},
-    onCharactersSeeAll: () -> Unit = {},
+    onComicScan: () -> Unit = {},
+    onReleaseRadar: () -> Unit = {},
+    onBeyondPanels: () -> Unit = {},
     initialPulseVideos: Boolean = false,
 ) {
     val configuration = LocalConfiguration.current
@@ -408,19 +412,9 @@ internal fun InkShelf2HomeScreen(
                 )
             }
         }
-        item(key = "character-spotlight") {
-            ArcCharacterShelf(onOpen = onCharacterOpen, onSeeAll = onCharactersSeeAll, onOpenGuide = onCharacterGuideOpen)
-        }
-        item(key = "inkshelf-pulse") {
-            InkShelf2PulsePreview(
-                articles = pulseArticles,
-                loading = pulseLoading,
-                onSeeAll = {
-                    // Open the complete Pulse on its default Articles tab.
-                    onPulseExpandedChange(true)
-                },
-                onOpenArticle = { url -> InkShelf2PulseFeed.openArticle(context, url) },
-            )
+        item(key = "home-shortcuts") {
+            ArcHomeShortcuts(onPulse = { onPulseExpandedChange(true) }, onComicScan = onComicScan,
+                onBeyondPanels = onBeyondPanels, onReleaseRadar = onReleaseRadar)
         }
         item(key = "unread-library") {
             InkShelf2SectionHeading("Issues Waiting for You", onClick = onLibrary, showSeeAll = true)
@@ -490,7 +484,57 @@ internal fun InkShelf2HomeScreen(
                 }
             }
         }
+        item(key = "inkshelf-pulse") {
+            InkShelf2PulsePreview(
+                articles = pulseArticles,
+                loading = pulseLoading,
+                onSeeAll = {
+                    // Open the complete Pulse on its default Articles tab.
+                    onPulseExpandedChange(true)
+                },
+                onOpenArticle = { url -> InkShelf2PulseFeed.openArticle(context, url) },
+            )
+        }
+        item(key = "home-beyond-panels") {
+            ArcBeyondPanelsHomePreview(library.map { it.manga.title }, pulseArticles, onBeyondPanels)
+        }
         item { Spacer(Modifier.height(18.dp)) }
+    }
+}
+
+/** Compact launch row, with short one-line labels and accessible full names. */
+@Composable
+private fun ArcHomeShortcuts(
+    onPulse: () -> Unit,
+    onComicScan: () -> Unit,
+    onBeyondPanels: () -> Unit,
+    onReleaseRadar: () -> Unit,
+) {
+    val shortcuts = listOf(
+        Triple("Pulse", Icons.Outlined.ShowChart, onPulse),
+        Triple("Scan", Icons.Outlined.QrCodeScanner, onComicScan),
+        Triple("Videos", Icons.Outlined.PlayCircleOutline, onBeyondPanels),
+        Triple("Releases", Icons.Outlined.DateRange, onReleaseRadar),
+    )
+    val fullNames = listOf("Pulse", "Comic Scan", "Beyond the Panel", "Release Radar")
+    val shape = RoundedCornerShape(12.dp)
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(shape)
+        .background(InkShelf2Colors.SurfaceRaised.copy(alpha = 0.55f))
+        .border(1.dp, InkShelf2Colors.Border, shape).padding(vertical = 5.dp),
+        horizontalArrangement = Arrangement.SpaceBetween) {
+        shortcuts.forEachIndexed { index, (label, icon, action) ->
+            Column(Modifier.weight(1f).clip(RoundedCornerShape(8.dp))
+                .clickable(role = Role.Button, onClickLabel = arcUiLabel(fullNames[index]), onClick = action)
+                .padding(horizontal = 3.dp, vertical = 9.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Icon(icon, contentDescription = null, tint = InkShelf2Colors.AccentLight,
+                    modifier = Modifier.size(24.dp))
+                Text(arcUiLabel(label), color = InkShelf2Colors.Text, fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    letterSpacing = 0.sp)
+            }
+        }
     }
 }
 

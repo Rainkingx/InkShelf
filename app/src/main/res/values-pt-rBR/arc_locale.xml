@@ -553,4 +553,7 @@
     <string name="arc_l10n_onboard_token_saved_enable" formatted="false">Token criptografado e salvo. Ative o acesso à rede do Metron para conectar.</string>
     <string name="arc_l10n_onboard_metron_connected" formatted="false">Conectado ao Metron com sucesso.</string>
     <string name="arc_l10n_onboard_metron_rejected" formatted="false">O Metron rejeitou o token. Verifique ou substitua.</string>
+    <string name="arc_l10n_home_scan">Escanear</string>
+    <string name="arc_l10n_home_videos">Vídeos</string>
+    <string name="arc_l10n_home_releases">Lançamentos</string>
 </resources>

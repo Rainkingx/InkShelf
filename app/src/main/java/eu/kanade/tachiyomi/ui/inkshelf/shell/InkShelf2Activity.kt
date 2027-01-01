@@ -1365,7 +1365,9 @@ class InkShelf2Activity : AppCompatActivity() {
                             characterFromSearch = false
                         }
                     }
-                    tab == InkShelf2Tab.HOME && characterDirectoryOpen -> characterDirectoryOpen = false
+                    tab == InkShelf2Tab.HOME && characterDirectoryOpen -> {
+                        if (!returnToPreviousRoute()) characterDirectoryOpen = false
+                    }
                     activeSourceId != null -> activeSourceId = null
                     sourceHubOpen -> {
                         updateAllExtensionsRequested = false
@@ -1975,7 +1977,7 @@ class InkShelf2Activity : AppCompatActivity() {
                         )
                     }
                     tab == InkShelf2Tab.HOME && characterDirectoryOpen -> pageState.SaveableStateProvider("characters") {
-                        ArcCharacterDirectory(padding, { characterDirectoryOpen = false }, {
+                        ArcCharacterDirectory(padding, { if (!returnToPreviousRoute()) characterDirectoryOpen = false }, {
                             jumpToCharacterGuide = false
                             characterId = it
                         })
@@ -2000,9 +2002,9 @@ class InkShelf2Activity : AppCompatActivity() {
                         onLibrary = { openTab(InkShelf2Tab.LIBRARY) },
                         onDayPicks = { selectedDay = it },
                         onTrendingSeeAll = { selectedDiscoverShelf = "Trending Right Now" },
-                        onCharacterOpen = { jumpToCharacterGuide = false; characterId = it },
-                        onCharacterGuideOpen = { jumpToCharacterGuide = true; characterId = it },
-                        onCharactersSeeAll = { characterDirectoryOpen = true },
+                        onComicScan = { discoverBarcodeOpen = true },
+                        onReleaseRadar = { radarOpen = true },
+                        onBeyondPanels = { openPulse(videos = true) },
                     )
                     }
                     tab == InkShelf2Tab.ACCOUNT && sourceHubOpen -> pageState.SaveableStateProvider("sourceHub:$sourceHubMode") {
@@ -2051,10 +2053,10 @@ class InkShelf2Activity : AppCompatActivity() {
                             jumpToCharacterGuide = true
                         },
                         searchSession = discoverSearchSession,
-                        onReleaseRadar = { radarOpen = true },
-                        onPulse = { openPulse() },
-                        onComicScan = { discoverBarcodeOpen = true },
-                        onBeyondPanels = { openPulse(videos = true) },
+                        onCharactersSeeAll = {
+                            openTab(InkShelf2Tab.HOME)
+                            characterDirectoryOpen = true
+                        },
                         discover = discover,
                         curatedShelves = curatedShelves,
                         curatedLoading = curatedLoading,

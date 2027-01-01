@@ -113,9 +113,8 @@ internal fun ArcBeyondPanelsScreen(
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Outlined.ArrowBack, "Back to Discover", tint = InkShelf2Colors.Text)
+                        Icon(Icons.Outlined.ArrowBack, arcUiLabel("Back"), tint = InkShelf2Colors.Text)
                     }
-                    Text("DISCOVER", color = InkShelf2Colors.Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
                 Text("Beyond the Panel", color = InkShelf2Colors.Text, fontWeight = FontWeight.Bold, fontSize = 28.sp)
                 Text("Watch the story or explore its history. Videos may contain spoilers.", color = InkShelf2Colors.Muted, fontSize = 13.sp)
@@ -209,5 +208,56 @@ private fun ArcHubVideoCard(card: VideoCard, modifier: Modifier, onOpen: (InkShe
         Text(card.video.publisher, color = InkShelf2Colors.Muted, fontSize = 11.sp)
         card.reason?.let { Text(it, color = InkShelf2Colors.AccentLight, fontSize = 10.sp,
             maxLines = 2, overflow = TextOverflow.Ellipsis) }
+    }
+}
+
+/** Small Home preview reuses existing approved videos; never fetches a separate catalogue. */
+internal fun arcHomeVideoPicks(
+    libraryTitles: List<String>,
+    feed: List<InkShelf2PulseArticle>,
+): List<InkShelf2PulseArticle> {
+    val videos = (feed + ArcBeyondPanels.featuredVideos())
+        .filter { it.isVideo && InkShelf2PulseFeed.isApprovedArticleLink(it.url) }
+        .distinctBy { it.url }.sortedByDescending { it.publishedAt }
+    val personal = libraryTitles.distinct().take(12).flatMap { title ->
+        ArcBeyondPanels.ranked(title, ArcVideoSubject.SERIES, null, videos)
+            .filter { it.match != ArcVideoMatch.RELATED }.take(2).map { it.article }
+    }
+    val editorial = videos.filter { classifyVideo(it.title) != null }
+    return (personal + editorial).distinctBy { it.url }.take(6)
+}
+
+@Composable
+internal fun ArcBeyondPanelsHomePreview(
+    libraryTitles: List<String>,
+    liveFeed: List<InkShelf2PulseArticle>,
+    onSeeAll: () -> Unit,
+) {
+    val context = LocalContext.current
+    val revision by InkShelf2PulseFeed.videoRevision.collectAsState()
+    var archived by remember { mutableStateOf<List<InkShelf2PulseArticle>>(emptyList()) }
+    var picks by remember { mutableStateOf<List<InkShelf2PulseArticle>>(emptyList()) }
+    LaunchedEffect(revision) {
+        archived = InkShelf2PulseArchive.cached(context).filter { it.isVideo }
+    }
+    LaunchedEffect(liveFeed, archived, libraryTitles) {
+        picks = withContext(Dispatchers.Default) { arcHomeVideoPicks(libraryTitles, liveFeed + archived) }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        InkShelf2SectionHeading("Beyond the Panel", onClick = onSeeAll, showSeeAll = true)
+        if (picks.isEmpty()) {
+            TextButton(onClick = onSeeAll, modifier = Modifier.padding(horizontal = 16.dp)) {
+                Text(arcUiLabel("Beyond the Panel"), color = InkShelf2Colors.AccentLight)
+            }
+        } else {
+            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(picks, key = { it.url }) { video ->
+                    ArcHubVideoCard(VideoCard(video), Modifier.width(182.dp)) {
+                        InkShelf2PulseFeed.openArticle(context, it.url)
+                    }
+                }
+            }
+        }
     }
 }

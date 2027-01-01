@@ -553,4 +553,7 @@
     <string name="arc_l10n_onboard_token_saved_enable" formatted="false">Jeton chiffré et enregistré. Activez l’accès réseau Metron pour vous connecter.</string>
     <string name="arc_l10n_onboard_metron_connected" formatted="false">Connexion à Metron réussie.</string>
     <string name="arc_l10n_onboard_metron_rejected" formatted="false">Metron a rejeté le jeton. Vérifiez-le ou remplacez-le.</string>
+    <string name="arc_l10n_home_scan">Scanner</string>
+    <string name="arc_l10n_home_videos">Vidéos</string>
+    <string name="arc_l10n_home_releases">Sorties</string>
 </resources>
