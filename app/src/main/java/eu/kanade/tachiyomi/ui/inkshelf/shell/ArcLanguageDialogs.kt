@@ -34,18 +34,26 @@ import java.util.Locale
 internal fun ArcAppLanguageDialog(onDismiss: () -> Unit) {
     val prefs: PreferencesHelper = remember { Injekt.get() }
     val current = AppCompatDelegate.getApplicationLocales().toLanguageTags().substringBefore(',')
-    val active = if (current.startsWith("es")) "es" else if (current.startsWith("en")) "en" else current
+    val active = when {
+        current.isBlank() -> ""
+        current.equals("pt-BR", ignoreCase = true) -> "pt-BR"
+        else -> Locale.forLanguageTag(current).language
+    }
     val choices = listOf(
         "" to arcUiLabel("Follow device language"),
         "en" to "English",
         "es" to "Español",
+        "fr" to "Français",
+        "de" to "Deutsch",
+        "it" to "Italiano",
+        "pt-BR" to "Português (Brasil)",
     )
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(arcUiLabel("App language")) },
         text = {
-            Column {
-                choices.forEach { (tag, label) ->
+            LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                items(choices, key = { it.first }) { (tag, label) ->
                     Row(
                         modifier = Modifier.fillMaxWidth().clickable {
                             if (tag.isBlank()) prefs.appLanguage().delete()

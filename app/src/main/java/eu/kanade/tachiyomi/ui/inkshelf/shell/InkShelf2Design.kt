@@ -36,6 +36,13 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -234,14 +241,54 @@ internal fun InkShelf2ActionButton(
                 )
                 Spacer(Modifier.width(5.dp))
             }
-            Text(
-                arcUiLabel(label),
+            ArcFittedLabel(
+                text = arcUiLabel(label),
                 color = fg,
                 fontWeight = FontWeight.Bold,
-                fontSize = 13.sp,
-                maxLines = 1,
+                preferredSize = 13,
+                minimumSize = 10,
             )
         }
+    }
+}
+
+/** Keep translated control labels legible without changing control sizes or navigation. */
+@Composable
+internal fun ArcFittedLabel(
+    text: String,
+    color: Color,
+    fontWeight: FontWeight,
+    preferredSize: Int,
+    minimumSize: Int,
+    modifier: Modifier = Modifier,
+) {
+    BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.Center) {
+        val density = LocalDensity.current
+        val textStyle = LocalTextStyle.current.copy(fontWeight = fontWeight)
+        val measurer = rememberTextMeasurer()
+        val pixels = if (maxWidth.value.isFinite()) with(density) { maxWidth.roundToPx() }.coerceAtLeast(1) else Constraints.Infinity
+        val singleLineSize = remember(text, pixels, density, textStyle, measurer, preferredSize, minimumSize) {
+            (preferredSize downTo minimumSize).firstOrNull { size ->
+                !measurer.measure(
+                    text = AnnotatedString(text),
+                    style = textStyle.copy(fontSize = size.sp),
+                    constraints = Constraints(maxWidth = pixels),
+                    maxLines = 1,
+                    softWrap = false,
+                ).hasVisualOverflow
+            }
+        }
+        val size = singleLineSize ?: (minimumSize + 1).coerceAtMost(preferredSize)
+        Text(
+            text = text,
+            color = color,
+            fontWeight = fontWeight,
+            fontSize = size.sp,
+            lineHeight = (size + 2).sp,
+            maxLines = if (singleLineSize != null) 1 else 2,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 

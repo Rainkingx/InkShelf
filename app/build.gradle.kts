@@ -115,7 +115,7 @@ android {
             // being run ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â otherwise this strips every locale from Standard builds too.
             if (gradle.startParameter.taskRequests.toString().contains("Dev")) {
                 androidResources.localeFilters.clear()
-                androidResources.localeFilters.addAll(listOf("en", "es"))
+                androidResources.localeFilters.addAll(listOf("en", "es", "fr", "de", "it", "pt", "pt-rBR"))
             }
         }
     }

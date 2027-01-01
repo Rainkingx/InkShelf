@@ -523,10 +523,11 @@ private fun InkShelf2BottomNavigation(
                         modifier = Modifier.size(21.dp),
                         tint = if (selected) InkShelf2Colors.AccentLight else InkShelf2Colors.Text,
                     )
-                    Text(
+                    ArcFittedLabel(
                         text = arcUiLabel(tab.title),
-                        modifier = Modifier.padding(top = 2.dp),
-                        fontSize = 10.sp,
+                        modifier = Modifier.padding(top = 2.dp, start = 2.dp, end = 2.dp),
+                        preferredSize = 10,
+                        minimumSize = 8,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                         color = InkShelf2Colors.Text,
                     )
