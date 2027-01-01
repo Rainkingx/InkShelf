@@ -96,6 +96,9 @@ jobs:
 
       - name: Verify appearance feature gates in standard release
         if: github.ref == 'refs/heads/arc/ship-v2.2.6'
+        env:
+          INKSHELF_RELEASE_STORE_FILE: ${{ runner.temp }}/inkshelf-signing/inkshelf-release.keystore
+          INKSHELF_RELEASE_PASSWORD: ${{ secrets.INKSHELF_RELEASE_PASSWORD }}
         run: ./gradlew :app:testStandardReleaseUnitTest --tests 'eu.kanade.tachiyomi.ui.inkshelf.shell.InkShelf2DailyThemesTest' -x :app:formatKotlinMain
 
       - name: Prepare universal APK

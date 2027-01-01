@@ -143,6 +143,13 @@ android {
     namespace = "eu.kanade.tachiyomi"
 }
 
+// Explicitly enable JVM tests for the public release variant; AGP disables them by default.
+androidComponents {
+    beforeVariants(selector().withBuildType("release").withFlavor("default" to "standard")) { variant ->
+        variant.hostTests.getValue(com.android.build.api.variant.HostTestBuilder.UNIT_TEST_TYPE).enable = true
+    }
+}
+
 dependencies {
     // Small, offline JVM regression suite for the pure InkShelf 2.0 matching rules.
     testImplementation("junit:junit:4.13.2")
