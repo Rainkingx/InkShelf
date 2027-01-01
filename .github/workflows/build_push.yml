@@ -91,6 +91,13 @@ jobs:
           grep -F "package: name='eu.kanade.tachiyomi.debugJ2K'" "$RUNNER_TEMP/dev-badging.txt"
           grep -F "application-label:'ARC Dev'" "$RUNNER_TEMP/dev-badging.txt"
 
+      - name: Verify Spanish localisation resources
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 .github/runner-files/arc-locale-check.py
+          grep -E "^locales:.*'es([_-][^']*)?'" "$RUNNER_TEMP/dev-badging.txt"
+
       - name: Upload ARC Dev APK
         uses: actions/upload-artifact@v4
         with:

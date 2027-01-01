@@ -104,7 +104,7 @@ private fun ArcDiscoverSearchLauncher(modifier: Modifier, onOpen: () -> Unit) {
     ) {
         Icon(Icons.Outlined.Search, contentDescription = null, tint = InkShelf2Colors.Text,
             modifier = Modifier.size(22.dp))
-        Text("Search comics, characters, events…", color = InkShelf2Colors.Muted,
+        Text(arcUiLabel("Search comics, characters, events…"), color = InkShelf2Colors.Muted,
             fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -757,10 +757,10 @@ internal fun InkShelf2DiscoverScreen(
                 }
                 if ((searchFocused || exploreLanding) && query.isBlank() && guideIssueTarget == null && recentSearches.isNotEmpty()) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Recent searches", color = InkShelf2Colors.Text,
+                        Text(arcUiLabel("Recent searches"), color = InkShelf2Colors.Text,
                             fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                         TextButton(onClick = { searchHistory.clear(); recentSearches = emptyList() }) {
-                            Text("Clear", color = InkShelf2Colors.AccentLight)
+                            Text(arcUiLabel("Clear"), color = InkShelf2Colors.AccentLight)
                         }
                     }
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -819,7 +819,7 @@ internal fun InkShelf2DiscoverScreen(
             // Use the familiar release search summary, but only report results for the current query.
             item(key = "arc-search-summary") {
                 Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-                    Text("Search Installed Sources", color = InkShelf2Colors.Text,
+                    Text(arcUiLabel("Search Installed Sources"), color = InkShelf2Colors.Text,
                         fontSize = 19.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(5.dp))
                     when {
@@ -829,7 +829,7 @@ internal fun InkShelf2DiscoverScreen(
                             "Set Up Sources", onSetUpSources, modifier = Modifier,
                         )
                         term.length < 2 -> Text(
-                            "Enter at least 2 characters to search your extensions.",
+                            arcUiLabel("Enter at least 2 characters to search your extensions."),
                             color = InkShelf2Colors.Muted, fontSize = 13.sp,
                         )
                         waiting && unifiedSeries.isEmpty() -> Row(verticalAlignment = Alignment.CenterVertically) {
@@ -839,7 +839,7 @@ internal fun InkShelf2DiscoverScreen(
                                 strokeWidth = 2.dp,
                             )
                             Spacer(Modifier.width(9.dp))
-                            Text("Searching ${sources.size} comic sources…",
+                            Text(arcUiFormat(eu.kanade.tachiyomi.R.string.arc_l10n_fmt_searching_sources, sources.size),
                                 color = InkShelf2Colors.Muted, fontSize = 12.sp)
                         }
                         error != null -> InkShelf2RetryCard(
@@ -961,7 +961,7 @@ internal fun InkShelf2DiscoverScreen(
                         }
                         Spacer(Modifier.height(5.dp))
                     }
-                    Text("Search Installed Sources", color = InkShelf2Colors.Text,
+                    Text(arcUiLabel("Search Installed Sources"), color = InkShelf2Colors.Text,
                         fontSize = 19.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(5.dp))
                     when {
@@ -971,7 +971,7 @@ internal fun InkShelf2DiscoverScreen(
                             "Set Up Sources", onSetUpSources, modifier = Modifier,
                         )
                         query.trim().length < 2 -> Text(
-                            "Enter at least 2 characters to search your extensions.",
+                            arcUiLabel("Enter at least 2 characters to search your extensions."),
                             color = InkShelf2Colors.Muted, fontSize = 13.sp,
                         )
                         searching -> Row(verticalAlignment = Alignment.CenterVertically) {
@@ -981,7 +981,7 @@ internal fun InkShelf2DiscoverScreen(
                                 strokeWidth = 2.dp,
                             )
                             Spacer(Modifier.width(9.dp))
-                            Text("Searching ${sources.size} comic sources…",
+                            Text(arcUiFormat(eu.kanade.tachiyomi.R.string.arc_l10n_fmt_searching_sources, sources.size),
                                 color = InkShelf2Colors.Muted, fontSize = 12.sp)
                         }
                         error != null -> InkShelf2RetryCard(
@@ -1347,7 +1347,7 @@ internal fun InkShelf2DiscoverScreen(
                                     modifier = Modifier.size(23.dp), tint = InkShelf2Colors.AccentLight)
                             }
                             Spacer(Modifier.height(5.dp))
-                            Text(label, color = InkShelf2Colors.Text, fontSize = 10.sp,
+                            Text(arcUiLabel(label), color = InkShelf2Colors.Text, fontSize = 10.sp,
                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                 minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
@@ -1472,7 +1472,7 @@ private fun DiscoverSeeAllHeading(title: String, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            title,
+            arcUiLabel(title),
             color = InkShelf2Colors.Text,
             fontSize = 19.sp,
             fontWeight = FontWeight.Bold,
@@ -1483,7 +1483,7 @@ private fun DiscoverSeeAllHeading(title: String, onClick: () -> Unit) {
                 .padding(horizontal = 6.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("See all", color = InkShelf2Colors.AccentLight, fontSize = 12.sp,
+            Text(arcUiLabel("See all"), color = InkShelf2Colors.AccentLight, fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.width(3.dp))
             Icon(
@@ -1539,7 +1539,7 @@ private fun DiscoverRankedTrendingShelf(comics: List<Manga>, onOpen: (Manga) -> 
     // Give the cover most of the slot, with the rank showing behind its lower left.
     // Two complete cards and the start of the third indicate horizontal scrolling.
     Text(
-        "Risers and recent releases from your sources",
+        arcUiLabel("Risers and recent releases from your sources"),
         color = InkShelf2Colors.Muted, fontSize = 10.sp, lineHeight = 13.sp,
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 3.dp),
     )
@@ -1619,7 +1619,7 @@ private fun DiscoverPersonalShelf(
             },
             confirmButton = {
                 TextButton(onClick = { explanation = null }) {
-                    Text("Close", color = InkShelf2Colors.AccentLight)
+                    Text(arcUiLabel("Close"), color = InkShelf2Colors.AccentLight)
                 }
             },
         )
@@ -1663,7 +1663,7 @@ private fun DiscoverPersonalShelf(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        "Why this?",
+                        arcUiLabel("Why this?"),
                         modifier = Modifier.clip(RoundedCornerShape(5.dp))
                             .clickable { explanation = pick }
                             .padding(vertical = 5.dp),
@@ -1699,10 +1699,10 @@ private fun ArcSearchFilters(
                 FilterChip(
                     selected = source != null, onClick = { sourceOpen = true },
                     label = { Text(sourceOptions.firstOrNull { it.manga.source == source }?.sourceName
-                        ?: "All sources", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        ?: arcUiLabel("All sources"), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 )
                 DropdownMenu(expanded = sourceOpen, onDismissRequest = { sourceOpen = false }) {
-                    DropdownMenuItem(text = { Text("All sources") }, onClick = { onSource(null); sourceOpen = false })
+                    DropdownMenuItem(text = { Text(arcUiLabel("All sources")) }, onClick = { onSource(null); sourceOpen = false })
                     sourceOptions.forEach { result ->
                         DropdownMenuItem(text = { Text(result.sourceName) },
                             onClick = { onSource(result.manga.source); sourceOpen = false })
@@ -1712,9 +1712,9 @@ private fun ArcSearchFilters(
             if (years.isNotEmpty()) {
                 Box {
                     FilterChip(selected = year != null, onClick = { yearOpen = true },
-                        label = { Text(year?.toString() ?: "All years") })
+                        label = { Text(year?.toString() ?: arcUiLabel("All years")) })
                     DropdownMenu(expanded = yearOpen, onDismissRequest = { yearOpen = false }) {
-                        DropdownMenuItem(text = { Text("All years") }, onClick = { onYear(null); yearOpen = false })
+                        DropdownMenuItem(text = { Text(arcUiLabel("All years")) }, onClick = { onYear(null); yearOpen = false })
                         years.forEach { value ->
                             DropdownMenuItem(text = { Text(value.toString()) },
                                 onClick = { onYear(value); yearOpen = false })
@@ -1723,10 +1723,10 @@ private fun ArcSearchFilters(
                 }
             }
             if (source != null || year != null) {
-                TextButton(onClick = onClear) { Text("Reset") }
+                TextButton(onClick = onClear) { Text(arcUiLabel("Reset")) }
             }
         }
-        Text("Showing $count of ${results.size} results", color = InkShelf2Colors.Muted, fontSize = 12.sp)
+        Text(arcUiFormat(eu.kanade.tachiyomi.R.string.arc_l10n_fmt_showing_results, count, results.size), color = InkShelf2Colors.Muted, fontSize = 12.sp)
     }
 }
 

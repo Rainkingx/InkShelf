@@ -90,6 +90,8 @@ internal fun InkShelf2MenuScreen(
     var expanded by rememberSaveable { mutableStateOf("") }
     var barcodeOpen by rememberSaveable { mutableStateOf(false) }
     var videoSettingsOpen by rememberSaveable { mutableStateOf(false) }
+    var languageOpen by rememberSaveable { mutableStateOf(false) }
+    if (languageOpen) ArcAppLanguageDialog(onDismiss = { languageOpen = false })
     BackHandler(enabled = videoSettingsOpen) { videoSettingsOpen = false }
     if (videoSettingsOpen) {
         ArcBeyondPanelsSettings(padding, onBack = { videoSettingsOpen = false })
@@ -136,7 +138,7 @@ internal fun InkShelf2MenuScreen(
                     MenuDivider()
                     MenuEntry(
                         "Notifications",
-                        if (extensionUpdateCount > 0) "$extensionUpdateCount source update(s) available" else null,
+                        if (extensionUpdateCount > 0) arcUiFormat(eu.kanade.tachiyomi.R.string.arc_l10n_fmt_update_count, extensionUpdateCount) else null,
                         Icons.Outlined.NotificationsNone,
                         onNotifications,
                         inPanel = true,
@@ -155,12 +157,12 @@ internal fun InkShelf2MenuScreen(
             ArcMenuGroup("Personalisation", null, Icons.Outlined.Palette,
                 expanded == "personal", { expanded = if (expanded == "personal") "" else "personal" }) {
                 MenuEntry("Themes", "Change ARC's appearance", Icons.Outlined.Palette, onThemes)
-                MenuEntry("Profile & Setup", if (profileName.isBlank()) "Your name and guided setup" else "Edit your profile: $profileName",
+                MenuEntry("Profile & Setup", if (profileName.isBlank()) "Your name and guided setup" else arcUiFormat(eu.kanade.tachiyomi.R.string.arc_l10n_fmt_edit_profile, profileName),
                     Icons.Outlined.PersonOutline, onProfile)
             }
         }
         item(key = "sources") {
-            ArcMenuGroup("Comic Sources", if (extensionUpdateCount > 0) "$extensionUpdateCount update(s) available" else null,
+            ArcMenuGroup("Comic Sources", if (extensionUpdateCount > 0) arcUiFormat(eu.kanade.tachiyomi.R.string.arc_l10n_fmt_update_count_short, extensionUpdateCount) else null,
                 Icons.Outlined.AutoStories, expanded == "sources",
                 { expanded = if (expanded == "sources") "" else "sources" }) {
                 MenuEntry("Browse Sources", "Explore installed comic sources", Icons.Outlined.AutoStories, onBrowseSources)
@@ -174,6 +176,7 @@ internal fun InkShelf2MenuScreen(
             ArcMenuGroup("Settings", null, Icons.Outlined.Settings,
                 expanded == "settings", { expanded = if (expanded == "settings") "" else "settings" }) {
                 MenuEntry("Reading & App Settings", "Reader, library and downloads", Icons.Outlined.Settings, onSettings)
+                MenuEntry("App language", "Choose the language of ARC's interface", Icons.Outlined.Settings, { languageOpen = true })
                 MenuEntry("Beyond the Panel", "Video preferences", Icons.Outlined.PlayCircleOutline, { videoSettingsOpen = true })
                 MenuEntry("Backup & Restore", "Protect your library and progress", Icons.Outlined.Backup, onBackupTools)
                 if (appUpdateEnabled) {
@@ -184,7 +187,7 @@ internal fun InkShelf2MenuScreen(
             }
         }
         item(key = "version") {
-            Text("ARC $appVersion" + if (appUpdateEnabled) "" else " · Development build",
+            Text("ARC $appVersion" + if (appUpdateEnabled) "" else " · " + androidx.compose.ui.res.stringResource(eu.kanade.tachiyomi.R.string.arc_l10n_txt_development_build),
                 modifier = Modifier.padding(horizontal = 18.dp),
                 color = InkShelf2Colors.Muted, fontSize = 11.sp)
         }
@@ -240,7 +243,7 @@ internal fun InkShelf2MenuMetronScreen(
 @Composable
 private fun MenuSectionLabel(title: String, modifier: Modifier = Modifier) {
     Text(
-        title,
+        arcUiLabel(title),
         modifier = modifier,
         color = InkShelf2Colors.AccentLight,
         fontSize = 12.sp,
@@ -289,10 +292,10 @@ private fun MenuEntry(
         )
         Spacer(Modifier.width(13.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, color = InkShelf2Colors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text(arcUiLabel(title), color = InkShelf2Colors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             if (subtitle != null) {
                 Spacer(Modifier.height(3.dp))
-                Text(subtitle, color = InkShelf2Colors.Muted, fontSize = 11.sp, lineHeight = 15.sp)
+                Text(arcUiLabel(subtitle), color = InkShelf2Colors.Muted, fontSize = 11.sp, lineHeight = 15.sp)
             }
         }
         Spacer(Modifier.width(8.dp))

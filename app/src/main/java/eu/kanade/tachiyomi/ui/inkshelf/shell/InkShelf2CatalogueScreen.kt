@@ -121,7 +121,7 @@ internal fun InkShelf2CatalogueScreen(
             Column(modifier = Modifier.weight(1f)) {
                 Text(source.name, color = InkShelf2Colors.Text, fontSize = 21.sp,
                     fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("${source.lang.uppercase()} extension catalogue",
+                Text(arcUiFormat(eu.kanade.tachiyomi.R.string.arc_l10n_fmt_catalogue, source.lang.uppercase()),
                     color = InkShelf2Colors.Muted, fontSize = 11.sp)
             }
         }
@@ -129,7 +129,7 @@ internal fun InkShelf2CatalogueScreen(
             value = draft,
             onValueChange = { draft = it },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            placeholder = { Text("Search this comic source") },
+            placeholder = { Text(arcUiLabel("Search this comic source")) },
             singleLine = true,
             shape = RoundedCornerShape(22.dp),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
@@ -158,7 +158,7 @@ internal fun InkShelf2CatalogueScreen(
             )
         }
         if (search.isNotBlank()) {
-            Text("Search results for “$search”",
+            Text(arcUiFormat(eu.kanade.tachiyomi.R.string.arc_l10n_fmt_search_for, search),
                 color = InkShelf2Colors.Muted, fontSize = 12.sp,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
         }

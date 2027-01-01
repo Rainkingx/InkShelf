@@ -119,8 +119,8 @@ internal fun InkShelf2AdvancedSettingsScreen(
                 InkShelf2PageHeading(if (readerOnly) "Reader Settings" else "Advanced Settings")
             }
             Text(
-                if (readerOnly) "Your default reading preferences. Changes are saved instantly."
-                else "Your existing reader, download and library settings. Changes are saved instantly.",
+                arcUiLabel(if (readerOnly) "Your default reading preferences. Changes are saved instantly."
+                else "Your existing reader, download and library settings. Changes are saved instantly."),
                 modifier = Modifier.padding(horizontal = 17.dp),
                 color = InkShelf2Colors.Muted,
                 fontSize = 12.sp,
@@ -410,7 +410,7 @@ internal fun InkShelf2AdvancedSettingsScreen(
 @Composable
 private fun SettingsHeading(title: String) {
     Text(
-        title,
+        arcUiLabel(title),
         modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 16.dp, top = 6.dp),
         color = InkShelf2Colors.AccentLight,
         fontSize = 11.sp,
@@ -440,10 +440,10 @@ private fun SettingsDivider() {
 private fun SettingCopy(title: String, detail: String, modifier: Modifier = Modifier) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(
-            title, color = InkShelf2Colors.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+            arcUiLabel(title), color = InkShelf2Colors.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
             maxLines = 2, overflow = TextOverflow.Ellipsis,
         )
-        Text(detail, color = InkShelf2Colors.Muted, fontSize = 11.sp, lineHeight = 15.sp)
+        Text(arcUiLabel(detail), color = InkShelf2Colors.Muted, fontSize = 11.sp, lineHeight = 15.sp)
     }
 }
 
@@ -480,7 +480,7 @@ private fun <T : Any> ChoiceSetting(
     if (isOpen) {
         AlertDialog(
             onDismissRequest = { isOpen = false },
-            title = { Text(title) },
+            title = { Text(arcUiLabel(title)) },
             text = {
                 Column(
                     modifier = Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState()),
@@ -497,7 +497,7 @@ private fun <T : Any> ChoiceSetting(
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Text(
-                                if (value == current) "✓  $label" else label,
+                                if (value == current) "✓  ${arcUiLabel(label)}" else arcUiLabel(label),
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }
@@ -505,7 +505,7 @@ private fun <T : Any> ChoiceSetting(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { isOpen = false }) { Text("Cancel") }
+                TextButton(onClick = { isOpen = false }) { Text(arcUiLabel("Cancel")) }
             },
         )
     }
@@ -516,7 +516,7 @@ private fun <T : Any> ChoiceSetting(
     ) {
         SettingCopy(title, detail, modifier = Modifier.weight(1f))
         Spacer(Modifier.width(12.dp))
-        Text(label, color = InkShelf2Colors.AccentLight, fontSize = 11.sp, maxLines = 2)
+        Text(arcUiLabel(label), color = InkShelf2Colors.AccentLight, fontSize = 11.sp, maxLines = 2)
     }
 }
 
@@ -527,7 +527,7 @@ private fun MultiChoiceSetting(title: String, detail: String, pref: Preference<S
     if (open) {
         AlertDialog(
             onDismissRequest = { open = false },
-            title = { Text(title) },
+            title = { Text(arcUiLabel(title)) },
             text = {
                 Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
                     options.forEach { (label, value) ->
@@ -538,12 +538,12 @@ private fun MultiChoiceSetting(title: String, detail: String, pref: Preference<S
                         Row(Modifier.fillMaxWidth().clickable { toggle() },
                             verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(checked = value in current, onCheckedChange = { toggle() })
-                            Text(label, color = InkShelf2Colors.Text)
+                            Text(arcUiLabel(label), color = InkShelf2Colors.Text)
                         }
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { open = false }) { Text("Done") } },
+            confirmButton = { TextButton(onClick = { open = false }) { Text(arcUiLabel("Done")) } },
         )
     }
     SettingsLink(title, detail + " · " + current.size + " selected") { open = true }

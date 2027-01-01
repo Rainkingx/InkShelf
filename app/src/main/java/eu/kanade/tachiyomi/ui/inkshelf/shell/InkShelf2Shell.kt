@@ -420,7 +420,7 @@ private fun InkShelf2Header(
         IconButton(onClick = onSearch, modifier = Modifier.size(40.dp)) {
             Icon(
                 imageVector = Icons.Outlined.Search,
-                contentDescription = "Search comics",
+                contentDescription = arcUiLabel("Search comics"),
                 tint = headerText,
             )
         }
@@ -524,7 +524,7 @@ private fun InkShelf2BottomNavigation(
                         tint = if (selected) InkShelf2Colors.AccentLight else InkShelf2Colors.Text,
                     )
                     Text(
-                        text = tab.title,
+                        text = arcUiLabel(tab.title),
                         modifier = Modifier.padding(top = 2.dp),
                         fontSize = 10.sp,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,

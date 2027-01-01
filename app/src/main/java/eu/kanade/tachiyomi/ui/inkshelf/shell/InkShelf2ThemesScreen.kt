@@ -310,10 +310,10 @@ internal fun InkShelf2ThemesScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(selected = !coverLight, onClick = {
                             if (coverLight) applyCover(colours, false)
-                        }, label = { Text("Dark") })
+                        }, label = { Text(arcUiLabel("Dark")) })
                         FilterChip(selected = coverLight, onClick = {
                             if (!coverLight) applyCover(colours, true)
-                        }, label = { Text("Light") })
+                        }, label = { Text(arcUiLabel("Light")) })
                     }
                     Text("Light and Dark rebuild the suggested colours from this cover.",
                         color = InkShelf2Colors.Muted, fontSize = 11.sp)
@@ -324,7 +324,7 @@ internal fun InkShelf2ThemesScreen(
             InkShelfColorSlot("Background", background) { editorSlot = "Background" }
             if (advanced) {
                 TextButton(onClick = { fineTune = !fineTune }) {
-                    Text(if (fineTune) "Hide Fine-tune" else "Fine-tune", color = InkShelf2Colors.AccentLight)
+                    Text(arcUiLabel(if (fineTune) "Hide Fine-tune" else "Fine-tune"), color = InkShelf2Colors.AccentLight)
                 }
                 if (fineTune) {
                     ArcThemePart.entries.forEach { part ->
@@ -365,7 +365,7 @@ internal fun InkShelf2ThemesScreen(
                     },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text("Discard Preview", color = InkShelf2Colors.Muted)
+                    Text(arcUiLabel("Discard Preview"), color = InkShelf2Colors.Muted)
                 }
             }
         }
@@ -422,8 +422,8 @@ internal fun InkShelf2ThemesScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("Cinematic opening", color = InkShelf2Colors.Text, fontWeight = FontWeight.Bold)
-                        Text("Animate the ARC logo on cold startup · tap to skip", color = InkShelf2Colors.Muted, fontSize = 12.sp)
+                        Text(arcUiLabel("Cinematic opening"), color = InkShelf2Colors.Text, fontWeight = FontWeight.Bold)
+                        Text(arcUiLabel("Animate the ARC logo on cold startup · tap to skip"), color = InkShelf2Colors.Muted, fontSize = 12.sp)
                     }
                     androidx.compose.material3.Switch(checked = cinematicEnabled, onCheckedChange = {
                         cinematicEnabled = it
@@ -433,7 +433,7 @@ internal fun InkShelf2ThemesScreen(
             }
             item {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp)) {
-                    Text("ARC splash artwork", color = InkShelf2Colors.AccentLight,
+                    Text(arcUiLabel("ARC splash artwork"), color = InkShelf2Colors.AccentLight,
                         fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         val index = InkShelf2SplashArtwork.ARC_INDEX
@@ -453,11 +453,11 @@ internal fun InkShelf2ThemesScreen(
                             TextButton(enabled = !importingArtwork, onClick = {
                                 pendingArtwork = index
                                 picker.launch("image/*")
-                            }) { Text(if (imported) "Replace artwork" else "Choose artwork") }
+                            }) { Text(arcUiLabel(if (imported) "Replace artwork" else "Choose artwork")) }
                             if (imported) TextButton(onClick = {
                                 InkShelf2SplashArtwork.reset(context, index)
                                 artworkEpoch += 1
-                            }) { Text("Reset") }
+                            }) { Text(arcUiLabel("Reset")) }
                         }
                     }
                 }
@@ -466,9 +466,9 @@ internal fun InkShelf2ThemesScreen(
             if (advanced && InkShelf2Themes.metallicSkin != null && InkShelf2Themes.eventSkin == null && !editingCustom) {
                 item(key = "signature-background") {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 19.dp)) {
-                        Text("BACKGROUND STYLE", color = InkShelf2Colors.AccentLight,
+                        Text(arcUiLabel("BACKGROUND STYLE"), color = InkShelf2Colors.AccentLight,
                             fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
-                        Text("Choose a background for this theme.", color = InkShelf2Colors.Muted,
+                        Text(arcUiLabel("Choose a background for this theme."), color = InkShelf2Colors.Muted,
                             fontSize = 12.sp, lineHeight = 16.sp)
                         ArcSignatureBackground.entries.chunked(2).forEach { row ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -504,7 +504,7 @@ internal fun InkShelf2ThemesScreen(
                         .padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Text("CURRENT THEME", color = InkShelf2Colors.AccentLight, fontSize = 11.sp,
+                    Text(arcUiLabel("CURRENT THEME"), color = InkShelf2Colors.AccentLight, fontSize = 11.sp,
                         fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(current?.title ?: "ARC", Modifier.weight(1f),
@@ -562,7 +562,7 @@ internal fun InkShelf2ThemesScreen(
                     Modifier.fillMaxWidth().padding(horizontal = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text("YOUR PREFERENCES", color = InkShelf2Colors.Muted,
+                    Text(arcUiLabel("YOUR PREFERENCES"), color = InkShelf2Colors.Muted,
                         fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
                     listOfNotNull(system, saved).forEach { preset ->
                         Row(
@@ -594,9 +594,9 @@ internal fun InkShelf2ThemesScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("Opening animation & artwork", color = InkShelf2Colors.Text,
+                        Text(arcUiLabel("Opening animation & artwork"), color = InkShelf2Colors.Text,
                             fontWeight = FontWeight.SemiBold)
-                        Text("Manage your ARC startup", color = InkShelf2Colors.Muted, fontSize = 12.sp)
+                        Text(arcUiLabel("Manage your ARC startup"), color = InkShelf2Colors.Muted, fontSize = 12.sp)
                     }
                     Icon(Icons.Outlined.ChevronRight, null, tint = InkShelf2Colors.AccentLight)
                 }
@@ -666,7 +666,7 @@ private fun ArcThemePreviewPair(palette: InkShelf2Palette, id: String, height: a
                     verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (trim != null) Box(Modifier.width(2.dp).height(9.dp).background(trim))
-                        Text(if (details) "Comic details" else "Home", modifier = Modifier.padding(start = 3.dp),
+                        Text(arcUiLabel(if (details) "Comic details" else "Home"), modifier = Modifier.padding(start = 3.dp),
                             color = palette.headingText, fontSize = 8.sp, fontWeight = FontWeight.Bold,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
@@ -677,12 +677,12 @@ private fun ArcThemePreviewPair(palette: InkShelf2Palette, id: String, height: a
                         Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                             Box(Modifier.weight(1f).height(13.dp).clip(RoundedCornerShape(3.dp))
                                 .background(palette.primaryButton ?: palette.accent), contentAlignment = Alignment.Center) {
-                                Text("Read", color = arcReadable(palette.onAccent, palette.primaryButton ?: palette.accent),
+                                Text(arcUiLabel("Read"), color = arcReadable(palette.onAccent, palette.primaryButton ?: palette.accent),
                                     fontSize = 7.sp, maxLines = 1)
                             }
                             Box(Modifier.weight(1f).height(13.dp).clip(RoundedCornerShape(3.dp))
                                 .background(palette.secondaryButton ?: palette.surfaceRaised), contentAlignment = Alignment.Center) {
-                                Text("Add", color = arcReadable(palette.text, palette.secondaryButton ?: palette.surfaceRaised),
+                                Text(arcUiLabel("Add"), color = arcReadable(palette.text, palette.secondaryButton ?: palette.surfaceRaised),
                                     fontSize = 7.sp, maxLines = 1)
                             }
                         }
@@ -789,8 +789,8 @@ private fun InkShelf2ColorEditor(
                 )
             }
         },
-        confirmButton = { TextButton(onClick = onDone) { Text("Done") } },
-        dismissButton = { TextButton(onClick = onCancel) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = onDone) { Text(arcUiLabel("Done")) } },
+        dismissButton = { TextButton(onClick = onCancel) { Text(arcUiLabel("Cancel")) } },
     )
 }
 
@@ -798,7 +798,7 @@ private fun InkShelf2ColorEditor(
 private fun ArcThemeLivePreview(palette: InkShelf2Palette, page: String, onPage: (String) -> Unit) {
     val shape = RoundedCornerShape(16.dp)
     Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
-        Text("LIVE PREVIEW", color = InkShelf2Colors.Text, fontSize = 11.sp,
+        Text(arcUiLabel("LIVE PREVIEW"), color = InkShelf2Colors.Text, fontSize = 11.sp,
             fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("Home", "Library", "Details").forEach { name ->
@@ -913,6 +913,6 @@ private fun ArcThemeCoverPicker(
             }
         },
         confirmButton = { TextButton(onClick = onFile) { Text("From device") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(arcUiLabel("Cancel")) } },
     )
 }

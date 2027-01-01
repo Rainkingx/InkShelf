@@ -235,7 +235,7 @@ internal fun InkShelf2ActionButton(
                 Spacer(Modifier.width(5.dp))
             }
             Text(
-                label,
+                arcUiLabel(label),
                 color = fg,
                 fontWeight = FontWeight.Bold,
                 fontSize = 13.sp,
@@ -265,7 +265,7 @@ internal fun InkShelf2TextAction(
             disabledContentColor = InkShelf2Colors.Muted,
         ),
     ) {
-        Text(label, fontSize = fontSize, fontWeight = FontWeight.SemiBold)
+        Text(arcUiLabel(label), fontSize = fontSize, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -294,10 +294,10 @@ internal fun InkShelf2PageHeading(text: String, modifier: Modifier = Modifier) {
         Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(width = 3.dp, height = 24.dp).background(skin.gold))
             Spacer(Modifier.width(8.dp))
-            Text(text, color = skin.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Text(arcUiLabel(text), color = skin.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
         }
     } else {
-        Text(text = text, modifier = modifier, color = InkShelf2Themes.current.headingText,
+        Text(text = arcUiLabel(text), modifier = modifier, color = InkShelf2Themes.current.headingText,
             fontSize = 24.sp, fontWeight = FontWeight.Bold)
     }
 }
@@ -322,7 +322,7 @@ internal fun InkShelf2SectionHeading(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = text,
+            text = arcUiLabel(text),
             modifier = Modifier.weight(1f).padding(end = 8.dp),
             color = InkShelf2Themes.metallicSkin?.gold ?: InkShelf2Themes.current.headingText,
             fontSize = 19.sp,
@@ -340,7 +340,7 @@ internal fun InkShelf2SectionHeading(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        "See all",
+                        arcUiLabel("See all"),
                         color = InkShelf2Colors.AccentLight,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -428,7 +428,7 @@ internal fun InkShelf2SearchField(
         leadingIcon = {
             Icon(Icons.Outlined.Search, contentDescription = null, tint = InkShelf2Colors.Text)
         },
-        placeholder = { Text(placeholderText, fontSize = 13.sp) },
+        placeholder = { Text(arcUiLabel(placeholderText), fontSize = 13.sp) },
         trailingIcon = if (onSearch != null) {
             {
                 IconButton(onClick = onSearch) {
