@@ -64,6 +64,24 @@ internal object ArcGuideCollections {
     // https://books.google.com/books/about/Doctor_Doom.html?id=Rh5bEAAAQBAJ
     // Other collections can be added by the same explicit series/year/issue contract.
     val editions = listOf(
+        // DC's guide identifies Year One as Batman #404–407 (1987); its
+        // publisher confirms the 2007 paperback contains exactly that story.
+        // https://www.dc.com/graphic-novels/batman-year-one-1987/batman-year-one-the-deluxe-edition
+        // https://www.penguinrandomhouse.com/books/114571/batman-year-one-by-frank-miller-david-mazzucchelli/
+        Edition(
+            "batman-year-one-1987",
+            "Batman: Year One",
+            1987,
+            setOf("Batman Year One"),
+            listOf(Contains("Batman", 1940, (404..407).toSet())),
+        ),
+        Edition(
+            "batman-year-one-2007",
+            "Batman: Year One",
+            2007,
+            setOf("Batman Year One"),
+            listOf(Contains("Batman", 1940, (404..407).toSet())),
+        ),
         Edition(
             "book-of-doom-2022",
             "Doctor Doom: The Book of Doom Omnibus",
@@ -213,6 +231,8 @@ internal object ArcGuideCollections {
                             if (actual.source != source.id || !edition.matches(actual.title) ||
                                 actual.id == null || chapters.count { it.id != null && fullCollectionLabel(it.name) } != 1
                             ) return@withTimeoutOrNull null
+                            val fullChapter = chapters.single { it.id != null && fullCollectionLabel(it.name) }
+                            if (!ArcGuideAvailability.hasPageList(source, fullChapter)) return@withTimeoutOrNull null
                             Offer(issue, edition, actual, source.name, actual.thumbnail_url ?: candidate.thumbnail_url)
                         }
                     } catch (cancel: CancellationException) {

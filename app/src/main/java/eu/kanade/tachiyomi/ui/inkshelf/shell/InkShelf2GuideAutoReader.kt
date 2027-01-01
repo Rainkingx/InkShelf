@@ -40,6 +40,23 @@ internal object InkShelf2GuideAutoReader {
         requested: InkShelf2GuideIssue,
         requireExactEdition: Boolean = false,
         onDiagnostic: (String) -> Unit = {},
+    ): Resolved? = resolveInternal(context, engine, sources, requested, requireExactEdition, false, onDiagnostic)
+
+    suspend fun resolveCharacter(
+        context: Context,
+        engine: InkShelf2SourcesEngine,
+        sources: List<CatalogueSource>,
+        requested: InkShelf2GuideIssue,
+    ): Resolved? = resolveInternal(context, engine, sources, requested, true, true) {}
+
+    private suspend fun resolveInternal(
+        context: Context,
+        engine: InkShelf2SourcesEngine,
+        sources: List<CatalogueSource>,
+        requested: InkShelf2GuideIssue,
+        requireExactEdition: Boolean,
+        verifyPageList: Boolean,
+        onDiagnostic: (String) -> Unit,
     ): Resolved? = withContext(Dispatchers.IO) {
         if (requested.sourceUnavailable || sources.isEmpty() || (requested.number.toIntOrNull() == null &&
                 !requested.number.equals("Full", ignoreCase = true))) {
@@ -81,7 +98,9 @@ internal object InkShelf2GuideAutoReader {
                 ?.takeUnless { requireExactEdition && it.grouped }?.chapter
 
         suspend fun verify(comic: Manga): Resolved? = try {
-            if (!tried.add(Triple(comic.source, comic.url, comic.title))) null else
+            val source = sources.firstOrNull { it.id == comic.source }
+            if (source == null || ArcGuideAvailability.knownBroken(requested, source.name) ||
+                !tried.add(Triple(comic.source, comic.url, comic.title))) null else
                 withTimeoutOrNull(45_000L) {
                     val (actual, chapters) = engine.ensureIssues(comic)
                     if (!acceptsEdition(comic, actual)) return@withTimeoutOrNull null
@@ -91,15 +110,21 @@ internal object InkShelf2GuideAutoReader {
                         "$sourceName: ${chapters.size} chapters" +
                             if (labels.isBlank()) "" else " ($labels)")
                     val chapter = matchedChapter(chapters)
-                    if (chapter?.id != null) Resolved(actual, chapter)
-                    else if (chapters.isNotEmpty()) {
+                    if (chapter?.id != null) {
+                        if (!verifyPageList || ArcGuideAvailability.hasPageList(source, chapter)) Resolved(actual, chapter)
+                        else {
+                            note(4, "$sourceName: page list unavailable.")
+                            null
+                        }
+                    } else if (chapters.isNotEmpty()) {
                         val (refreshed, freshChapters) = engine.ensureIssues(actual, refreshCached = true)
                         if (!acceptsEdition(comic, refreshed)) return@withTimeoutOrNull null
                         val retryLabels = freshChapters.take(8).joinToString(", ") { it.name.take(48) }
                         note(3, "$sourceName after refresh: ${freshChapters.size} chapters" +
                             if (retryLabels.isBlank()) "" else " ($retryLabels)")
                         val retry = matchedChapter(freshChapters)
-                        if (retry?.id != null) Resolved(refreshed, retry) else null
+                        if (retry?.id != null && (!verifyPageList || ArcGuideAvailability.hasPageList(source, retry))) Resolved(refreshed, retry)
+                        else null
                     } else null
                 }
         } catch (timeout: TimeoutCancellationException) {
@@ -149,7 +174,7 @@ internal object InkShelf2GuideAutoReader {
         // A different known publication year is never auto-selected.
         val ordered = (listOfNotNull(preferred) + sources.filterNot {
             it.id == preferred?.id
-        }).distinctBy { it.id }.take(5)
+        }).distinctBy { it.id }.filterNot { ArcGuideAvailability.knownBroken(requested, it.name) }.take(5)
         val queries = InkShelf2GuideAutoMatch.queries(issue)
         for (source in ordered) {
             for (query in queries) {

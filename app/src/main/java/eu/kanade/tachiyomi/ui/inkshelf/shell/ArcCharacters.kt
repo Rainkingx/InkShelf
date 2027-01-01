@@ -176,7 +176,7 @@ internal object ArcCharacters {
         character: Character,
         onVerified: (VerifiedPick) -> Unit,
     ) {
-        val prefs = context.getSharedPreferences(if (character.id == "wolverine") "arc_character_popular_v1" else "arc_character_popular_" + character.id, Context.MODE_PRIVATE)
+        val prefs = context.getSharedPreferences(if (character.id == "wolverine") "arc_character_popular_v2" else "arc_character_popular_v2_" + character.id, Context.MODE_PRIVATE)
         val preferred = InkShelf2Spotlight.preferredSource(sources)
         val ordered = (listOfNotNull(preferred) + sources.filterNot { it.id == preferred?.id }).distinctBy { it.id }.take(5)
         if (ordered.isEmpty()) return
@@ -191,13 +191,13 @@ internal object ArcCharacters {
                         InkShelf2GuideAutoMatch.key(title) in names && InkShelf2GuideAutoMatch.year(title) == pick.year
                     suspend fun check(comic: Manga, checkPages: Boolean): InkShelf2GuideAutoReader.Resolved? {
                         val source = ordered.firstOrNull { it.id == comic.source } ?: return null
-                        if (!exact(comic.title)) return null
+                        if (!exact(comic.title) || ArcGuideAvailability.knownBroken(requested, source.name)) return null
                         return try {
                             val (manga, chapters) = engine.ensureIssues(comic)
                             val chapter = InkShelf2GuideChapterFinder.find(requested, chapters)?.takeUnless { it.grouped }?.chapter
                                 ?: return null
                             if (chapter.id == null) return null
-                            if (checkPages && withTimeoutOrNull(10_000L) { source.getPageList(chapter).isNotEmpty() } != true) return null
+                            if (checkPages && !ArcGuideAvailability.hasPageList(source, chapter)) return null
                             InkShelf2GuideAutoReader.Resolved(manga, chapter)
                         } catch (cancel: CancellationException) { throw cancel }
                         catch (_: Exception) { null }
@@ -676,7 +676,7 @@ internal fun ArcCharacterProfile(
                 }
                 val cachedCollection = ArcGuideCollections.find(context, engine, sources, issue, cachedOnly = true)
                 val found = if (cachedCollection != null) null else withTimeoutOrNull(45_000L) {
-                    InkShelf2GuideAutoReader.resolve(context, engine, sources, issue, requireExactEdition = true)
+                    InkShelf2GuideAutoReader.resolveCharacter(context, engine, sources, issue)
                 }
                 if (found != null) {
                     message = ""
