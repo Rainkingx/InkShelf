@@ -200,7 +200,7 @@ internal fun InkShelf2IssueArtworkFrame(
                 model = localImage ?: imageUrl,
                 contentDescription = "Cover for $title",
                 modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop,
+                contentScale = ContentScale.Fit,
                 onError = {
                     if (localImage != null) {
                         localImage = null
@@ -258,7 +258,7 @@ internal fun InkShelf2IssueGridCard(
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(bottom = 4.dp),
     ) {
-        IssueArtwork(manga, chapter, anchorIssueNumber, Modifier.fillMaxWidth().aspectRatio(0.71f))
+        IssueArtwork(manga, chapter, anchorIssueNumber, Modifier.fillMaxWidth().aspectRatio(ARC_COMIC_COVER_RATIO))
         Text(
             chapter.name,
             modifier = Modifier.padding(start = 3.dp, end = 3.dp, top = 7.dp),
@@ -321,7 +321,7 @@ internal fun InkShelf2IssueListRow(
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IssueArtwork(manga, chapter, anchorIssueNumber, Modifier.width(56.dp).aspectRatio(0.71f))
+        IssueArtwork(manga, chapter, anchorIssueNumber, Modifier.width(56.dp).aspectRatio(ARC_COMIC_COVER_RATIO))
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(
                 chapter.name,

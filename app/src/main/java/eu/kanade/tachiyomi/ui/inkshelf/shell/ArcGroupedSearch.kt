@@ -181,8 +181,8 @@ internal fun ArcSearchSeriesCard(result: InkShelf2SourcesEngine.SourceResult, mo
     Column(modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { onOpen(result.manga) },
         verticalArrangement = Arrangement.spacedBy(4.dp)) {
         InkShelf2LoadingArtwork(result.manga, null,
-            Modifier.fillMaxWidth().aspectRatio(0.71f).clip(RoundedCornerShape(8.dp)),
-            contentScale = ContentScale.Crop, arcFallback = true)
+            Modifier.fillMaxWidth().aspectRatio(ARC_COMIC_COVER_RATIO).clip(RoundedCornerShape(8.dp)),
+            contentScale = ContentScale.Fit, arcFallback = true)
         Text(if (dates == null) title else title.substring(0, dates.range.first).trim().ifBlank { title },
             color = InkShelf2Colors.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
             maxLines = 2, overflow = TextOverflow.Ellipsis)

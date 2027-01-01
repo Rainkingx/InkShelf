@@ -55,7 +55,7 @@ internal fun ArcDetailCoverThumbnail(
         model = image,
         contentDescription = stringResource(R.string.arc_cover_of, title),
         modifier = modifier.then(openable),
-        contentScale = ContentScale.Crop,
+        contentScale = ContentScale.Fit,
     )
 }
 

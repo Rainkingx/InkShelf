@@ -1132,14 +1132,14 @@ internal fun InkShelf2DiscoverScreen(
                             InkShelf2LoadingArtwork(
                                 model = result.manga,
                                 contentDescription = "Open ${result.manga.title}",
-                                modifier = Modifier.fillMaxWidth().aspectRatio(0.71f)
+                                modifier = Modifier.fillMaxWidth().aspectRatio(ARC_COMIC_COVER_RATIO)
                                     .clip(RoundedCornerShape(9.dp))
                                     .border(
                                         1.dp,
                                         InkShelf2Colors.Border.copy(alpha = 0.7f),
                                         RoundedCornerShape(9.dp),
                                     ),
-                                contentScale = ContentScale.Crop,
+                                contentScale = ContentScale.Fit,
                             )
                             Text(
                                 result.manga.title,
@@ -1562,7 +1562,7 @@ private fun DiscoverRankedTrendingShelf(comics: List<Manga>, onOpen: (Manga) -> 
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val slotWidth = ((maxWidth - 42.dp) / 2.15f).coerceIn(126.dp, 200.dp)
         val coverWidth = slotWidth * 0.72f
-        val coverHeight = coverWidth / 0.71f
+        val coverHeight = coverWidth / ARC_COMIC_COVER_RATIO
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -1600,7 +1600,7 @@ private fun DiscoverRankedTrendingShelf(comics: List<Manga>, onOpen: (Manga) -> 
                             InkShelf2LoadingArtwork(
                                 model = comic, contentDescription = comic.title,
                                 modifier = Modifier.fillMaxSize(),
-                                contentScale = ContentScale.Crop, arcFallback = true,
+                                contentScale = ContentScale.Fit, arcFallback = true,
                             )
                         }
                     }
@@ -1653,10 +1653,10 @@ private fun DiscoverPersonalShelf(
                     InkShelf2LoadingArtwork(
                         model = pick.manga,
                         contentDescription = "Open ${pick.manga.title}",
-                        modifier = Modifier.fillMaxWidth().aspectRatio(0.71f)
+                        modifier = Modifier.fillMaxWidth().aspectRatio(ARC_COMIC_COVER_RATIO)
                             .clip(RoundedCornerShape(9.dp))
                             .clickable { onOpen(pick.manga) },
-                        contentScale = ContentScale.Crop,
+                        contentScale = ContentScale.Fit,
                     )
                     Text(
                         pick.manga.title,

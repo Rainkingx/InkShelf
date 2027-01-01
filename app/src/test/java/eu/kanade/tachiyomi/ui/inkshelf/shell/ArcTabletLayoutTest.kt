@@ -7,6 +7,12 @@ import org.junit.Test
 
 class ArcTabletLayoutTest {
     @Test
+    fun `comic cover width to height is two to three on every screen`() {
+        assertEquals(2f / 3f, ARC_COMIC_COVER_RATIO, 0.0001f)
+        assertEquals(150f, 100f / ARC_COMIC_COVER_RATIO, 0.01f)
+    }
+
+    @Test
     fun `phones keep existing hero and grid in either orientation`() {
         assertFalse(ArcTabletLayout.useCompactHero(411, 890, 411))
         assertFalse(ArcTabletLayout.useCompactHero(923, 411, 411))

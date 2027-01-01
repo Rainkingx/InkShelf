@@ -248,7 +248,7 @@ internal fun ArcBarcodeDialog(
                                 .clickable(enabled = canOpen) { openSeries(name, knownYear) }.padding(12.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Box(Modifier.size(86.dp, 126.dp).clip(RoundedCornerShape(7.dp)).background(InkShelf2Colors.Surface),
+                            Box(Modifier.size(86.dp, 129.dp).clip(RoundedCornerShape(7.dp)).background(InkShelf2Colors.Surface),
                                 contentAlignment = Alignment.Center) {
                                 if (image.startsWith("https://")) {
                                     AsyncImage(model = image, contentDescription = name, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)

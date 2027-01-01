@@ -347,7 +347,7 @@ internal fun InkShelf2SpotlightEventScreen(
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(13.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Box(modifier = Modifier.width(100.dp).height(143.dp)
+                    Box(modifier = Modifier.width(100.dp).height(150.dp)
                         .clip(RoundedCornerShape(9.dp))
                         .background(InkShelf2Colors.Background)) {
                         Column(
@@ -364,7 +364,7 @@ internal fun InkShelf2SpotlightEventScreen(
                         if (coverModel != null) {
                             AsyncImage(model = coverModel,
                                 contentDescription = "Cover for " + series.title,
-                                contentScale = ContentScale.Crop,
+                                contentScale = ContentScale.Fit,
                                 modifier = Modifier.fillMaxSize(),
                                 onError = { failedCovers = failedCovers + coverModel })
                         }

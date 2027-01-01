@@ -1099,7 +1099,7 @@ private fun InkShelf2GuideIssueArtwork(
         title = issue.displayName,
         fallbackLabel = if (issue.number.equals("Full", true)) "ISSUE" else "#" + issue.number,
         read = read,
-        modifier = Modifier.size(52.dp, 76.dp).onGloballyPositioned { coordinates ->
+        modifier = Modifier.size(52.dp, 78.dp).onGloballyPositioned { coordinates ->
             val bounds = coordinates.boundsInWindow()
             visible = bounds.width > 0f && bounds.height > 0f
         },
@@ -1143,7 +1143,7 @@ private fun InkShelf2EventTimelineRow(
         ) {
             InkShelf2IssueArtworkFrame(
                 imageUrl = guide.imageUrl, title = guide.name,
-                fallbackLabel = "EVENT", read = false, modifier = Modifier.size(58.dp, 83.dp),
+                fallbackLabel = "EVENT", read = false, modifier = Modifier.size(58.dp, 87.dp),
             )
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(guide.name, color = InkShelf2Colors.Text, fontWeight = FontWeight.SemiBold,

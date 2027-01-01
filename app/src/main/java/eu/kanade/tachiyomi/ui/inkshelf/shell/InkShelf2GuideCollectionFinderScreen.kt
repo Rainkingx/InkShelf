@@ -259,9 +259,9 @@ internal fun InkShelf2GuideCollectionFinderScreen(
                     AsyncImage(
                         model = candidate.manga,
                         contentDescription = "Source cover of " + candidate.manga.title,
-                        modifier = Modifier.width(76.dp).aspectRatio(0.70f)
+                        modifier = Modifier.width(76.dp).aspectRatio(ARC_COMIC_COVER_RATIO)
                             .clip(RoundedCornerShape(7.dp)),
-                        contentScale = ContentScale.Crop,
+                        contentScale = ContentScale.Fit,
                     )
                     Column(
                         modifier = Modifier.weight(1f),

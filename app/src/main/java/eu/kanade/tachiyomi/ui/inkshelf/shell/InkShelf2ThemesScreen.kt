@@ -902,9 +902,9 @@ private fun ArcThemeCoverPicker(
                         ) {
                             InkShelf2LoadingArtwork(
                                 model = item.manga, contentDescription = null,
-                                modifier = Modifier.size(width = 38.dp, height = 53.dp)
+                                modifier = Modifier.size(width = 38.dp, height = 57.dp)
                                     .clip(RoundedCornerShape(4.dp)),
-                                contentScale = ContentScale.Crop,
+                                contentScale = ContentScale.Fit,
                             )
                             Text(item.manga.title, modifier = Modifier.padding(start = 10.dp), maxLines = 2)
                         }

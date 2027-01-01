@@ -195,7 +195,7 @@ internal fun InkShelf2MoreLikeThisShelf(
                         model = pick.manga,
                         contentDescription = "Open ${pick.manga.title}",
                         modifier = Modifier.fillMaxWidth()
-                            .aspectRatio(0.71f)
+                            .aspectRatio(ARC_COMIC_COVER_RATIO)
                             .clip(RoundedCornerShape(10.dp))
                             .background(InkShelf2Colors.SurfaceRaised)
                             .border(
@@ -203,7 +203,7 @@ internal fun InkShelf2MoreLikeThisShelf(
                                 InkShelf2Colors.Border.copy(alpha = 0.55f),
                                 RoundedCornerShape(10.dp),
                             ),
-                        contentScale = ContentScale.Crop,
+                        contentScale = ContentScale.Fit,
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(

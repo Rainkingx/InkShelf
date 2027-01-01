@@ -157,9 +157,9 @@ internal fun InkShelf2DailyPicksScreen(
                 AsyncImage(
                     model = comic,
                     contentDescription = comic.title,
-                    modifier = Modifier.width(90.dp).aspectRatio(0.71f)
+                    modifier = Modifier.width(90.dp).aspectRatio(ARC_COMIC_COVER_RATIO)
                         .clip(RoundedCornerShape(8.dp)),
-                    contentScale = ContentScale.Crop,
+                    contentScale = ContentScale.Fit,
                 )
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {

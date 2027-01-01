@@ -171,10 +171,10 @@ internal fun InkShelf2DownloadsScreen(
                     AsyncImage(
                         model = entry.manga,
                         contentDescription = null,
-                        modifier = Modifier.size(48.dp, 68.dp)
+                        modifier = Modifier.size(48.dp, 72.dp)
                             .clip(RoundedCornerShape(7.dp))
                             .clickable { onOpen(entry.manga) },
-                        contentScale = ContentScale.Crop,
+                        contentScale = ContentScale.Fit,
                     )
                     Column(
                         modifier = Modifier.weight(1f).padding(start = 12.dp),
@@ -245,8 +245,8 @@ internal fun InkShelf2DownloadsScreen(
                 ) {
                     AsyncImage(
                         model = entry.manga, contentDescription = null,
-                        modifier = Modifier.size(50.dp, 70.dp).clip(RoundedCornerShape(7.dp)),
-                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(50.dp, 75.dp).clip(RoundedCornerShape(7.dp)),
+                        contentScale = ContentScale.Fit,
                     )
                     Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                         Text(
@@ -307,8 +307,8 @@ internal fun InkShelf2HistoryScreen(
                 ) {
                     AsyncImage(
                         model = entry.manga, contentDescription = null,
-                        modifier = Modifier.size(57.dp, 80.dp).clip(RoundedCornerShape(8.dp)),
-                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(57.dp, 85.5.dp).clip(RoundedCornerShape(8.dp)),
+                        contentScale = ContentScale.Fit,
                     )
                     Column(
                         modifier = Modifier.weight(1f).padding(start = 12.dp),
@@ -384,8 +384,8 @@ internal fun InkShelf2RecentUpdatesScreen(
                 ) {
                     AsyncImage(
                         model = item.manga, contentDescription = null,
-                        modifier = Modifier.size(55.dp, 78.dp).clip(RoundedCornerShape(8.dp)),
-                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(55.dp, 82.5.dp).clip(RoundedCornerShape(8.dp)),
+                        contentScale = ContentScale.Fit,
                     )
                     Column(
                         Modifier.weight(1f).padding(start = 12.dp),

@@ -366,9 +366,9 @@ internal fun InkShelf2GuideIssuePickerScreen(
                     AsyncImage(
                         model = candidate.manga,
                         contentDescription = "Cover of " + candidate.manga.title,
-                        modifier = Modifier.width(72.dp).aspectRatio(0.70f)
+                        modifier = Modifier.width(72.dp).aspectRatio(ARC_COMIC_COVER_RATIO)
                             .clip(RoundedCornerShape(7.dp)),
-                        contentScale = ContentScale.Crop,
+                        contentScale = ContentScale.Fit,
                     )
                     Column(modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(5.dp)) {

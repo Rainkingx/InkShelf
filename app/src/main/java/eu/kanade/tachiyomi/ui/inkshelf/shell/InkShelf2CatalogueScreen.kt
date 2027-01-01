@@ -172,7 +172,7 @@ internal fun InkShelf2CatalogueScreen(
             gridItems(comics, key = { it.source.toString() + ":" + it.url }) { manga ->
                 Column(modifier = Modifier.fillMaxWidth().clickable { onOpenComic(manga) }) {
                     Box(
-                        modifier = Modifier.fillMaxWidth().aspectRatio(0.71f)
+                        modifier = Modifier.fillMaxWidth().aspectRatio(ARC_COMIC_COVER_RATIO)
                             .clip(RoundedCornerShape(9.dp))
                             .background(InkShelf2Colors.SurfaceRaised)
                             .border(1.dp, InkShelf2Colors.Border.copy(alpha = 0.7f),
@@ -180,7 +180,7 @@ internal fun InkShelf2CatalogueScreen(
                     ) {
                         InkShelf2LoadingArtwork(
                             model = manga, contentDescription = "Open ${manga.title}",
-                            modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit,
                         )
                     }
                     Text(manga.title, color = InkShelf2Colors.Text,

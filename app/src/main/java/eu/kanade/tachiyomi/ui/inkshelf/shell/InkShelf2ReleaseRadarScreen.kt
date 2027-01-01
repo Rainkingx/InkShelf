@@ -238,7 +238,7 @@ internal fun InkShelf2ReleaseRadarScreen(
                         if (!cover.isNullOrBlank()) {
                             AsyncImage(model = cover, contentDescription = null,
                                 modifier = Modifier.width(52.dp).height(78.dp).clip(RoundedCornerShape(5.dp)),
-                                contentScale = ContentScale.Crop)
+                                contentScale = ContentScale.Fit)
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(issue.title + " #" + issue.number, color = InkShelf2Colors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)

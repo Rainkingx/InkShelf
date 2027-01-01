@@ -945,11 +945,11 @@ private fun ArcCharacterGuideIssueRow(entry: ArcCharacterGuides.Entry, localCove
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            Modifier.width(62.dp).height(94.dp).clip(RoundedCornerShape(4.dp)).background(InkShelf2Colors.SurfaceRaised),
+            Modifier.width(62.dp).height(93.dp).clip(RoundedCornerShape(4.dp)).background(InkShelf2Colors.SurfaceRaised),
             contentAlignment = Alignment.Center,
         ) {
             Text("#" + issue.number, color = InkShelf2Colors.AccentLight, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            if (cover != null) AsyncImage(cover, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            if (cover != null) AsyncImage(cover, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
         }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(issue.displayName, color = InkShelf2Colors.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold)

@@ -79,7 +79,7 @@ internal fun InkShelf2LoadingArtwork(
     model: Any?,
     contentDescription: String?,
     modifier: Modifier = Modifier,
-    contentScale: ContentScale = ContentScale.Crop,
+    contentScale: ContentScale = ContentScale.Fit,
     onError: (() -> Unit)? = null,
     arcFallback: Boolean = false,
     onArtworkLoaded: ((coil.request.SuccessResult) -> Unit)? = null,
@@ -117,7 +117,7 @@ internal fun InkShelf2SkeletonShelf(message: String? = null) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             repeat(3) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    SkeletonBlock(Modifier.fillMaxWidth().aspectRatio(0.71f))
+                    SkeletonBlock(Modifier.fillMaxWidth().aspectRatio(ARC_COMIC_COVER_RATIO))
                     SkeletonBlock(Modifier.fillMaxWidth(0.8f).height(10.dp))
                     SkeletonBlock(Modifier.fillMaxWidth(0.48f).height(8.dp))
                 }
@@ -137,7 +137,7 @@ internal fun InkShelf2SkeletonIssues(grid: Boolean) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 repeat(2) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        SkeletonBlock(Modifier.fillMaxWidth().aspectRatio(0.71f))
+                        SkeletonBlock(Modifier.fillMaxWidth().aspectRatio(ARC_COMIC_COVER_RATIO))
                         SkeletonBlock(Modifier.fillMaxWidth(0.7f).height(12.dp))
                     }
                 }
@@ -148,7 +148,7 @@ internal fun InkShelf2SkeletonIssues(grid: Boolean) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    SkeletonBlock(Modifier.size(54.dp, 76.dp))
+                    SkeletonBlock(Modifier.size(54.dp, 81.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         SkeletonBlock(Modifier.fillMaxWidth(0.74f).height(13.dp))
                         SkeletonBlock(Modifier.fillMaxWidth(0.45f).height(9.dp))

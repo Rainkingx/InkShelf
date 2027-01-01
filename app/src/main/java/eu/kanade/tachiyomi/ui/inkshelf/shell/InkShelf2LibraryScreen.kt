@@ -222,7 +222,7 @@ internal fun InkShelf2LibraryScreen(
                     InkShelf2LoadingArtwork(
                         model = selectedComic,
                         contentDescription = null,
-                        modifier = Modifier.size(54.dp, 76.dp).clip(RoundedCornerShape(8.dp)),
+                        modifier = Modifier.size(54.dp, 81.dp).clip(RoundedCornerShape(8.dp)),
                     )
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(selectedComic.title, color = InkShelf2Colors.Text,
@@ -664,7 +664,7 @@ private fun ShelfCover(item: InkShelf2LibraryItem, offline: ArcOfflineStatus?, u
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .aspectRatio(0.71f)
+            .aspectRatio(ARC_COMIC_COVER_RATIO)
             .clip(shape)
             .background(InkShelf2Colors.SurfaceRaised)
             .border(1.dp, InkShelf2Colors.Border.copy(alpha = 0.7f), shape)
@@ -674,7 +674,7 @@ private fun ShelfCover(item: InkShelf2LibraryItem, offline: ArcOfflineStatus?, u
             model = item.manga,
             contentDescription = "Open ${item.manga.title}",
             modifier = Modifier.fillMaxSize(),
-            contentScale = ContentScale.Crop,
+            contentScale = ContentScale.Fit,
         )
         Column(
             modifier = Modifier.align(Alignment.TopStart).padding(5.dp),
@@ -789,12 +789,12 @@ private fun ShelfListRow(item: InkShelf2LibraryItem, offline: ArcOfflineStatus?,
             .padding(horizontal = 16.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(61.dp, 86.dp).clip(RoundedCornerShape(7.dp))) {
+        Box(Modifier.size(61.dp, 91.5.dp).clip(RoundedCornerShape(7.dp))) {
             InkShelf2LoadingArtwork(
                 model = item.manga,
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop,
+                contentScale = ContentScale.Fit,
             )
             if (unseen) LibraryNewIssueDot(Modifier.align(Alignment.TopEnd).padding(4.dp))
         }

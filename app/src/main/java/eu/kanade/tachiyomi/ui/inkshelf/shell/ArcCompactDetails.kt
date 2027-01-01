@@ -89,7 +89,7 @@ internal fun ArcCompactComicHero(image: Any?, title: String, subtitle: String, a
                         ArcDetailCoverThumbnail(
                             image = image,
                             title = title,
-                            modifier = Modifier.width(86.dp).aspectRatio(0.67f).clip(RoundedCornerShape(5.dp)),
+                            modifier = Modifier.width(86.dp).aspectRatio(ARC_COMIC_COVER_RATIO).clip(RoundedCornerShape(5.dp)),
                             onOpen = onOpenCover,
                         )
                     }

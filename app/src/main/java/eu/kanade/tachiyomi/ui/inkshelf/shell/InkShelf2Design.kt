@@ -548,6 +548,8 @@ internal fun InkShelf2LoadingIndicator(modifier: Modifier = Modifier.size(40.dp)
     }
 }
 
+internal const val ARC_COMIC_COVER_RATIO = 2f / 3f
+
 /** Compact comic shelves show two covers and half of the next at the leading edge. */
 internal fun arcComicShelfWidth(available: Dp, wide: Dp, gap: Dp = 10.dp, inset: Dp = 16.dp): Dp =
     if (available < 600.dp) ((available - inset - gap * 2f) / 2.5f).coerceAtLeast(1.dp) else wide

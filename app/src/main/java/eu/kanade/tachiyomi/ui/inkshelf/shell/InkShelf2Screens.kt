@@ -713,7 +713,7 @@ internal fun InkShelf2DetailPage(
                                 onOpen = onOpenCover,
                                 modifier = Modifier.size(
                                     if (compactComicHero) 94.dp else 100.dp,
-                                    if (compactComicHero) 132.dp else 140.dp,
+                                    if (compactComicHero) 141.dp else 150.dp,
                                 ).clip(RoundedCornerShape(12.dp)),
                             )
                         }
@@ -1538,11 +1538,7 @@ internal fun InkShelf2CoverCard(
     ) {
         val shape = RoundedCornerShape(9.dp)
         Box(
-            modifier = (if (libraryShape) {
-                Modifier.fillMaxWidth().aspectRatio(0.71f)
-            } else {
-                Modifier.fillMaxWidth().height(if (width == null) 148.dp else 134.dp)
-            })
+            modifier = Modifier.fillMaxWidth().aspectRatio(ARC_COMIC_COVER_RATIO)
                 .clip(shape)
                 .background(InkShelf2Colors.SurfaceRaised)
                 .then(
@@ -1555,7 +1551,7 @@ internal fun InkShelf2CoverCard(
                 model = imageModel,
                 contentDescription = "Open $title",
                 modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop,
+                contentScale = ContentScale.Fit,
                 arcFallback = true,
             )
             if (badgeText == "NEW") {
