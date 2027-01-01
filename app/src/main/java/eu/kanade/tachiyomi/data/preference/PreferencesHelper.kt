@@ -159,10 +159,13 @@ class PreferencesHelper(
 
     fun colorFilterMode() = flowPrefs.getInt(Keys.colorFilterMode, 0)
 
-    fun defaultReadingMode() = prefs.getInt(Keys.defaultReadingMode, ReadingModeType.RIGHT_TO_LEFT.flagValue)
+    fun defaultReadingMode() = prefs.getInt(Keys.defaultReadingMode, ReadingModeType.LEFT_TO_RIGHT.flagValue)
 
     /** Compose 2.0 adapter to the same legacy reading-mode key. */
-    fun defaultReadingModeSetting() = flowPrefs.getInt(Keys.defaultReadingMode, ReadingModeType.RIGHT_TO_LEFT.flagValue)
+    fun defaultReadingModeSetting() = flowPrefs.getInt(Keys.defaultReadingMode, ReadingModeType.LEFT_TO_RIGHT.flagValue)
+
+    /** Global mode is stable by default; per-comic modes remain available by choice. */
+    fun rememberReadingModePerComic() = flowPrefs.getBoolean(Keys.rememberReadingModePerComic, false)
 
     fun defaultOrientationType() = flowPrefs.getInt(Keys.defaultOrientationType, OrientationType.FREE.flagValue)
 

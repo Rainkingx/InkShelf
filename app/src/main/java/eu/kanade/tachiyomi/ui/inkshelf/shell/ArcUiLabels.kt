@@ -16,6 +16,9 @@ internal fun arcUiLabel(label: String): String {
 }
 
 private val arcUiLabels = mapOf(
+    "Used across comics unless per-comic mode is enabled" to R.string.arc_l10n_global_reading_mode_detail,
+    "Remember mode per comic" to R.string.arc_l10n_remember_reading_mode_per_comic,
+    "Allow a different reading mode for each series" to R.string.arc_l10n_reading_mode_per_comic_detail,
     "Scan Comic" to R.string.arc_l10n_home_preview_scan_comic,
     "Comic-book news & reviews" to R.string.arc_l10n_home_preview_news_subtitle,
     "Comic-book videos & story breakdowns" to R.string.arc_l10n_home_preview_video_subtitle,

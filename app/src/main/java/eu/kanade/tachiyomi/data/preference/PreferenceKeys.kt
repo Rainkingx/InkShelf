@@ -38,6 +38,7 @@ object PreferenceKeys {
     const val colorFilterMode = "color_filter_mode"
 
     const val defaultReadingMode = "pref_default_reading_mode_key"
+    const val rememberReadingModePerComic = "arc_remember_reading_mode_per_comic"
 
     const val defaultOrientationType = "pref_default_orientation_type_key"
 

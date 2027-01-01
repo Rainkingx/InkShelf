@@ -185,6 +185,7 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
      */
     var viewer: BaseViewer? = null
         private set
+    private var activeReadingMode: Int? = null
 
     /**
      * Whether the menu is currently visible.
@@ -1173,9 +1174,11 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
             }
 
             readingMode.setOnClickListener { readingMode ->
+                val perComic = preferences.rememberReadingModePerComic().get()
                 readingMode.popupMenu(
-                    items = ReadingModeType.entries.map { it.flagValue to it.stringRes },
-                    selectedItemId = viewModel.manga?.readingModeType,
+                    items = ReadingModeType.entries.filter { perComic || it != ReadingModeType.DEFAULT }
+                        .map { it.flagValue to it.stringRes },
+                    selectedItemId = if (perComic) viewModel.manga?.readingModeType else viewModel.getMangaReadingMode(),
                 ) {
                     viewModel.setMangaReadingMode(itemId)
                 }
@@ -1640,7 +1643,7 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
      */
     private fun setManga(manga: Manga) {
         val prevViewer = viewer
-        val noDefault = manga.viewer_flags == -1
+        val noDefault = preferences.rememberReadingModePerComic().get() && manga.viewer_flags == -1
         val mangaViewer = viewModel.getMangaReadingMode()
         val newViewer =
             when (mangaViewer) {
@@ -1693,6 +1696,7 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
             binding.viewerContainer.removeAllViews()
         }
         viewer = newViewer
+        activeReadingMode = mangaViewer
         binding.viewerContainer.addView(newViewer.getView())
 
         if (newViewer is R2LPagerViewer && !binding.readerNav.pageSeekbar.isVertical) {
@@ -1740,11 +1744,7 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
         invalidateOptionsMenu()
         updateCropBordersShortcut()
         updateBottomShortcuts()
-        val viewerMode =
-            ReadingModeType.fromPreference(
-                viewModel.state.value.manga
-                    ?.readingModeType ?: 0,
-            )
+        val viewerMode = ReadingModeType.fromPreference(mangaViewer)
         binding.chaptersSheet.readingMode.setIconResource(viewerMode.iconRes)
         startPostponedEnterTransition()
     }
@@ -1757,6 +1757,16 @@ class ReaderActivity : BaseActivity<ReaderActivityBinding>() {
     override fun onResume() {
         super.onResume()
         viewModel.setReadStartTime()
+        // A dedicated Reader Settings screen can change the global mode while
+        // the reader is paused. Rebuild only when that effective mode differs.
+        val manga = viewModel.manga
+        val currentMode = activeReadingMode
+        if (manga != null && viewer != null && currentMode != null && currentMode != viewModel.getMangaReadingMode()) {
+            val chapters = viewModel.state.value.viewerChapters
+            chapters?.currChapter?.let { it.requestedPage = it.chapter.last_page_read }
+            setManga(manga)
+            chapters?.let(::setChapters)
+        }
         // Settings can be changed in the dedicated InkShelf settings Activity
         // while this reader instance stays alive. Keep the current page and
         // only enter/exit guided mode when the stored preference changed.

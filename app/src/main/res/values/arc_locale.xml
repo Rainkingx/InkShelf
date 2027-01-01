@@ -573,4 +573,7 @@
     <string name="arc_l10n_collected_edition">Collected edition</string>
     <string name="arc_l10n_restore_original">Restore original</string>
     <string name="arc_l10n_saved_collection_unavailable">This saved collection is unavailable in your enabled sources. Restore the original or enable its source.</string>
+    <string name="arc_l10n_global_reading_mode_detail">Used across comics unless per-comic mode is enabled</string>
+    <string name="arc_l10n_remember_reading_mode_per_comic">Remember mode per comic</string>
+    <string name="arc_l10n_reading_mode_per_comic_detail">Allow a different reading mode for each series</string>
 </resources>

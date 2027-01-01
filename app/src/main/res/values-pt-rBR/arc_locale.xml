@@ -571,4 +571,7 @@
     <string name="arc_l10n_collected_edition">Edição encadernada</string>
     <string name="arc_l10n_restore_original">Restaurar original</string>
     <string name="arc_l10n_saved_collection_unavailable">Esta coletânea salva está indisponível nas suas fontes. Restaure a edição original ou ative a fonte.</string>
+    <string name="arc_l10n_global_reading_mode_detail">Usado em todos os quadrinhos, a menos que o modo por HQ esteja ativado</string>
+    <string name="arc_l10n_remember_reading_mode_per_comic">Lembrar modo por HQ</string>
+    <string name="arc_l10n_reading_mode_per_comic_detail">Permitir um modo de leitura diferente para cada série</string>
 </resources>

@@ -41,6 +41,7 @@ import eu.kanade.tachiyomi.ui.reader.loader.HttpPageLoader
 import eu.kanade.tachiyomi.ui.reader.model.ReaderChapter
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.model.ViewerChapters
+import eu.kanade.tachiyomi.ui.reader.settings.ArcReadingModePolicy
 import eu.kanade.tachiyomi.ui.reader.settings.OrientationType
 import eu.kanade.tachiyomi.ui.reader.settings.ReadingModeType
 import eu.kanade.tachiyomi.util.chapter.ChapterFilter
@@ -783,10 +784,22 @@ class ReaderViewModel(
      * Returns the viewer position used by this manga or the default one.
      */
     fun getMangaReadingMode(): Int {
-        val default = preferences.defaultReadingMode()
+        val default = ArcReadingModePolicy.preferred(preferences.defaultReadingMode())
+        // Stock J2K stores an auto-detected mode per series. ARC defaults to
+        // the user's chosen global direction instead, including existing rows.
+        // Preserve their old flags for people who deliberately enable per-comic mode.
         val manga = manga ?: return default
-        val readerType = manga.defaultReaderType()
+        if (!preferences.rememberReadingModePerComic().get()) {
+            // Initialise an untouched row to inherit defaults, so other
+            // viewer flags such as screen orientation do not retain -1.
+            if (manga.viewer_flags == -1) {
+                manga.viewer_flags = 0
+                db.updateViewerFlags(manga).asRxObservable().subscribe()
+            }
+            return ArcReadingModePolicy.effective(default, perComic = false, stored = manga.readingModeType)
+        }
         if (manga.viewer_flags == -1) {
+            val readerType = manga.defaultReaderType()
             val cantSwitchToLTR =
                 (
                     readerType == ReadingModeType.LEFT_TO_RIGHT.flagValue &&
@@ -798,7 +811,7 @@ class ReaderViewModel(
             manga.readingModeType = if (cantSwitchToLTR) 0 else readerType
             db.updateViewerFlags(manga).asRxObservable().subscribe()
         }
-        return if (manga.readingModeType == 0) default else manga.readingModeType
+        return ArcReadingModePolicy.effective(default, perComic = true, stored = manga.readingModeType)
     }
 
     /**
@@ -807,9 +820,18 @@ class ReaderViewModel(
     fun setMangaReadingMode(readingModeType: Int) {
         val manga = manga ?: return
 
+        val perComic = preferences.rememberReadingModePerComic().get()
+        if (!perComic && readingModeType == ReadingModeType.DEFAULT.flagValue) return
+        if (ReadingModeType.fromPreference(readingModeType).flagValue != readingModeType) return
+        if (!perComic && getMangaReadingMode() == readingModeType) return
         runBlocking(Dispatchers.IO) {
-            manga.readingModeType = readingModeType
-            db.updateViewerFlags(manga).executeAsBlocking()
+            if (perComic) {
+                if (manga.viewer_flags == -1) manga.viewer_flags = 0
+                manga.readingModeType = readingModeType
+                db.updateViewerFlags(manga).executeAsBlocking()
+            } else {
+                preferences.defaultReadingModeSetting().set(readingModeType)
+            }
             val currChapters = state.value.viewerChapters
             if (currChapters != null) {
                 // Save current page

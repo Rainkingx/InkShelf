@@ -158,9 +158,14 @@ internal fun InkShelf2AdvancedSettingsScreen(
         item(key = "reader-modes") {
             SettingsPanel {
                 ChoiceSetting(
-                    "Default reading mode", "Controls the reader direction for new comics",
+                    "Default reading mode", "Used across comics unless per-comic mode is enabled",
                     prefs.defaultReadingModeSetting(),
                     ReadingModeType.entries.drop(1).map { context.getString(it.stringRes) to it.flagValue },
+                )
+                SettingsDivider()
+                ToggleSetting(
+                    "Remember mode per comic", "Allow a different reading mode for each series",
+                    prefs.rememberReadingModePerComic(),
                 )
                 SettingsDivider()
                 ChoiceSetting(

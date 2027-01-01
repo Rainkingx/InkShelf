@@ -571,4 +571,7 @@
     <string name="arc_l10n_collected_edition">Sammelband</string>
     <string name="arc_l10n_restore_original">Original wiederherstellen</string>
     <string name="arc_l10n_saved_collection_unavailable">Dieser gespeicherte Sammelband ist in deinen Quellen nicht verfügbar. Stelle das Original wieder her oder aktiviere seine Quelle.</string>
+    <string name="arc_l10n_global_reading_mode_detail">Gilt für alle Comics, sofern kein Modus pro Comic aktiviert ist</string>
+    <string name="arc_l10n_remember_reading_mode_per_comic">Lesemodus pro Comic merken</string>
+    <string name="arc_l10n_reading_mode_per_comic_detail">Für jede Serie einen anderen Lesemodus erlauben</string>
 </resources>

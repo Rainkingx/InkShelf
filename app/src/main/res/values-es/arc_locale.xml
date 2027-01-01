@@ -573,4 +573,7 @@
     <string name="arc_l10n_collected_edition">Edición recopilatoria</string>
     <string name="arc_l10n_restore_original">Restaurar original</string>
     <string name="arc_l10n_saved_collection_unavailable">Esta recopilación guardada no está disponible en tus fuentes. Restaura el original o activa su fuente.</string>
+    <string name="arc_l10n_global_reading_mode_detail">Se usa en todos los cómics salvo que actives el modo por cómic</string>
+    <string name="arc_l10n_remember_reading_mode_per_comic">Recordar modo por cómic</string>
+    <string name="arc_l10n_reading_mode_per_comic_detail">Permitir un modo de lectura diferente para cada serie</string>
 </resources>

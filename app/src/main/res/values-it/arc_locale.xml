@@ -571,4 +571,7 @@
     <string name="arc_l10n_collected_edition">Edizione raccolta</string>
     <string name="arc_l10n_restore_original">Ripristina originale</string>
     <string name="arc_l10n_saved_collection_unavailable">La raccolta salvata non è disponibile nelle fonti attive. Ripristina il numero originale o attiva la fonte.</string>
+    <string name="arc_l10n_global_reading_mode_detail">Usato per tutti i fumetti salvo attivazione del modo per fumetto</string>
+    <string name="arc_l10n_remember_reading_mode_per_comic">Ricorda modalità per fumetto</string>
+    <string name="arc_l10n_reading_mode_per_comic_detail">Consenti una modalità di lettura diversa per ogni serie</string>
 </resources>

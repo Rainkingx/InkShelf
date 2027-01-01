@@ -25,8 +25,12 @@ class ReaderGeneralView
         override fun inflateBinding() = ReaderGeneralLayoutBinding.bind(this)
 
         override fun initGeneralPreferences() {
-            binding.viewerSeries.onItemSelectedListener = { position ->
-                val readingModeType = ReadingModeType.fromSpinner(position)
+            val perComic = preferences.rememberReadingModePerComic().get()
+            val modes = ReadingModeType.entries.filter { perComic || it != ReadingModeType.DEFAULT }
+            binding.viewerSeries.title = context.getString(if (perComic) R.string.reading_mode else R.string.default_reading_mode)
+            binding.viewerSeries.setEntries(modes.map { context.getString(it.stringRes) })
+            binding.viewerSeries.onItemSelectedListener = selectMode@{ position ->
+                val readingModeType = modes.getOrNull(position) ?: return@selectMode
                 (context as ReaderActivity).viewModel.setMangaReadingMode(readingModeType.flagValue)
 
                 val mangaViewer = activity.viewModel.getMangaReadingMode()
@@ -38,11 +42,9 @@ class ReaderGeneralView
                 val selectedModes = preferences.readerVerticalSeekbarModes().get()
                 binding.verticalSeekbarExtraSettings.isVisible = currentModeSelected(selectedModes)
             }
-            binding.viewerSeries.setSelection(
-                (context as? ReaderActivity)?.viewModel?.state?.value?.manga?.readingModeType?.let {
-                    ReadingModeType.fromPreference(it).prefValue
-                } ?: 0,
-            )
+            val selectedMode = if (perComic) activity.viewModel.manga?.readingModeType ?: 0
+                else activity.viewModel.getMangaReadingMode()
+            binding.viewerSeries.setSelection(modes.indexOfFirst { it.flagValue == selectedMode }.coerceAtLeast(0))
             binding.rotationMode.onItemSelectedListener = { position ->
                 val rotationType = OrientationType.fromSpinner(position)
                 (context as ReaderActivity).viewModel.setMangaOrientationType(rotationType.flagValue)

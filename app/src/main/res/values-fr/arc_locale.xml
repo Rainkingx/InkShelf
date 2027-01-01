@@ -571,4 +571,7 @@
     <string name="arc_l10n_collected_edition">Édition intégrale</string>
     <string name="arc_l10n_restore_original">Rétablir original</string>
     <string name="arc_l10n_saved_collection_unavailable">Cette édition enregistrée est indisponible dans vos sources. Rétablissez le numéro original ou activez sa source.</string>
+    <string name="arc_l10n_global_reading_mode_detail">Utilisé pour toutes les BD sauf si le mode par série est activé</string>
+    <string name="arc_l10n_remember_reading_mode_per_comic">Mémoriser le mode par BD</string>
+    <string name="arc_l10n_reading_mode_per_comic_detail">Autoriser un mode de lecture différent pour chaque série</string>
 </resources>

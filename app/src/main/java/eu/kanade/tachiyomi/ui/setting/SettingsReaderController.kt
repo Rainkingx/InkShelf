@@ -40,7 +40,12 @@ class SettingsReaderController : SettingsController() {
                         ReadingModeType.entries
                             .drop(1)
                             .map { value -> value.flagValue }
-                    defaultValue = 2
+                    defaultValue = ReadingModeType.LEFT_TO_RIGHT.flagValue
+                }
+                switchPreference {
+                    bindTo(preferences.rememberReadingModePerComic())
+                    titleRes = R.string.arc_l10n_remember_reading_mode_per_comic
+                    summaryRes = R.string.arc_l10n_reading_mode_per_comic_detail
                 }
                 intListPreference(activity) {
                     key = Keys.doubleTapAnimationSpeed
