@@ -51,4 +51,22 @@ class ArcGuideCollectionsTest {
         assertEquals(0, InkShelf2GuideAutoMatch.rank(issue("Secret Wars", 1984), "Secret Wars (2015)"))
         assertEquals(3, InkShelf2GuideAutoMatch.rank(issue("Marvel Super Heroes Secret Wars", 1984), "Secret Wars (1984)"))
     }
+    @Test
+    fun chosenEditionIsScopedToOneListAndOriginalIdentity() {
+        val original = issue()
+        val doom = ArcGuideCollections.characterScope("doom")
+        val event = ArcGuideCollections.eventScope(42)
+        val originalKey = ArcGuideCollections.choiceKey(doom, original)
+        assertFalse(originalKey == ArcGuideCollections.choiceKey(event, original))
+        assertFalse(originalKey == ArcGuideCollections.choiceKey(doom, original.copy(number = "2")))
+        assertFalse(originalKey == ArcGuideCollections.choiceKey(doom, original.copy(yearBegan = 2022)))
+        assertFalse(originalKey == ArcGuideCollections.choiceKey(doom, original.copy(id = 2)))
+        assertEquals(originalKey, ArcGuideCollections.choiceKey(doom, original.copy(position = 9)))
+        val edition = ArcGuideCollections.knownFor(original).single()
+        val saved = ArcGuideCollections.Selection(edition, 123L, "/example", "Doctor Doom: The Book of Doom (2022)", null)
+        assertTrue(saved.matches(original))
+        assertFalse(saved.matches(original.copy(number = "7")))
+        assertFalse(saved.matches(original.copy(explicitSource = 1L)))
+        assertTrue(saved.displayName.contains("Omnibus"))
+    }
 }

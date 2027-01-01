@@ -567,6 +567,10 @@
     <string name="arc_l10n_home_preview_news_loading">Buscando las últimas noticias de cómics…</string>
     <string name="arc_l10n_home_preview_news_empty">Las noticias de cómics no están disponibles. Abre El Pulso para volver a intentarlo.</string>
     <string name="arc_l10n_collection_available">Edición recopilatoria disponible</string>
-    <string name="arc_l10n_collection_explanation">No se pudo abrir el número original, pero esta recopilación verificada contiene %1$s. Abrirla no marcará el número original como leído.</string>
+    <string name="arc_l10n_collection_explanation">Esta recopilación verificada contiene %1$s. Elige esta edición para usar su título y portada en la guía. El número original no se marcará como leído.</string>
     <string name="arc_l10n_open_omnibus">Abrir ómnibus</string>
+    <string name="arc_l10n_use_collected_edition">Usar esta edición</string>
+    <string name="arc_l10n_collected_edition">Edición recopilatoria</string>
+    <string name="arc_l10n_restore_original">Restaurar original</string>
+    <string name="arc_l10n_saved_collection_unavailable">Esta recopilación guardada no está disponible en tus fuentes. Restaura el original o activa su fuente.</string>
 </resources>

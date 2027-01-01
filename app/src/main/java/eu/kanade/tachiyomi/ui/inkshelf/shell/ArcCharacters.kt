@@ -608,6 +608,14 @@ internal fun ArcCharacterProfile(
     val foreground by ArcMetronGate.foreground.collectAsState()
     val readingGuide = ArcCharacterGuides.forCharacter(character.id)
     val debuts = remember(character.id) { ArcCharacterDebuts.forCharacter(character.id) }
+    val collectionScope = ArcGuideCollections.characterScope(character.id)
+    val collectionRevision by ArcGuideCollections.revision.collectAsState()
+    val collectionSelections = remember(collectionScope, readingGuide, debuts, collectionRevision) {
+        (readingGuide?.entries.orEmpty().map { it.issue } + listOfNotNull(readingGuide?.readNext?.issue) + debuts.map { it.issue })
+            .distinctBy { it.id }.mapNotNull { issue ->
+                ArcGuideCollections.selected(context, collectionScope, issue)?.let { issue.id to it }
+            }.toMap()
+    }
     // All character guide rows reuse local exact-issue artwork, just as Events do.
     // Refresh after saving a cover or when the popular lookup has filled the local chapter cache.
     val coverRevision by ArcIssueCoverStore.revision.collectAsState()
@@ -654,6 +662,18 @@ internal fun ArcCharacterProfile(
         message = "Finding " + issue.displayName + "…"
         lookupJob = scope.launch {
             try {
+                val chosen = ArcGuideCollections.selected(context, collectionScope, issue)
+                if (chosen != null) {
+                    val manga = ArcGuideCollections.openSelection(engine, sources, issue, chosen)
+                    if (manga != null) {
+                        message = ""
+                        onOpen(manga)
+                    } else {
+                        lastFailedIssue = issue
+                        message = context.getString(eu.kanade.tachiyomi.R.string.arc_l10n_saved_collection_unavailable)
+                    }
+                    return@launch
+                }
                 val cachedCollection = ArcGuideCollections.find(context, engine, sources, issue, cachedOnly = true)
                 val found = if (cachedCollection != null) null else withTimeoutOrNull(45_000L) {
                     InkShelf2GuideAutoReader.resolve(context, engine, sources, issue, requireExactEdition = true)
@@ -683,6 +703,7 @@ internal fun ArcCharacterProfile(
     collectionOffer?.let { offer ->
         ArcGuideCollectionDialog(offer, onDismiss = { collectionOffer = null }, onOpen = {
             collectionOffer = null
+            ArcGuideCollections.rememberSelection(context, collectionScope, offer)
             // Open the collection details, not the original issue or its reading progress.
             onOpen(offer.manga)
         })
@@ -773,13 +794,19 @@ internal fun ArcCharacterProfile(
                 }
             }
             items(readingGuide.entries, key = { "character-guide-issue:${it.issue.id}" }) { entry ->
-                ArcCharacterGuideIssueRow(entry, guideLocalCovers[entry.issue.id]) { openReadingGuideIssue(entry.issue) }
+                ArcCharacterGuideIssueRow(entry, guideLocalCovers[entry.issue.id],
+                    collection = collectionSelections[entry.issue.id],
+                    onRestore = { ArcGuideCollections.restoreOriginal(context, collectionScope, entry.issue) },
+                ) { openReadingGuideIssue(entry.issue) }
             }
             readingGuide.readNext?.let { next ->
                 item(key = "character-guide-read-next:${next.issue.id}") {
                     Column {
                         InkShelf2SectionHeading("Read next", showSeeAll = false, onClick = null)
-                        ArcCharacterGuideIssueRow(next, guideLocalCovers[next.issue.id]) { openReadingGuideIssue(next.issue) }
+                        ArcCharacterGuideIssueRow(next, guideLocalCovers[next.issue.id],
+                            collection = collectionSelections[next.issue.id],
+                            onRestore = { ArcGuideCollections.restoreOriginal(context, collectionScope, next.issue) },
+                        ) { openReadingGuideIssue(next.issue) }
                     }
                 }
             }
@@ -798,6 +825,8 @@ internal fun ArcCharacterProfile(
                     ArcCharacterGuides.Entry(debut.issue, debut.subtitle),
                     guideLocalCovers[debut.issue.id],
                     displayTitle = debut.title,
+                    collection = collectionSelections[debut.issue.id],
+                    onRestore = { ArcGuideCollections.restoreOriginal(context, collectionScope, debut.issue) },
                 ) { openReadingGuideIssue(debut.issue) }
             }
         }
@@ -859,19 +888,22 @@ internal fun ArcCharacterProfile(
 @Composable
 private fun ArcCharacterGuideIssueRow(
     entry: ArcCharacterGuides.Entry, localCover: String?,
-    displayTitle: String = entry.issue.displayName, onRead: () -> Unit,
+    displayTitle: String = entry.issue.displayName,
+    collection: ArcGuideCollections.Selection? = null,
+    onRestore: () -> Unit = {},
+    onRead: () -> Unit,
 ) {
     val context = LocalContext.current
     val issue = entry.issue
     var fallbackCover by remember(issue) { mutableStateOf<String?>(null) }
-    LaunchedEffect(issue, localCover) {
-        if (localCover == null) fallbackCover = InkShelf2GuidesData.issueCover(context, issue)
+    LaunchedEffect(issue, localCover, collection) {
+        if (collection == null && localCover == null) fallbackCover = InkShelf2GuidesData.issueCover(context, issue)
     }
-    val cover = localCover ?: fallbackCover
+    val cover = if (collection != null) collection.coverUrl else localCover ?: fallbackCover
     var coverFailed by remember(cover) { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(8.dp))
-            .clickable(onClickLabel = "Read " + issue.displayName, onClick = onRead).padding(vertical = 4.dp),
+            .clickable(onClickLabel = "Read " + (collection?.displayName ?: issue.displayName), onClick = onRead).padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -879,12 +911,15 @@ private fun ArcCharacterGuideIssueRow(
             Modifier.width(62.dp).height(93.dp).clip(RoundedCornerShape(4.dp)).background(arcComicCoverBacking()),
             contentAlignment = Alignment.Center,
         ) {
-            if (cover == null || coverFailed) Text("#" + issue.number, color = InkShelf2Colors.AccentLight, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            else AsyncImage(cover, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, onError = { coverFailed = true })
+            if (cover == null || coverFailed) {
+                if (collection != null) ArcCoverPlaceholder(Modifier.fillMaxSize())
+                else Text("#" + issue.number, color = InkShelf2Colors.AccentLight, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            } else AsyncImage(cover, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, onError = { coverFailed = true })
         }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(displayTitle, color = InkShelf2Colors.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text(collection?.displayName ?: displayTitle, color = InkShelf2Colors.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             Text(entry.reason, color = InkShelf2Colors.Muted, fontSize = 13.sp, lineHeight = 18.sp)
+            if (collection != null) ArcSelectedCollectionInfo(issue, onRestore = onRestore)
         }
     }
 }

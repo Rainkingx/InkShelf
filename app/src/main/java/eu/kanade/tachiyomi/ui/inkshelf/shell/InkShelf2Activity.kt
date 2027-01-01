@@ -323,7 +323,7 @@ class InkShelf2Activity : AppCompatActivity() {
             var guideIssuePicker by remember { mutableStateOf<InkShelf2GuideIssue?>(null) }
             var guideOpeningId by remember { mutableStateOf<Int?>(null) }
             var guideReadError by remember { mutableStateOf<String?>(null) }
-            var guideCollectedOffer by remember { mutableStateOf<ArcGuideCollections.Offer?>(null) }
+            var guideCollectedOffer by remember { mutableStateOf<Pair<Int, ArcGuideCollections.Offer>?>(null) }
             var savedGuideIds by remember { mutableStateOf(InkShelf2GuidesData.savedGuideIds(applicationContext)) }
             var libraryGuideId by rememberSaveable { mutableStateOf<Int?>(null) }
             var downloadingGuideId by remember { mutableStateOf<Int?>(null) }
@@ -784,6 +784,22 @@ class InkShelf2Activity : AppCompatActivity() {
                     guideCollectedOffer = null
                     lifecycleScope.launch {
                         try {
+                            val collectionScope = ArcGuideCollections.eventScope(guideId)
+                            val chosen = ArcGuideCollections.selected(applicationContext, collectionScope, requestedIssue)
+                            if (chosen != null) {
+                                val manga = ArcGuideCollections.openSelection(sourcesEngine, enabledSources, requestedIssue, chosen)
+                                if (manga != null && tab == InkShelf2Tab.GUIDES) {
+                                    // Normal collection details: deliberately no event reader/progress binding.
+                                    comicBackStack = emptyList()
+                                    sourceLinkError = null
+                                    issuesError = null
+                                    loadingIssues = true
+                                    selected = manga
+                                } else if (manga == null) {
+                                    guideReadError = getString(eu.kanade.tachiyomi.R.string.arc_l10n_saved_collection_unavailable)
+                                }
+                                return@launch
+                            }
                             var matchDiagnostic = ""
                             val local = try {
                                 val guide = InkShelf2PersonalEvents.catalogue(applicationContext).firstOrNull { it.id == guideId }
@@ -842,7 +858,7 @@ class InkShelf2Activity : AppCompatActivity() {
                                     applicationContext, sourcesEngine, enabledSources, requestedIssue,
                                 )
                                 if (offer != null && tab == InkShelf2Tab.GUIDES) {
-                                    guideCollectedOffer = offer
+                                    guideCollectedOffer = guideId to offer
                                 } else {
                                     guideReadError =
                                         "Could not match " + requestedIssue.displayName +
@@ -1233,9 +1249,10 @@ class InkShelf2Activity : AppCompatActivity() {
                 selected = manga
             }
             if (tab == InkShelf2Tab.GUIDES && selected == null) {
-                guideCollectedOffer?.let { offer ->
+                guideCollectedOffer?.let { (guideId, offer) ->
                     ArcGuideCollectionDialog(offer, onDismiss = { guideCollectedOffer = null }, onOpen = {
                         guideCollectedOffer = null
+                        ArcGuideCollections.rememberSelection(applicationContext, ArcGuideCollections.eventScope(guideId), offer)
                         // Do not start the event reader or mark the original issue read.
                         openComicDetails(offer.manga)
                     })

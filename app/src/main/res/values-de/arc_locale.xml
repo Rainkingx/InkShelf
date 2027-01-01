@@ -565,6 +565,10 @@
     <string name="arc_l10n_home_preview_news_loading">Aktuelle Comic-News werden gesucht…</string>
     <string name="arc_l10n_home_preview_news_empty">Comic-News sind derzeit nicht verfügbar. Öffne den Pulse-Bereich, um es erneut zu versuchen.</string>
     <string name="arc_l10n_collection_available">Sammelband verfügbar</string>
-    <string name="arc_l10n_collection_explanation">Die Originalausgabe konnte nicht geöffnet werden, aber dieser bestätigte Sammelband enthält %1$s. Beim Öffnen wird die Originalausgabe nicht als gelesen markiert.</string>
+    <string name="arc_l10n_collection_explanation">Dieser bestätigte Sammelband enthält %1$s. Wähle ihn aus, um Titel und Cover in diesem Guide zu verwenden. Die Originalausgabe wird nicht als gelesen markiert.</string>
     <string name="arc_l10n_open_omnibus">Sammelband öffnen</string>
+    <string name="arc_l10n_use_collected_edition">Diese Ausgabe verwenden</string>
+    <string name="arc_l10n_collected_edition">Sammelband</string>
+    <string name="arc_l10n_restore_original">Original wiederherstellen</string>
+    <string name="arc_l10n_saved_collection_unavailable">Dieser gespeicherte Sammelband ist in deinen Quellen nicht verfügbar. Stelle das Original wieder her oder aktiviere seine Quelle.</string>
 </resources>

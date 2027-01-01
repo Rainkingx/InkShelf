@@ -565,6 +565,10 @@
     <string name="arc_l10n_home_preview_news_loading">Recherche des dernières actualités BD…</string>
     <string name="arc_l10n_home_preview_news_empty">Les actualités BD sont indisponibles. Ouvrez Le Pouls pour réessayer.</string>
     <string name="arc_l10n_collection_available">Édition intégrale disponible</string>
-    <string name="arc_l10n_collection_explanation">Le numéro original est indisponible, mais cette intégrale vérifiée contient %1$s. Son ouverture ne marquera pas le numéro original comme lu.</string>
+    <string name="arc_l10n_collection_explanation">Cette intégrale vérifiée contient %1$s. Sélectionnez-la pour utiliser son titre et sa couverture dans ce guide. Le numéro original ne sera pas marqué comme lu.</string>
     <string name="arc_l10n_open_omnibus">Ouvrir intégrale</string>
+    <string name="arc_l10n_use_collected_edition">Utiliser cette édition</string>
+    <string name="arc_l10n_collected_edition">Édition intégrale</string>
+    <string name="arc_l10n_restore_original">Rétablir original</string>
+    <string name="arc_l10n_saved_collection_unavailable">Cette édition enregistrée est indisponible dans vos sources. Rétablissez le numéro original ou activez sa source.</string>
 </resources>

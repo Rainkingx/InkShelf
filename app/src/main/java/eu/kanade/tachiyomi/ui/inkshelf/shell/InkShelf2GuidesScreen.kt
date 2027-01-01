@@ -657,6 +657,13 @@ private fun InkShelf2GuideDetails(
         hasMore = false
         loading = false
     }
+    val collectionScope = ArcGuideCollections.eventScope(guide.id)
+    val collectionRevision by ArcGuideCollections.revision.collectAsState()
+    val collectionSelections = remember(collectionScope, all, collectionRevision) {
+        all.mapNotNull { issue ->
+            ArcGuideCollections.selected(context, collectionScope, issue)?.let { issue.id to it }
+        }.toMap()
+    }
     val selected = InkShelf2GuideReadingSelection.issuesForMode(all, essential)
     val visibleIssues = if (hideRead) selected.filterNot { it.id.toString() in readIds } else selected
     // Retain the full reading order for resume, progress and downloads.
@@ -714,7 +721,7 @@ private fun InkShelf2GuideDetails(
     val essentialIssues = InkShelf2GuideReadingSelection.issuesForMode(all, true)
     val unreadIssues = selected.filter { it.id.toString() !in readIds }
     fun eligibleIssues(issues: List<InkShelf2GuideIssue>) =
-        issues.filter { !it.sourceUnavailable && offline[it.id]?.canQueue == true }
+        issues.filter { !it.sourceUnavailable && it.id !in collectionSelections && offline[it.id]?.canQueue == true }
     if (downloadChoices) {
         AlertDialog(
             onDismissRequest = { downloadChoices = false },
@@ -873,7 +880,7 @@ private fun InkShelf2GuideDetails(
                 if (progressReady && nextIssue != null) {
                     Text(
                         (if (finished) "Read again: " else if (nextIssue.id in progress.partialIds) "Resume: " else "Next: ") +
-                            nextIssue.displayName,
+                            (collectionSelections[nextIssue.id]?.displayName ?: nextIssue.displayName),
                         color = InkShelf2Colors.Text, fontSize = 12.sp, lineHeight = 17.sp,
                     )
                 }
@@ -920,6 +927,7 @@ private fun InkShelf2GuideDetails(
         } else {
             items(displayedIssues, key = { it.id }) { issue ->
                 val checked = issue.id.toString() in readIds
+                val collection = collectionSelections[issue.id]
                 Row(
                     modifier = Modifier.fillMaxWidth()
                         .padding(horizontal = 16.dp)
@@ -933,14 +941,24 @@ private fun InkShelf2GuideDetails(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    InkShelf2GuideIssueArtwork(
-                        issue, progress.issues[issue.id]?.coverUrl?.takeIf { it.startsWith("file:") }
-                            ?: localArtwork[issue.id]?.takeIf { it.startsWith("file:") }
-                            ?: progress.issues[issue.id]?.coverUrl ?: localArtwork[issue.id], checked,
-                        batch = InkShelf2GuidesData.issueArtworkKey(issue)?.seriesKey in multiIssueSeries,
-                        allowArtwork = !spoilerSafe || checked,
-                        allowLookup = issue.id in artworkCheckedIds && progressReady,
-                    )
+                    if (collection != null) {
+                        InkShelf2IssueArtworkFrame(
+                            imageUrl = if (!spoilerSafe || checked) collection.coverUrl else null,
+                            title = collection.displayName,
+                            fallbackLabel = "OMNIBUS",
+                            read = checked,
+                            modifier = Modifier.size(52.dp, 78.dp),
+                        )
+                    } else {
+                        InkShelf2GuideIssueArtwork(
+                            issue, progress.issues[issue.id]?.coverUrl?.takeIf { it.startsWith("file:") }
+                                ?: localArtwork[issue.id]?.takeIf { it.startsWith("file:") }
+                                ?: progress.issues[issue.id]?.coverUrl ?: localArtwork[issue.id], checked,
+                            batch = InkShelf2GuidesData.issueArtworkKey(issue)?.seriesKey in multiIssueSeries,
+                            allowArtwork = !spoilerSafe || checked,
+                            allowLookup = issue.id in artworkCheckedIds && progressReady,
+                        )
+                    }
                     Icon(
                         Icons.Outlined.CheckCircleOutline,
                         contentDescription = if (checked) "Mark unread in guide" else "Mark read in guide",
@@ -951,16 +969,22 @@ private fun InkShelf2GuideDetails(
                         },
                     )
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(issue.displayName, color = InkShelf2Colors.Text,
+                        Text(collection?.displayName ?: issue.displayName, color = InkShelf2Colors.Text,
                             fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
                             maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text("STEP " + issue.position +
                             " · " + (if (issue.isEssential) "ESSENTIAL" else if (all.none { it.isEssential }) "ISSUE" else "TIE-IN") +
                             (if (checked) " · READ" else if (issue.id in progress.partialIds) " · IN PROGRESS" else ""),
                             color = InkShelf2Colors.Muted, fontSize = 10.sp)
+                        if (collection != null) ArcSelectedCollectionInfo(issue, enabled = !currentlyOpening && !resetting) {
+                            ArcGuideCollections.restoreOriginal(context, collectionScope, issue)
+                        }
                     }
                     val state = offline[issue.id]
-                    if (issue.sourceUnavailable) {
+                    if (collection != null) {
+                        // The full collection can be downloaded from its normal
+                        // details page, never queued as one numbered event issue.
+                    } else if (issue.sourceUnavailable) {
                         Text(arcUiLabel("UNAVAILABLE"), color = InkShelf2Colors.Muted, fontSize = 10.sp)
                     } else {
                         IconButton(

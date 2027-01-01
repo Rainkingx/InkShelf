@@ -565,6 +565,10 @@
     <string name="arc_l10n_home_preview_news_loading">Ricerca delle ultime notizie sui fumetti…</string>
     <string name="arc_l10n_home_preview_news_empty">Le notizie sui fumetti non sono disponibili. Apri Il Battito per riprovare.</string>
     <string name="arc_l10n_collection_available">Edizione raccolta disponibile</string>
-    <string name="arc_l10n_collection_explanation">Non è stato possibile aprire il numero originale, ma questa raccolta verificata contiene %1$s. Aprire la raccolta non segnerà il numero originale come letto.</string>
+    <string name="arc_l10n_collection_explanation">Questa raccolta verificata contiene %1$s. Sceglila per usare il titolo e la copertina nella guida. Il numero originale non sarà segnato come letto.</string>
     <string name="arc_l10n_open_omnibus">Apri omnibus</string>
+    <string name="arc_l10n_use_collected_edition">Usa questa edizione</string>
+    <string name="arc_l10n_collected_edition">Edizione raccolta</string>
+    <string name="arc_l10n_restore_original">Ripristina originale</string>
+    <string name="arc_l10n_saved_collection_unavailable">La raccolta salvata non è disponibile nelle fonti attive. Ripristina il numero originale o attiva la fonte.</string>
 </resources>

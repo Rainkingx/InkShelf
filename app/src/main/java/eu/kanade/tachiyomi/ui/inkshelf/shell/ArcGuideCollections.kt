@@ -1,6 +1,12 @@
 package eu.kanade.tachiyomi.ui.inkshelf.shell
 
 import android.content.Context
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -11,6 +17,9 @@ import eu.kanade.tachiyomi.data.database.models.Manga
 import eu.kanade.tachiyomi.source.CatalogueSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import org.json.JSONObject
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -72,9 +81,99 @@ internal object ArcGuideCollections {
         label.trim().removePrefix("#").trim().lowercase(java.util.Locale.ROOT) in
             setOf("omnibus", "full", "full book", "complete", "complete edition", "tpb", "hardcover")
 
-    data class Offer(val issue: InkShelf2GuideIssue, val edition: Edition, val manga: Manga, val sourceName: String)
+    data class Offer(val issue: InkShelf2GuideIssue, val edition: Edition, val manga: Manga, val sourceName: String,
+        val coverUrl: String? = manga.thumbnail_url)
 
     private const val PREFS = "arc_verified_collection_editions_v1"
+    private const val CHOICES = "arc_guide_collection_choices_v1"
+    private val changes = MutableStateFlow(0L)
+    val revision = changes.asStateFlow()
+
+    fun characterScope(characterId: String) = "character:" + characterId
+    fun eventScope(guideId: Int) = "event:" + guideId
+
+    // Include original identity as well as slot ID, so an edited event never
+    // inherits the previous issue's selection merely because the ID is reused.
+    internal fun choiceKey(scope: String, issue: InkShelf2GuideIssue): String =
+        scope + "|" + issue.id + "|" + issue.series.trim().lowercase(java.util.Locale.ROOT) +
+            "|" + (issue.yearBegan ?: InkShelf2GuideAutoMatch.year(issue.series)) + "|" + issue.number
+
+    data class Selection(
+        val edition: Edition,
+        val sourceId: Long,
+        val url: String,
+        val title: String,
+        val coverUrl: String?,
+    ) {
+        val displayName: String get() = edition.title + " (" + edition.year + ")"
+        fun matches(issue: InkShelf2GuideIssue): Boolean =
+            edition.includes(issue) && edition.matches(title) && url.isNotBlank()
+    }
+
+    fun selected(context: Context, scope: String, issue: InkShelf2GuideIssue): Selection? {
+        val raw = context.applicationContext.getSharedPreferences(CHOICES, Context.MODE_PRIVATE)
+            .getString(choiceKey(scope, issue), null) ?: return null
+        return runCatching {
+            val json = JSONObject(raw)
+            val edition = knownFor(issue).firstOrNull { it.id == json.optString("edition") } ?: return null
+            Selection(edition, json.getLong("source"), json.getString("url"),
+                json.getString("title"), json.optString("cover").takeIf { it.isNotBlank() && it != "null" })
+                .takeIf { it.matches(issue) }
+        }.getOrNull()
+    }
+
+    /** Only called after the reader explicitly chooses the offered edition. */
+    fun rememberSelection(context: Context, scope: String, offer: Offer) {
+        val manga = offer.manga
+        val choice = Selection(offer.edition, manga.source, manga.url, manga.title, offer.coverUrl)
+        if (!choice.matches(offer.issue)) return
+        val value = JSONObject().put("edition", choice.edition.id).put("source", choice.sourceId)
+            .put("url", choice.url).put("title", choice.title).put("cover", choice.coverUrl.orEmpty())
+        context.applicationContext.getSharedPreferences(CHOICES, Context.MODE_PRIVATE)
+            .edit().putString(choiceKey(scope, offer.issue), value.toString()).apply()
+        changes.value += 1
+    }
+
+    fun restoreOriginal(context: Context, scope: String, issue: InkShelf2GuideIssue) {
+        context.applicationContext.getSharedPreferences(CHOICES, Context.MODE_PRIVATE)
+            .edit().remove(choiceKey(scope, issue)).apply()
+        // A deliberate restore retries the original rather than the recent miss.
+        val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val prefix = "original-miss:" + InkShelf2GuideAutoMatch.key(issue.series) + ":" +
+            (issue.yearBegan ?: InkShelf2GuideAutoMatch.year(issue.series)) + ":" + issue.number + ":"
+        val edit = prefs.edit()
+        prefs.all.keys.filter { it.startsWith(prefix) }.forEach { edit.remove(it) }
+        edit.apply()
+        changes.value += 1
+    }
+
+    /** Reopen only the explicitly chosen source/edition; do not silently select another source. */
+    suspend fun openSelection(
+        engine: InkShelf2SourcesEngine,
+        sources: List<CatalogueSource>,
+        issue: InkShelf2GuideIssue,
+        selection: Selection,
+    ): Manga? = withContext(Dispatchers.IO) {
+        if (!selection.matches(issue) || sources.none { it.id == selection.sourceId }) return@withContext null
+        try {
+            withTimeoutOrNull(12_000L) {
+                val manga = Manga.create(selection.url, selection.title, selection.sourceId).apply {
+                    thumbnail_url = selection.coverUrl
+                }
+                val (actual, chapters) = engine.ensureIssues(manga)
+                actual.takeIf {
+                    it.id != null && it.source == selection.sourceId && it.url == selection.url &&
+                        selection.edition.matches(it.title) &&
+                        chapters.count { chapter -> chapter.id != null && fullCollectionLabel(chapter.name) } == 1
+                }
+            }
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            null
+        }
+    }
+
 
     /**
      * Only invoked after exact issue resolution fails, and only for known collections.
@@ -114,7 +213,7 @@ internal object ArcGuideCollections {
                             if (actual.source != source.id || !edition.matches(actual.title) ||
                                 actual.id == null || chapters.count { it.id != null && fullCollectionLabel(it.name) } != 1
                             ) return@withTimeoutOrNull null
-                            Offer(issue, edition, actual, source.name)
+                            Offer(issue, edition, actual, source.name, actual.thumbnail_url ?: candidate.thumbnail_url)
                         }
                     } catch (cancel: CancellationException) {
                         throw cancel
@@ -172,10 +271,20 @@ internal fun ArcGuideCollectionDialog(
             )
         },
         confirmButton = {
-            TextButton(onClick = onOpen) { Text(stringResource(R.string.arc_l10n_open_omnibus)) }
+            TextButton(onClick = onOpen) { Text(stringResource(R.string.arc_l10n_use_collected_edition)) }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(arcUiLabel("Close")) }
         },
     )
+}
+
+/** The original slot remains visible and restorable; its reading state is unchanged. */
+@Composable
+internal fun ArcSelectedCollectionInfo(issue: InkShelf2GuideIssue, enabled: Boolean = true, onRestore: () -> Unit) {
+    Text(stringResource(R.string.arc_l10n_collected_edition) + " · " + issue.displayName,
+        color = InkShelf2Colors.Muted, fontSize = 11.sp)
+    Text(stringResource(R.string.arc_l10n_restore_original),
+        modifier = Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onRestore).padding(vertical = 5.dp),
+        color = InkShelf2Colors.AccentLight, fontSize = 12.sp)
 }

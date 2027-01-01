@@ -567,6 +567,10 @@
     <string name="arc_l10n_home_preview_news_loading">Finding the latest comic-book news…</string>
     <string name="arc_l10n_home_preview_news_empty">Comic-book news is unavailable right now. Open The Pulse to try again.</string>
     <string name="arc_l10n_collection_available">Collected edition available</string>
-    <string name="arc_l10n_collection_explanation">The original issue could not be opened, but this verified collection contains %1$s. Opening the collection will not mark the original issue as read.</string>
+    <string name="arc_l10n_collection_explanation">This verified collection contains %1$s. Choose it to use its title and artwork in this guide. The original issue will not be marked as read.</string>
     <string name="arc_l10n_open_omnibus">Open omnibus</string>
+    <string name="arc_l10n_use_collected_edition">Use this edition</string>
+    <string name="arc_l10n_collected_edition">Collected edition</string>
+    <string name="arc_l10n_restore_original">Restore original</string>
+    <string name="arc_l10n_saved_collection_unavailable">This saved collection is unavailable in your enabled sources. Restore the original or enable its source.</string>
 </resources>
