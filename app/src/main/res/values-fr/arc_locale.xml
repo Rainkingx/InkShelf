@@ -556,4 +556,12 @@
     <string name="arc_l10n_home_scan">Scanner</string>
     <string name="arc_l10n_home_videos">Vidéos</string>
     <string name="arc_l10n_home_releases">Sorties</string>
+    <string name="arc_l10n_home_preview_scan_comic">Scanner BD</string>
+    <string name="arc_l10n_home_preview_news_subtitle">Actualités et critiques de BD</string>
+    <string name="arc_l10n_home_preview_video_subtitle">Vidéos et analyses de BD</string>
+    <string name="arc_l10n_home_preview_video_empty">Explorez les vidéos de BD dans Au-delà des cases.</string>
+    <string name="arc_l10n_home_preview_all_news">Toutes les actualités</string>
+    <string name="arc_l10n_home_preview_all_videos">Toutes les vidéos</string>
+    <string name="arc_l10n_home_preview_news_loading">Recherche des dernières actualités BD…</string>
+    <string name="arc_l10n_home_preview_news_empty">Les actualités BD sont indisponibles. Ouvrez Le Pouls pour réessayer.</string>
 </resources>

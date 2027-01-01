@@ -556,4 +556,12 @@
     <string name="arc_l10n_home_scan">Escanear</string>
     <string name="arc_l10n_home_videos">Vídeos</string>
     <string name="arc_l10n_home_releases">Lançamentos</string>
+    <string name="arc_l10n_home_preview_scan_comic">Escanear HQ</string>
+    <string name="arc_l10n_home_preview_news_subtitle">Notícias e resenhas de HQs</string>
+    <string name="arc_l10n_home_preview_video_subtitle">Vídeos e análises de histórias em quadrinhos</string>
+    <string name="arc_l10n_home_preview_video_empty">Explore os vídeos de HQs em Além dos Quadros.</string>
+    <string name="arc_l10n_home_preview_all_news">Ver todas as notícias</string>
+    <string name="arc_l10n_home_preview_all_videos">Ver todos os vídeos</string>
+    <string name="arc_l10n_home_preview_news_loading">Buscando as últimas notícias de HQs…</string>
+    <string name="arc_l10n_home_preview_news_empty">As notícias de HQs estão indisponíveis. Abra O Pulso para tentar novamente.</string>
 </resources>
