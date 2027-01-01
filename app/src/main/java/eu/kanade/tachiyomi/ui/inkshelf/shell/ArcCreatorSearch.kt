@@ -21,6 +21,19 @@ internal fun arcCreatorEdition(pick: InkShelf2Spotlight.Series, title: String): 
 private fun arcCreatorPicks(creator: InkShelf2Spotlight.Event): List<InkShelf2Spotlight.Series> =
     creator.series.distinctBy { InkShelf2GuideEdition.titleKey(it.title) to it.year }.take(6)
 
+/** Only show a source hit if it has a credible link to the named creator.
+ * Some extensions return their newest books for a query they do not support.
+ * Do not treat that fallback as a creator bibliography.
+ */
+internal fun arcCreatorRelated(creator: InkShelf2Spotlight.Event, result: InkShelf2SourcesEngine.SourceResult): Boolean {
+    val comic = result.manga
+    if (arcCreatorPicks(creator).any { arcCreatorEdition(it, comic.title) }) return true
+    if (listOfNotNull(comic.author, comic.artist).any { arcSearchMatch(creator.title, it) >= 60 }) return true
+    // A named creator collection is relevant, including possessives returned without punctuation.
+    return arcSearchMatch(creator.title, comic.title) >= 60 ||
+        arcSearchMatch(creator.title + "s", comic.title) >= 60
+}
+
 internal fun arcCreatorRankedSeries(
     creator: InkShelf2Spotlight.Event,
     direct: List<InkShelf2SourcesEngine.SourceResult>,
@@ -31,8 +44,8 @@ internal fun arcCreatorRankedSeries(
         pool.firstOrNull { InkShelf2Spotlight.edition(pick, it.manga.title) == InkShelf2Spotlight.Edition.VERIFIED }
             ?: pool.firstOrNull { arcCreatorEdition(pick, it.manga.title) }
     }
-    // Keep all genuine direct search matches; one best edition per curated entry first.
-    return (promoted + direct).distinctBy { it.manga.source to it.manga.url }
+    // Keep the landmark editions first and only retain genuinely related direct hits.
+    return (promoted + direct.filter { arcCreatorRelated(creator, it) }).distinctBy { it.manga.source to it.manga.url }
 }
 
 /** At most six title lookups, two at a time, using installed sources only.

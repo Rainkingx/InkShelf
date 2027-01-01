@@ -465,9 +465,10 @@ internal fun InkShelf2DiscoverScreen(
                 return@LaunchedEffect
             }
             val previous = found ?: return@LaunchedEffect
-            val combined = (previous.results + next.comics.map {
-                InkShelf2SourcesEngine.SourceResult(it, source.name)
-            }).distinctBy { "${it.manga.source}:${it.manga.url}" }
+            val nextResults = next.comics.map { InkShelf2SourcesEngine.SourceResult(it, source.name) }
+            val creator = if (guideIssueTarget == null) arcCreatorForSearch(currentQuery) else null
+            val relevant = if (creator == null) nextResults else nextResults.filter { arcCreatorRelated(creator, it) }
+            val combined = (previous.results + relevant).distinctBy { "${it.manga.source}:${it.manga.url}" }
             found = previous.copy(results = combined)
             morePages = if (next.hasMore && combined.size > previous.results.size) {
                 morePages + (id to (page + 1))
@@ -823,8 +824,10 @@ internal fun InkShelf2DiscoverScreen(
                 }
             }
             val waiting = term.length >= 2 && (searching || activeQuery != term)
-            val pageable = sources.filter { it.id in morePages && (sourceFilter == null || it.id == sourceFilter) }
-                .sortedByDescending { it.name.contains("batcave", ignoreCase = true) }
+            val pageable = sources.filter { source ->
+                source.id in morePages && (sourceFilter == null || source.id == sourceFilter) &&
+                    (searchCreator == null || series.any { it.manga.source == source.id && arcCreatorRelated(searchCreator, it) })
+            }.sortedByDescending { it.name.contains("batcave", ignoreCase = true) }
             val matchingSeries = unifiedSeries.filter { result ->
                 (sourceFilter == null || result.manga.source == sourceFilter) &&
                     (yearFilter == null || InkShelf2GuideEdition.year(result.manga.title) == yearFilter)

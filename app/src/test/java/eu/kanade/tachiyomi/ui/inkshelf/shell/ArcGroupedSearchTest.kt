@@ -21,7 +21,7 @@ class ArcGroupedSearchTest {
     }
 
     @Test
-    fun creatorSearchPromotesLandmarksAndKeepsOrdinaryResults() {
+    fun creatorSearchPromotesLandmarksAndRejectsUnrelatedSourceFallbacks() {
         fun result(url: String, title: String) = InkShelf2SourcesEngine.SourceResult(
             eu.kanade.tachiyomi.data.database.models.Manga.create(url, title, 1L), "Source",
         )
@@ -32,8 +32,14 @@ class ArcGroupedSearchTest {
         val dkr = result("/dkr", "Batman: The Dark Knight (1986)")
         val bornAgain = result("/born", "Daredevil: Born Again (1987)")
         val yearOne = result("/year", "Batman: Year One (1988)")
-        val direct = listOf(random, wrongYear, yearless, bornAgain)
-        assertEquals(listOf(dkr, bornAgain, yearOne, random, wrongYear, yearless),
+        val unrelated = listOf(
+            result("/red", "Red: Victoria Special"),
+            result("/strings", "47 Strings"),
+            result("/soppy", "Soppy: A Love Story"),
+        )
+        val credited = result("/credit", "Wolverine (1982)").also { it.manga.author = "Chris Claremont, Frank Miller" }
+        val direct = listOf(random, wrongYear, yearless, bornAgain, credited) + unrelated
+        assertEquals(listOf(dkr, bornAgain, yearOne, random, credited),
             arcCreatorRankedSeries(miller, direct, listOf(dkr, yearOne, bornAgain)))
         assertEquals(false, arcCreatorEdition(miller.series.first(), wrongYear.manga.title))
         assertEquals(false, arcCreatorEdition(miller.series[2], yearless.manga.title))
@@ -42,7 +48,9 @@ class ArcGroupedSearchTest {
         val ff = result("/ff", "Fantastic Four (1961-1996)")
         val gods = result("/gods", "New Gods (1971-1972)")
         val newerFF = result("/ffnew", "Fantastic Four (2022)")
-        assertEquals(listOf(ff, gods, newerFF), arcCreatorRankedSeries(kirby, listOf(newerFF), listOf(gods, ff)))
+        val namedCollection = result("/kirby", "Jack Kirbys Galactic Bounty")
+        assertEquals(listOf(ff, gods, namedCollection), arcCreatorRankedSeries(kirby,
+            listOf(newerFF, namedCollection) + unrelated, listOf(gods, ff)))
 
         val moore = requireNotNull(arcCreatorForSearch("Alan Moore"))
         val watchmen = result("/watchmen", "Watchmen (1986-1987)")
