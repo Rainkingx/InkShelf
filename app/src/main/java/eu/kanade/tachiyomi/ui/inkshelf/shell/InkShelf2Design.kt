@@ -370,7 +370,7 @@ internal fun InkShelf2SectionHeading(
 @Composable
 internal fun InkShelf2EmptyShelf(message: String) {
     Text(
-        text = message,
+        text = arcUiLabel(message),
         color = InkShelf2Colors.Muted,
         fontSize = 13.sp,
         modifier = Modifier.padding(horizontal = InkShelf2Metrics.PageGutter, vertical = 14.dp),
@@ -399,10 +399,10 @@ internal fun InkShelf2RetryCard(
             Icon(Icons.Outlined.Info, contentDescription = null,
                 tint = InkShelf2Colors.AccentLight, modifier = Modifier.size(19.dp))
             Spacer(Modifier.width(8.dp))
-            Text(title, color = InkShelf2Colors.Text, fontSize = 15.sp,
+            Text(arcUiLabel(title), color = InkShelf2Colors.Text, fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold)
         }
-        Text(message, color = InkShelf2Colors.Muted, fontSize = 12.sp, lineHeight = 17.sp)
+        Text(arcUiLabel(message), color = InkShelf2Colors.Muted, fontSize = 12.sp, lineHeight = 17.sp)
         InkShelf2ActionButton(
             label = actionLabel,
             onClick = onRetry,

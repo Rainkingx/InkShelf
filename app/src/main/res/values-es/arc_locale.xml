@@ -432,4 +432,76 @@
     <string name="arc_l10n_txt_reset_event_warning" formatted="false">Restablece todo el evento, no solo el modo de lectura seleccionado. Los números vinculados se marcarán como no leídos y empezarán en la primera página. También cambia el progreso compartido de la biblioteca. Se conservan descargas y marcadores. Los capítulos con varios números agrupados no se restablecen.</string>
     <string name="arc_l10n_txt_download_event_warning" formatted="false">Solo se ponen en cola números vinculados que se pueden descargar. Abre primero un número no vinculado para asociarlo a una fuente disponible. Se omiten los números ya descargados o en cola.</string>
     <string name="arc_l10n_txt_development_build" formatted="false">Versión de desarrollo</string>
+
+    <string name="arc_l10n_featured_event_9c13d5" formatted="false">EVENTO DESTACADO</string>
+    <string name="arc_l10n_resume_event_2414bc" formatted="false">Continuar evento</string>
+    <string name="arc_l10n_open_event_858d8b" formatted="false">Abrir evento</string>
+    <string name="arc_l10n_marvel_crossover_reading_order_33ebe6" formatted="false">Orden de lectura de Marvel</string>
+    <string name="arc_l10n_dc_crossover_reading_order_a14115" formatted="false">Orden de lectura de DC</string>
+    <string name="arc_l10n_crossovers_and_story_arcs_in_the_right_orde_0de938" formatted="false">Cruces y arcos en orden de lectura</string>
+    <string name="arc_l10n_my_events_6b1e78" formatted="false">Mis eventos</string>
+    <string name="arc_l10n_started_faa9e7" formatted="false">Iniciados</string>
+    <string name="arc_l10n_new_6403f2" formatted="false">Nuevos</string>
+    <string name="arc_l10n_character_close_up_29bd5d" formatted="false">PERSONAJE DESTACADO</string>
+    <string name="arc_l10n_explore_character_1f8576" formatted="false">Ver personaje</string>
+    <string name="arc_l10n_explore_their_story_37821a" formatted="false">Explora su historia</string>
+    <string name="arc_l10n_creator_spotlight_45a76a" formatted="false">CREADOR DESTACADO</string>
+    <string name="arc_l10n_explore_their_work_5c7356" formatted="false">Ver sus obras</string>
+    <string name="arc_l10n_themed_reads_9be23a" formatted="false">LECTURAS TEMÁTICAS</string>
+    <string name="arc_l10n_explore_collection_5b3f74" formatted="false">Ver colección</string>
+    <string name="arc_l10n_current_run_b16813" formatted="false">SERIE ACTUAL</string>
+    <string name="arc_l10n_recently_updated_new_this_week_875124" formatted="false">Actualizada esta semana</string>
+    <string name="arc_l10n_view_comic_b15b42" formatted="false">Ver cómic</string>
+    <string name="arc_l10n_christmas_comics_44d8ed" formatted="false">CÓMICS NAVIDEÑOS</string>
+    <string name="arc_l10n_see_christmas_picks_703f91" formatted="false">Ver selección</string>
+    <string name="arc_l10n_preview_next_spotlight_3ef19a" formatted="false">Siguiente destacado</string>
+    <string name="arc_l10n_preview_rotation_f0718a" formatted="false">Ver rotación</string>
+    <string name="arc_l10n_return_to_today_eecab7" formatted="false">Volver a hoy</string>
+    <string name="arc_l10n_character_spotlight_d4e958" formatted="false">Personajes destacados</string>
+    <string name="arc_l10n_issue_73781a" formatted="false">Núm.</string>
+    <string name="arc_l10n_completed_filter_9ed325" formatted="false">Leídos</string>
+    <string name="arc_l10n_shelf_view_125077" formatted="false">Vista de estantería</string>
+    <string name="arc_l10n_timeline_view_641aaf" formatted="false">Cronología</string>
+    <string name="arc_l10n_the_picks_d68b11" formatted="false">LA SELECCIÓN</string>
+    <string name="arc_l10n_themed_picks_rotate_daily_when_more_matchin_2ca4d7" formatted="false">La selección temática cambia cada día según los cómics disponibles.</string>
+    <string name="arc_l10n_no_verified_comics_are_available_for_this_d_10c74a" formatted="false">Todavía no hay cómics verificados para el tema de hoy.</string>
+    <string name="arc_l10n_view_comic_and_issues_aff48c" formatted="false">Ver cómic y números</string>
+    <string name="arc_l10n_why_this_093abf" formatted="false">POR QUÉ</string>
+    <string name="arc_l10n_darkness_awaits_320c8a" formatted="false">LA OSCURIDAD TE ESPERA</string>
+    <string name="arc_l10n_beyond_the_stars_c679a0" formatted="false">MÁS ALLÁ DE LAS ESTRELLAS</string>
+    <string name="arc_l10n_secrets_and_lies_8ec869" formatted="false">SECRETOS Y MENTIRAS</string>
+    <string name="arc_l10n_worlds_beyond_our_own_727a28" formatted="false">OTROS MUNDOS</string>
+    <string name="arc_l10n_magic_and_myth_fb3b37" formatted="false">MAGIA Y MITO</string>
+    <string name="arc_l10n_stories_without_limits_78a6bf" formatted="false">HISTORIAS SIN LÍMITES</string>
+    <string name="arc_l10n_mutant_landmarks_af1427" formatted="false">HITOS MUTANTES</string>
+    <string name="arc_l10n_the_dark_knight_and_beyond_f17951" formatted="false">EL CABALLERO OSCURO Y MÁS</string>
+    <string name="arc_l10n_the_king_of_comics_405264" formatted="false">EL REY DEL CÓMIC</string>
+    <string name="arc_l10n_beyond_the_superhero_5cff4e" formatted="false">MÁS ALLÁ DEL SUPERHÉROE</string>
+    <string name="arc_l10n_the_mutant_legacy_680abc" formatted="false">EL LEGADO MUTANTE</string>
+    <string name="arc_l10n_horror_cf80dc" formatted="false">Terror</string>
+    <string name="arc_l10n_cosmic_epics_5371c4" formatted="false">Épicas cósmicas</string>
+    <string name="arc_l10n_mystery_crime_c4fead" formatted="false">Misterio y crimen</string>
+    <string name="arc_l10n_sci_fi_a02c8e" formatted="false">Ciencia ficción</string>
+    <string name="arc_l10n_fantasy_b5f159" formatted="false">Fantasía</string>
+    <string name="arc_l10n_indie_spotlight_d5ff9a" formatted="false">Cómic independiente</string>
+    <string name="arc_l10n_x_men_essentials_7fff4f" formatted="false">Imprescindibles de X-Men</string>
+    <string name="arc_l10n_automatic_from_progress_dc4821" formatted="false">Automático (según progreso)</string>
+    <string name="arc_l10n_finding_today_s_spotlight_e3a580" formatted="false">Buscando el destacado de hoy…</string>
+    <string name="arc_l10n_today_s_spotlight_will_appear_when_a_comic__7fd5e1" formatted="false">El destacado de hoy aparecerá cuando haya un cómic disponible.</string>
+    <string name="arc_l10n_get_ready_to_read_c2382d" formatted="false">Prepárate para leer</string>
+    <string name="arc_l10n_enable_a_comic_source_to_find_readable_comi_376a19" formatted="false">Activa una fuente de cómics para encontrar lecturas.</string>
+    <string name="arc_l10n_get_ready_to_discover_comics_75c850" formatted="false">Prepárate para descubrir cómics</string>
+    <string name="arc_l10n_arc_needs_an_enabled_comic_source_to_find_r_e20244" formatted="false">ARC necesita una fuente activa para encontrar cómics y recomendarte lecturas.</string>
+    <string name="arc_l10n_set_up_sources_0d5b08" formatted="false">Configurar fuentes</string>
+    <string name="arc_l10n_search_for_a_comic_title_character_or_event_e5fe1d" formatted="false">Busca un cómic, personaje o evento.</string>
+    <string name="arc_l10n_change_reading_status_8b8b14" formatted="false">Cambiar estado de lectura</string>
+    <string name="arc_l10n_not_started_db2c45" formatted="false">Sin empezar</string>
+    <string name="arc_l10n_new_issues_79760f" formatted="false">Nuevos números</string>
+    <string name="arc_l10n_fmt_daily_picks_one">%1$d lectura seleccionada para ti</string>
+    <string name="arc_l10n_fmt_daily_picks_many">%1$d lecturas seleccionadas para ti</string>
+    <string name="arc_l10n_fmt_picks_one">%1$d cómic seleccionado</string>
+    <string name="arc_l10n_fmt_picks_many">%1$d cómics seleccionados</string>
+    <string name="arc_l10n_fmt_festive_reads">%1$d lecturas festivas</string>
+    <string name="arc_l10n_fmt_series_percent">Serie %1$d%%</string>
+    <string name="arc_l10n_fmt_cached_issues">%1$d de %2$d números leídos</string>
 </resources>

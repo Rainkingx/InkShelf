@@ -55,7 +55,7 @@ internal fun ArcReadingStatusDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(ArcChangeReadingStatusLabel) },
+        title = { Text(arcUiLabel(ArcChangeReadingStatusLabel)) },
         text = {
             Column {
                 Text(comicTitle, color = InkShelf2Colors.Muted)
@@ -63,10 +63,10 @@ internal fun ArcReadingStatusDialog(
                     TextButton(
                         modifier = Modifier.fillMaxWidth(),
                         onClick = { onSelect(choice) },
-                    ) { Text(choice.label) }
+                    ) { Text(arcUiLabel(choice.label)) }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(arcUiLabel("Cancel")) } },
     )
 }

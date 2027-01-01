@@ -103,7 +103,7 @@ internal fun InkShelf2DailyPicksScreen(
                     InkShelf2ComicTitle(day.title)
                     Spacer(Modifier.height(7.dp))
                     Text(
-                        "${comics.size} comic${if (comics.size == 1) "" else "s"} selected",
+                        arcUiFormat(if (comics.size == 1) eu.kanade.tachiyomi.R.string.arc_l10n_fmt_picks_one else eu.kanade.tachiyomi.R.string.arc_l10n_fmt_picks_many, comics.size),
                         color = Color.White,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -115,7 +115,7 @@ internal fun InkShelf2DailyPicksScreen(
         item(key = "intro") {
             Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                 Text(
-                    "THE PICKS",
+                    arcUiLabel("THE PICKS"),
                     color = InkShelf2Colors.AccentLight,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
@@ -123,7 +123,7 @@ internal fun InkShelf2DailyPicksScreen(
                 )
                 Spacer(Modifier.height(3.dp))
                 Text(
-                    "Themed picks rotate daily when more matching comics are available.",
+                    arcUiLabel("Themed picks rotate daily when more matching comics are available."),
                     color = InkShelf2Colors.Muted,
                     fontSize = 12.sp,
                 )
@@ -186,7 +186,7 @@ internal fun InkShelf2DailyPicksScreen(
                     if (!reason.isNullOrBlank()) {
                         Spacer(Modifier.height(7.dp))
                         Text(
-                            "WHY THIS • $reason",
+                            "${arcUiLabel("WHY THIS")} • $reason",
                             color = InkShelf2Colors.AccentLight,
                             fontSize = 10.sp,
                             lineHeight = 13.sp,
@@ -196,7 +196,7 @@ internal fun InkShelf2DailyPicksScreen(
                     }
                     Spacer(Modifier.height(9.dp))
                     Text(
-                        "View comic and issues",
+                        arcUiLabel("View comic and issues"),
                         color = InkShelf2Colors.AccentLight,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,

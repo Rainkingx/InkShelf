@@ -432,4 +432,76 @@
     <string name="arc_l10n_txt_reset_event_warning" formatted="false">Reset the complete event, not just the selected reading mode. Matched issues become unread and restart on page one. This also affects shared Library progress. Downloads and bookmarks are kept. Grouped multi-issue chapters are not reset.</string>
     <string name="arc_l10n_txt_download_event_warning" formatted="false">Only already matched, downloadable issues are queued. Open an unmatched issue first to link it to an available source. Existing offline or queued issues are skipped.</string>
     <string name="arc_l10n_txt_development_build" formatted="false">Development build</string>
+
+    <string name="arc_l10n_featured_event_9c13d5" formatted="false">FEATURED EVENT</string>
+    <string name="arc_l10n_resume_event_2414bc" formatted="false">Resume Event</string>
+    <string name="arc_l10n_open_event_858d8b" formatted="false">Open Event</string>
+    <string name="arc_l10n_marvel_crossover_reading_order_33ebe6" formatted="false">Marvel crossover reading order</string>
+    <string name="arc_l10n_dc_crossover_reading_order_a14115" formatted="false">DC crossover reading order</string>
+    <string name="arc_l10n_crossovers_and_story_arcs_in_the_right_orde_0de938" formatted="false">Crossovers and story arcs in the right order</string>
+    <string name="arc_l10n_my_events_6b1e78" formatted="false">My Events</string>
+    <string name="arc_l10n_started_faa9e7" formatted="false">Started</string>
+    <string name="arc_l10n_new_6403f2" formatted="false">New</string>
+    <string name="arc_l10n_character_close_up_29bd5d" formatted="false">CHARACTER CLOSE-UP</string>
+    <string name="arc_l10n_explore_character_1f8576" formatted="false">Explore Character</string>
+    <string name="arc_l10n_explore_their_story_37821a" formatted="false">Explore their story</string>
+    <string name="arc_l10n_creator_spotlight_45a76a" formatted="false">CREATOR SPOTLIGHT</string>
+    <string name="arc_l10n_explore_their_work_5c7356" formatted="false">Explore their work</string>
+    <string name="arc_l10n_themed_reads_9be23a" formatted="false">THEMED READS</string>
+    <string name="arc_l10n_explore_collection_5b3f74" formatted="false">Explore Collection</string>
+    <string name="arc_l10n_current_run_b16813" formatted="false">CURRENT RUN</string>
+    <string name="arc_l10n_recently_updated_new_this_week_875124" formatted="false">Recently updated · New This Week</string>
+    <string name="arc_l10n_view_comic_b15b42" formatted="false">View Comic</string>
+    <string name="arc_l10n_christmas_comics_44d8ed" formatted="false">CHRISTMAS COMICS</string>
+    <string name="arc_l10n_see_christmas_picks_703f91" formatted="false">See Christmas picks</string>
+    <string name="arc_l10n_preview_next_spotlight_3ef19a" formatted="false">Preview next spotlight</string>
+    <string name="arc_l10n_preview_rotation_f0718a" formatted="false">Preview rotation</string>
+    <string name="arc_l10n_return_to_today_eecab7" formatted="false">Return to today</string>
+    <string name="arc_l10n_character_spotlight_d4e958" formatted="false">Character Spotlight</string>
+    <string name="arc_l10n_issue_73781a" formatted="false">Issue</string>
+    <string name="arc_l10n_completed_filter_9ed325" formatted="false">Completed</string>
+    <string name="arc_l10n_shelf_view_125077" formatted="false">Shelf view</string>
+    <string name="arc_l10n_timeline_view_641aaf" formatted="false">Timeline view</string>
+    <string name="arc_l10n_the_picks_d68b11" formatted="false">THE PICKS</string>
+    <string name="arc_l10n_themed_picks_rotate_daily_when_more_matchin_2ca4d7" formatted="false">Themed picks rotate daily when more matching comics are available.</string>
+    <string name="arc_l10n_no_verified_comics_are_available_for_this_d_10c74a" formatted="false">No verified comics are available for this day\'s theme yet.</string>
+    <string name="arc_l10n_view_comic_and_issues_aff48c" formatted="false">View comic and issues</string>
+    <string name="arc_l10n_why_this_093abf" formatted="false">WHY THIS</string>
+    <string name="arc_l10n_darkness_awaits_320c8a" formatted="false">DARKNESS AWAITS</string>
+    <string name="arc_l10n_beyond_the_stars_c679a0" formatted="false">BEYOND THE STARS</string>
+    <string name="arc_l10n_secrets_and_lies_8ec869" formatted="false">SECRETS AND LIES</string>
+    <string name="arc_l10n_worlds_beyond_our_own_727a28" formatted="false">WORLDS BEYOND OUR OWN</string>
+    <string name="arc_l10n_magic_and_myth_fb3b37" formatted="false">MAGIC AND MYTH</string>
+    <string name="arc_l10n_stories_without_limits_78a6bf" formatted="false">STORIES WITHOUT LIMITS</string>
+    <string name="arc_l10n_mutant_landmarks_af1427" formatted="false">MUTANT LANDMARKS</string>
+    <string name="arc_l10n_the_dark_knight_and_beyond_f17951" formatted="false">THE DARK KNIGHT AND BEYOND</string>
+    <string name="arc_l10n_the_king_of_comics_405264" formatted="false">THE KING OF COMICS</string>
+    <string name="arc_l10n_beyond_the_superhero_5cff4e" formatted="false">BEYOND THE SUPERHERO</string>
+    <string name="arc_l10n_the_mutant_legacy_680abc" formatted="false">THE MUTANT LEGACY</string>
+    <string name="arc_l10n_horror_cf80dc" formatted="false">Horror</string>
+    <string name="arc_l10n_cosmic_epics_5371c4" formatted="false">Cosmic Epics</string>
+    <string name="arc_l10n_mystery_crime_c4fead" formatted="false">Mystery &amp; Crime</string>
+    <string name="arc_l10n_sci_fi_a02c8e" formatted="false">Sci-Fi</string>
+    <string name="arc_l10n_fantasy_b5f159" formatted="false">Fantasy</string>
+    <string name="arc_l10n_indie_spotlight_d5ff9a" formatted="false">Indie Spotlight</string>
+    <string name="arc_l10n_x_men_essentials_7fff4f" formatted="false">X-Men Essentials</string>
+    <string name="arc_l10n_automatic_from_progress_dc4821" formatted="false">Automatic (from progress)</string>
+    <string name="arc_l10n_finding_today_s_spotlight_e3a580" formatted="false">Finding today’s spotlight…</string>
+    <string name="arc_l10n_today_s_spotlight_will_appear_when_a_comic__7fd5e1" formatted="false">Today\'s spotlight will appear when a comic is available.</string>
+    <string name="arc_l10n_get_ready_to_read_c2382d" formatted="false">Get ready to read</string>
+    <string name="arc_l10n_enable_a_comic_source_to_find_readable_comi_376a19" formatted="false">Enable a comic source to find readable comics.</string>
+    <string name="arc_l10n_get_ready_to_discover_comics_75c850" formatted="false">Get ready to discover comics</string>
+    <string name="arc_l10n_arc_needs_an_enabled_comic_source_to_find_r_e20244" formatted="false">ARC needs an enabled comic source to find readable comics and build recommendations.</string>
+    <string name="arc_l10n_set_up_sources_0d5b08" formatted="false">Set Up Sources</string>
+    <string name="arc_l10n_search_for_a_comic_title_character_or_event_e5fe1d" formatted="false">Search for a comic title, character or event.</string>
+    <string name="arc_l10n_change_reading_status_8b8b14" formatted="false">Change reading status</string>
+    <string name="arc_l10n_not_started_db2c45" formatted="false">Not started</string>
+    <string name="arc_l10n_new_issues_79760f" formatted="false">New issues</string>
+    <string name="arc_l10n_fmt_daily_picks_one">%1$d pick selected for you</string>
+    <string name="arc_l10n_fmt_daily_picks_many">%1$d picks selected for you</string>
+    <string name="arc_l10n_fmt_picks_one">%1$d comic selected</string>
+    <string name="arc_l10n_fmt_picks_many">%1$d comics selected</string>
+    <string name="arc_l10n_fmt_festive_reads">%1$d festive reads</string>
+    <string name="arc_l10n_fmt_series_percent">Series %1$d%%</string>
+    <string name="arc_l10n_fmt_cached_issues">%1$d of %2$d cached issues read</string>
 </resources>

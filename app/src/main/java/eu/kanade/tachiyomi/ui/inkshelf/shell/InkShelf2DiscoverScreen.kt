@@ -1247,7 +1247,7 @@ internal fun InkShelf2DiscoverScreen(
                     InkShelf2SpotlightCard(
                         eyebrow = "CHRISTMAS COMICS",
                         title = christmas.title,
-                        subtitle = "${christmas.series.size} festive reads",
+                        subtitle = arcUiFormat(eu.kanade.tachiyomi.R.string.arc_l10n_fmt_festive_reads, christmas.series.size),
                         artwork = christmas.artworkUrl,
                         actionLabel = "See Christmas picks",
                         onOpen = {
@@ -1269,7 +1269,7 @@ internal fun InkShelf2DiscoverScreen(
                     InkShelf2SpotlightCard(
                         eyebrow = "CHARACTER CLOSE-UP",
                         title = character.name,
-                        subtitle = "${character.publisher} · Explore their story",
+                        subtitle = "${character.publisher} · ${arcUiLabel("Explore their story")}",
                         artwork = characterSpotlightArt ?: ArcCharacters.curatedPortrait(character.id),
                         actionLabel = "Explore Character",
                         onOpen = { onSearchCharacter(character.id) },
@@ -1277,7 +1277,7 @@ internal fun InkShelf2DiscoverScreen(
                 } else if (category == ArcDiscoverSpotlightRotation.EditorialCategory.THEME && theme != null) {
                     InkShelf2SpotlightCard(
                         eyebrow = "THEMED READS",
-                        title = theme.title,
+                        title = arcUiLabel(theme.title),
                         subtitle = theme.label,
                         artwork = theme.artworkUrl,
                         actionLabel = "Explore Collection",
@@ -1307,10 +1307,10 @@ internal fun InkShelf2DiscoverScreen(
                         horizontalArrangement = Arrangement.SpaceBetween) {
                         TextButton(onClick = {
                             spotlightPreviewOffset = if (spotlightPreviewOffset >= ArcThemeSpotlights.all.size * ArcDiscoverSpotlightRotation.EditorialCategory.entries.size - 1) -1 else spotlightPreviewOffset + 1
-                        }) { Text(if (spotlightPreview) "Preview next spotlight" else "Preview rotation",
+                        }) { Text(arcUiLabel(if (spotlightPreview) "Preview next spotlight" else "Preview rotation"),
                             color = InkShelf2Colors.AccentLight, fontSize = 11.sp) }
                         if (spotlightPreview) TextButton(onClick = { spotlightPreviewOffset = -1 }) {
-                            Text("Return to today", color = InkShelf2Colors.Muted, fontSize = 11.sp)
+                            Text(arcUiLabel("Return to today"), color = InkShelf2Colors.Muted, fontSize = 11.sp)
                         }
                     }
                 }

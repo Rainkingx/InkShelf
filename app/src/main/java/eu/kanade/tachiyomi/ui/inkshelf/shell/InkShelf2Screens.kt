@@ -348,8 +348,8 @@ internal fun InkShelf2HomeScreen(
                             InkShelf2ComicTitle(day.title)
                             Spacer(Modifier.height(if (compactTabletHero) 6.dp else 12.dp))
                             Text(
-                                text = if (day.picks.isEmpty()) "Explore today's selection"
-                                else "${day.picks.size} ${if (day.picks.size == 1) "pick" else "picks"} selected for you",
+                                text = if (day.picks.isEmpty()) arcUiLabel("Explore today's selection")
+                                else arcUiFormat(if (day.picks.size == 1) eu.kanade.tachiyomi.R.string.arc_l10n_fmt_daily_picks_one else eu.kanade.tachiyomi.R.string.arc_l10n_fmt_daily_picks_many, day.picks.size),
                                 color = InkShelf2Colors.Text.copy(alpha = 0.95f),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -1577,7 +1577,7 @@ internal fun InkShelf2CoverCard(
             if (releaseBadge != null && percent == null && badgeText.isNullOrBlank()) {
                 val accent = InkShelf2Colors.Accent
                 Text(
-                    releaseBadge,
+                    arcUiLabel(releaseBadge),
                     modifier = Modifier.align(Alignment.BottomStart)
                         .clip(RoundedCornerShape(topEnd = 5.dp))
                         .background(accent).padding(horizontal = 6.dp, vertical = 3.dp),
@@ -1603,7 +1603,7 @@ internal fun InkShelf2CoverCard(
                         trackColor = InkShelf2Colors.Border,
                     )
                     Text(
-                        if (percentLabel.isBlank()) "${percent}%" else "$percentLabel ${percent}%",
+                        if (percentLabel.isBlank()) "${percent}%" else "${arcUiLabel(percentLabel)} ${percent}%",
                         modifier = Modifier.align(Alignment.End),
                         fontSize = 10.sp,
                         color = Color.White,

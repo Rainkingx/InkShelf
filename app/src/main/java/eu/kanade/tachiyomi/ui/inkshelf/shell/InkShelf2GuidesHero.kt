@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -289,7 +290,7 @@ internal fun InkShelf2SpotlightCard(
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(
-                    eyebrow,
+                    arcUiLabel(eyebrow),
                     color = trim,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.ExtraBold,
@@ -334,7 +335,7 @@ internal fun InkShelf2SpotlightCard(
                     )
                 }
                 Text(
-                    subtitle,
+                    arcUiLabel(subtitle),
                     color = if (light) InkShelf2Colors.Muted else Color.White.copy(alpha = 0.84f),
                     fontSize = 12.sp,
                     lineHeight = 15.sp,
@@ -344,7 +345,7 @@ internal fun InkShelf2SpotlightCard(
             }
             InkShelf2ActionButton(
                 label = actionLabel,
-                modifier = Modifier.width(153.dp),
+                modifier = Modifier.widthIn(min = 153.dp, max = 185.dp),
                 onClick = onOpen,
             )
         }
