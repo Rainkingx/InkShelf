@@ -471,11 +471,12 @@ private fun ArcPortraitArtwork(primary: Any?, fallback: Any?, title: String, her
 
 @Composable
 private fun ArcCharacterCard(image: Any?, title: String, subtitle: String, fallback: Any? = null,
-    onPrimaryError: () -> Unit = {}, width: Dp = 105.dp, onClick: () -> Unit) {
+    onPrimaryError: () -> Unit = {}, width: Dp = 105.dp, comicCover: Boolean = false, onClick: () -> Unit) {
     Column(Modifier.width(width).clickable(onClick = onClick)) {
-        Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(9.dp))
-            .background(InkShelf2Colors.SurfaceRaised), contentAlignment = Alignment.Center) {
-            ArcPortraitArtwork(image, fallback, title, onPrimaryError = onPrimaryError)
+        Box(Modifier.fillMaxWidth().aspectRatio(ARC_COMIC_COVER_RATIO).clip(RoundedCornerShape(9.dp))
+            .background(if (comicCover) arcComicCoverBacking() else InkShelf2Colors.SurfaceRaised), contentAlignment = Alignment.Center) {
+            if (comicCover) InkShelf2LoadingArtwork(image, title, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, arcFallback = true)
+            else ArcPortraitArtwork(image, fallback, title, onPrimaryError = onPrimaryError)
         }
         Spacer(Modifier.height(5.dp))
         Text(title, color = InkShelf2Colors.Text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
@@ -590,16 +591,12 @@ internal fun ArcCharacterProfile(
     val engine = remember { InkShelf2SourcesEngine() }
     val scope = rememberCoroutineScope()
     var aboutExpanded by rememberSaveable(character.id) { mutableStateOf(false) }
-    var profile by remember { mutableStateOf<ArcCharacters.Profile?>(null) }
+    var profile by remember(character.id) { mutableStateOf<ArcCharacters.Profile?>(null) }
     var portrait by remember(character.id) { mutableStateOf<String?>(null) }
     LaunchedEffect(character.id) { portrait = ArcRemotePortraits.portrait(context, character.id) }
-    var appearances by remember { mutableStateOf(emptyList<ArcCharacters.Appearance>()) }
-    var loading by remember { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var lookupJob by remember { mutableStateOf<Job?>(null) }
-    var choices by remember { mutableStateOf(emptyList<InkShelf2SourcesEngine.SourceResult>()) }
-    var pendingIssue by remember { mutableStateOf<ArcCharacters.Appearance?>(null) }
     val featuredPicks = remember(character.id) { character.featuringPicks() }
     var featuredSeries by remember(character.id, sources.map { it.id }) {
         mutableStateOf(emptyList<InkShelf2SourcesEngine.SourceResult>())
@@ -608,14 +605,15 @@ internal fun ArcCharacterProfile(
     var popularLoading by remember(sources.map { it.id }) { mutableStateOf(true) }
     val foreground by ArcMetronGate.foreground.collectAsState()
     val readingGuide = ArcCharacterGuides.forCharacter(character.id)
+    val debuts = remember(character.id) { ArcCharacterDebuts.forCharacter(character.id) }
     // All character guide rows reuse local exact-issue artwork, just as Events do.
     // Refresh after saving a cover or when the popular lookup has filled the local chapter cache.
     val coverRevision by ArcIssueCoverStore.revision.collectAsState()
-    var guideLocalCovers by remember(readingGuide) { mutableStateOf(emptyMap<Int, String>()) }
-    LaunchedEffect(readingGuide, coverRevision, popularLoading) {
-        val issues = readingGuide?.let { guide ->
+    var guideLocalCovers by remember(character.id, readingGuide) { mutableStateOf(emptyMap<Int, String>()) }
+    LaunchedEffect(character.id, readingGuide, debuts, coverRevision, popularLoading) {
+        val issues = (readingGuide?.let { guide ->
             guide.entries.map { it.issue } + listOfNotNull(guide.readNext?.issue)
-        }.orEmpty()
+        }.orEmpty() + debuts.map { it.issue }).distinctBy { it.id }
         try {
             guideLocalCovers = InkShelf2CachedGuideArtwork.load(context, issues)
         } catch (cancel: CancellationException) { throw cancel }
@@ -631,10 +629,7 @@ internal fun ArcCharacterProfile(
     }
     LaunchedEffect(character.id, foreground) {
         if (!foreground) return@LaunchedEffect
-        try {
-            profile = ArcCharacters.profile(context, character)
-            appearances = profile?.let { ArcCharacters.appearances(context, it.id) }.orEmpty()
-        } finally { loading = false }
+        profile = ArcCharacters.profile(context, character)
     }
     LaunchedEffect(character.id, sources.map { it.id }) {
         popularPicks.clear()
@@ -649,88 +644,8 @@ internal fun ArcCharacterProfile(
         catch (_: Exception) { /* Preserve any verified picks already shown. */ }
         finally { popularLoading = false }
     }
-    suspend fun candidates(series: InkShelf2Spotlight.Series): List<InkShelf2SourcesEngine.SourceResult> {
-        val preferred = InkShelf2Spotlight.preferredSource(sources)
-        val ordered = (listOfNotNull(preferred) + sources.filterNot { it.id == preferred?.id }).take(5)
-        val names = series.searchTerms.map(InkShelf2GuideAutoMatch::key).toSet()
-        val matches = mutableListOf<InkShelf2SourcesEngine.SourceResult>()
-        for (query in (series.searchTerms + series.editionTitle).distinct().take(5)) {
-            val found = engine.searchAcross(ordered, query).results.filter {
-                InkShelf2GuideAutoMatch.key(it.manga.title) in names &&
-                    InkShelf2GuideEdition.year(it.manga.title).let { year ->
-                        year == null || kotlin.math.abs(year - series.year) <= 1
-                    }
-            }
-            matches.addAll(found)
-            if (matches.any { InkShelf2GuideEdition.year(it.manga.title) == series.year }) break
-        }
-        return matches.distinctBy { it.manga.source to it.manga.url }.take(12)
-    }
-    fun choose(candidate: InkShelf2SourcesEngine.SourceResult) {
-        val issue = pendingIssue
-        choices = emptyList()
-        if (issue == null) {
-            message = ""
-            onOpen(candidate.manga)
-            return
-        }
-        lookupJob = scope.launch {
-            busy = true
-            message = "Checking " + candidate.manga.title + " #" + issue.number + "…"
-            try {
-                val requested = InkShelf2GuideIssue(issue.id, 1, issue.series, null, issue.number, "", yearBegan = issue.year)
-                val found = withTimeoutOrNull(45_000L) {
-                    val (manga, chapters) = engine.ensureIssues(candidate.manga)
-                    val chapter = InkShelf2GuideChapterFinder.find(requested, chapters)?.chapter
-                    if (chapter?.id != null) InkShelf2GuideAutoReader.Resolved(manga, chapter)
-                    else {
-                        val (fresh, refreshed) = engine.ensureIssues(manga, refreshCached = true)
-                        val retry = InkShelf2GuideChapterFinder.find(requested, refreshed)?.chapter
-                        if (retry?.id != null) InkShelf2GuideAutoReader.Resolved(fresh, retry) else null
-                    }
-                }
-                if (found != null) {
-                    message = ""
-                    onOpen(found.manga)
-                } else message = "That source did not return issue #" + issue.number + ". Try another edition or source."
-            } catch (cancel: CancellationException) { throw cancel }
-            catch (_: Exception) { message = "Couldn't load the selected comic. Try again." }
-            finally { busy = false }
-        }
-    }
-    fun openIssue(issue: ArcCharacters.Appearance) {
-        if (busy) return
-        pendingIssue = issue
-        choices = emptyList()
-        lookupJob = scope.launch {
-            busy = true
-            message = "Finding " + issue.series + " #" + issue.number + "…"
-            try {
-                val requested = InkShelf2GuideIssue(issue.id, 1, issue.series, null, issue.number, "", yearBegan = issue.year)
-                val found = withTimeoutOrNull(45_000L) {
-                    InkShelf2GuideAutoReader.resolve(context, engine, sources, requested)
-                }
-                if (found != null) {
-                    message = ""
-                    onOpen(found.manga)
-                } else {
-                    val alternatives = withTimeoutOrNull(30_000L) {
-                        candidates(InkShelf2Spotlight.Series(issue.id.toString(), issue.series, issue.year, ""))
-                    }.orEmpty()
-                    if (alternatives.isNotEmpty()) {
-                        choices = alternatives
-                        message = "Choose the correct edition for " + issue.series + " (" + issue.year + ") #" + issue.number + "."
-                    } else message = "Couldn't find issue #" + issue.number + " in your enabled comic sources."
-                }
-            } catch (cancel: CancellationException) { throw cancel }
-            catch (_: Exception) { message = "Couldn't match this issue. Try again." }
-            finally { busy = false }
-        }
-    }
     fun openReadingGuideIssue(issue: InkShelf2GuideIssue) {
         if (busy) return
-        pendingIssue = null
-        choices = emptyList()
         busy = true
         message = "Finding " + issue.displayName + "…"
         lookupJob = scope.launch {
@@ -753,25 +668,13 @@ internal fun ArcCharacterProfile(
     if (message.isNotBlank()) {
         AlertDialog(
             onDismissRequest = {
-                if (!busy) { message = ""; choices = emptyList() }
+                if (!busy) message = ""
             },
-            title = { Text(if (busy) "Finding comic" else if (choices.isNotEmpty()) "Choose edition" else "Comic unavailable") },
+            title = { Text(if (busy) "Finding comic" else "Comic unavailable") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(message)
                     if (busy) InkShelf2LoadingIndicator()
-                    if (!busy && choices.isNotEmpty()) {
-                        LazyColumn(Modifier.heightIn(max = 300.dp)) {
-                            items(choices) { candidate ->
-                                TextButton(onClick = { choose(candidate) }) {
-                                    Column(Modifier.fillMaxWidth()) {
-                                        Text(candidate.manga.title)
-                                        Text(candidate.sourceName, fontSize = 11.sp)
-                                    }
-                                }
-                            }
-                        }
-                    }
                 }
             },
             confirmButton = {
@@ -779,7 +682,6 @@ internal fun ArcCharacterProfile(
                     lookupJob?.cancel()
                     busy = false
                     message = ""
-                    choices = emptyList()
                 }) { Text(arcUiLabel(if (busy) "Cancel" else "Close")) }
             },
         )
@@ -850,28 +752,21 @@ internal fun ArcCharacterProfile(
                 }
             }
         }
-        item {
-            Column {
-                InkShelf2SectionHeading("First Appearances", showSeeAll = false, onClick = null)
-                Spacer(Modifier.height(8.dp))
-                if (loading || appearances.isEmpty()) {
-                    if (loading) {
-                        Row(Modifier.padding(horizontal = InkShelf2Metrics.PageGutter),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            InkShelf2LoadingIndicator(Modifier.size(18.dp))
-                            Text("Loading Metron appearances…", color = InkShelf2Colors.Muted, fontSize = 13.sp)
-                        }
-                    } else {
-                        InkShelf2EmptyShelf("No appearances loaded. Check your Metron connection.")
-                    }
-                } else {
-                    ArcComicCoverShelf(wideCoverWidth = 105.dp) { coverWidth ->
-                        items(appearances.take(3), key = { it.id }) { issue ->
-                            ArcCharacterCard(issue.image, issue.series + " #" + issue.number, issue.year.toString(), width = coverWidth) { openIssue(issue) }
-                        }
-                    }
-                }
+        item(key = "character-debut-heading") {
+            InkShelf2SectionHeading("First Appearances", showSeeAll = false, onClick = null)
+        }
+        if (debuts.isEmpty()) {
+            item(key = "character-debut-text") {
+                Text(character.first, color = InkShelf2Colors.Muted, fontSize = 13.sp,
+                    modifier = Modifier.padding(horizontal = 16.dp))
+            }
+        } else {
+            items(debuts, key = { "character-debut:${it.issue.id}" }) { debut ->
+                ArcCharacterGuideIssueRow(
+                    ArcCharacterGuides.Entry(debut.issue, debut.subtitle),
+                    guideLocalCovers[debut.issue.id],
+                    displayTitle = debut.title,
+                ) { openReadingGuideIssue(debut.issue) }
             }
         }
         if (readingGuide != null) {
@@ -906,7 +801,7 @@ internal fun ArcCharacterProfile(
                     ArcComicCoverShelf(wideCoverWidth = 105.dp) { coverWidth ->
                         items(otherPicks, key = { it.pick.id }) { verified ->
                             ArcCharacterCard(verified.cover ?: verified.resolved.manga, verified.pick.label,
-                                verified.pick.year.toString() + " · #" + verified.pick.number, width = coverWidth) {
+                                verified.pick.year.toString() + " · #" + verified.pick.number, width = coverWidth, comicCover = true) {
                                 onOpen(verified.resolved.manga)
                             }
                         }
@@ -930,7 +825,10 @@ internal fun ArcCharacterProfile(
 }
 
 @Composable
-private fun ArcCharacterGuideIssueRow(entry: ArcCharacterGuides.Entry, localCover: String?, onRead: () -> Unit) {
+private fun ArcCharacterGuideIssueRow(
+    entry: ArcCharacterGuides.Entry, localCover: String?,
+    displayTitle: String = entry.issue.displayName, onRead: () -> Unit,
+) {
     val context = LocalContext.current
     val issue = entry.issue
     var fallbackCover by remember(issue) { mutableStateOf<String?>(null) }
@@ -938,6 +836,7 @@ private fun ArcCharacterGuideIssueRow(entry: ArcCharacterGuides.Entry, localCove
         if (localCover == null) fallbackCover = InkShelf2GuidesData.issueCover(context, issue)
     }
     val cover = localCover ?: fallbackCover
+    var coverFailed by remember(cover) { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(8.dp))
             .clickable(onClickLabel = "Read " + issue.displayName, onClick = onRead).padding(vertical = 4.dp),
@@ -945,14 +844,14 @@ private fun ArcCharacterGuideIssueRow(entry: ArcCharacterGuides.Entry, localCove
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            Modifier.width(62.dp).height(93.dp).clip(RoundedCornerShape(4.dp)).background(InkShelf2Colors.SurfaceRaised),
+            Modifier.width(62.dp).height(93.dp).clip(RoundedCornerShape(4.dp)).background(arcComicCoverBacking()),
             contentAlignment = Alignment.Center,
         ) {
-            Text("#" + issue.number, color = InkShelf2Colors.AccentLight, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            if (cover != null) AsyncImage(cover, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+            if (cover == null || coverFailed) Text("#" + issue.number, color = InkShelf2Colors.AccentLight, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            else AsyncImage(cover, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, onError = { coverFailed = true })
         }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(issue.displayName, color = InkShelf2Colors.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text(displayTitle, color = InkShelf2Colors.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             Text(entry.reason, color = InkShelf2Colors.Muted, fontSize = 13.sp, lineHeight = 18.sp)
         }
     }

@@ -175,7 +175,7 @@ internal fun InkShelf2CatalogueScreen(
                         modifier = Modifier.fillMaxWidth().aspectRatio(ARC_COMIC_COVER_RATIO)
                             .clip(RoundedCornerShape(9.dp))
                             .background(InkShelf2Colors.SurfaceRaised)
-                            .border(1.dp, InkShelf2Colors.Border.copy(alpha = 0.7f),
+                            .border(1.dp, InkShelf2Colors.Border.copy(alpha = 0.18f),
                                 RoundedCornerShape(9.dp)),
                     ) {
                         InkShelf2LoadingArtwork(

@@ -1587,7 +1587,7 @@ internal fun InkShelf2CoverCard(
                 .background(InkShelf2Colors.SurfaceRaised)
                 .then(
                     if (libraryShape) {
-                        Modifier.border(1.dp, InkShelf2Colors.Border.copy(alpha = 0.7f), shape)
+                        Modifier.border(1.dp, InkShelf2Colors.Border.copy(alpha = 0.18f), shape)
                     } else Modifier,
                 ),
         ) {

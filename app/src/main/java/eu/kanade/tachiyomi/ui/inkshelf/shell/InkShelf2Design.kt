@@ -51,6 +51,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -549,6 +550,9 @@ internal fun InkShelf2LoadingIndicator(modifier: Modifier = Modifier.size(40.dp)
 }
 
 internal const val ARC_COMIC_COVER_RATIO = 2f / 3f
+
+/** Quiet letterbox colour for covers that do not exactly match the standard ratio. */
+internal fun arcComicCoverBacking(): Color = lerp(InkShelf2Colors.Background, InkShelf2Colors.SurfaceRaised, 0.12f)
 
 /** Compact comic shelves show two covers and half of the next at the leading edge. */
 internal fun arcComicShelfWidth(available: Dp, wide: Dp, gap: Dp = 10.dp, inset: Dp = 16.dp): Dp =

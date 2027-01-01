@@ -1133,7 +1133,7 @@ internal fun InkShelf2DiscoverScreen(
                                     .clip(RoundedCornerShape(9.dp))
                                     .border(
                                         1.dp,
-                                        InkShelf2Colors.Border.copy(alpha = 0.7f),
+                                        InkShelf2Colors.Border.copy(alpha = 0.18f),
                                         RoundedCornerShape(9.dp),
                                     ),
                                 contentScale = ContentScale.Fit,
@@ -1560,7 +1560,7 @@ private fun DiscoverRankedTrendingShelf(comics: List<Manga>, onOpen: (Manga) -> 
                                 .width(coverWidth).height(coverHeight)
                                 .clip(shape)
                                 .background(InkShelf2Colors.SurfaceRaised)
-                                .border(1.dp, InkShelf2Colors.Border.copy(alpha = 0.7f), shape),
+                                .border(1.dp, InkShelf2Colors.Border.copy(alpha = 0.18f), shape),
                         ) {
                             InkShelf2LoadingArtwork(
                                 model = comic, contentDescription = comic.title,

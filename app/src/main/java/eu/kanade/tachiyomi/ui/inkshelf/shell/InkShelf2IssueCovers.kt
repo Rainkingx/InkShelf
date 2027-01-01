@@ -189,7 +189,7 @@ internal fun InkShelf2IssueArtworkFrame(
                     ),
                 ),
             )
-            .border(1.dp, InkShelf2Colors.Border.copy(alpha = 0.55f), shape),
+            .border(1.dp, InkShelf2Colors.Border.copy(alpha = 0.18f), shape),
         contentAlignment = Alignment.Center,
     ) {
         if (imageUrl == null || failed) {

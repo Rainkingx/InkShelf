@@ -94,7 +94,13 @@ internal fun InkShelf2LoadingArtwork(
     AsyncImage(
         model = model,
         contentDescription = contentDescription,
-        modifier = modifier.then(if (loading) inkShelf2SkeletonPaint() else Modifier),
+        modifier = modifier.then(
+            when {
+                loading -> inkShelf2SkeletonPaint()
+                !failed && contentScale == ContentScale.Fit -> Modifier.background(arcComicCoverBacking())
+                else -> Modifier
+            },
+        ),
         contentScale = contentScale,
         onLoading = { loading = true },
         onSuccess = { loading = false; onArtworkLoaded?.invoke(it.result) },

@@ -667,7 +667,7 @@ private fun ShelfCover(item: InkShelf2LibraryItem, offline: ArcOfflineStatus?, u
             .aspectRatio(ARC_COMIC_COVER_RATIO)
             .clip(shape)
             .background(InkShelf2Colors.SurfaceRaised)
-            .border(1.dp, InkShelf2Colors.Border.copy(alpha = 0.7f), shape)
+            .border(1.dp, InkShelf2Colors.Border.copy(alpha = 0.18f), shape)
             .combinedClickable(onClick = onClick, onLongClick = onOpenActions),
     ) {
         InkShelf2LoadingArtwork(

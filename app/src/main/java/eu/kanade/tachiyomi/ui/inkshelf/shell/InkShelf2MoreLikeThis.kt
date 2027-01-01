@@ -197,10 +197,10 @@ internal fun InkShelf2MoreLikeThisShelf(
                         modifier = Modifier.fillMaxWidth()
                             .aspectRatio(ARC_COMIC_COVER_RATIO)
                             .clip(RoundedCornerShape(10.dp))
-                            .background(InkShelf2Colors.SurfaceRaised)
+                            .background(arcComicCoverBacking())
                             .border(
                                 1.dp,
-                                InkShelf2Colors.Border.copy(alpha = 0.55f),
+                                InkShelf2Colors.Border.copy(alpha = 0.18f),
                                 RoundedCornerShape(10.dp),
                             ),
                         contentScale = ContentScale.Fit,
