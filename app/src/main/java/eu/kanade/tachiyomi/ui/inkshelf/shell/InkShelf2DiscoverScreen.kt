@@ -132,7 +132,7 @@ internal object ArcCreatorSpotlights {
             "https://static.dc.com/2026-02/BMTDKR40th_House-Ad_2Page.jpg",
             listOf(
                 InkShelf2Spotlight.Series("dkr", "Batman: The Dark Knight Returns", 1986,
-                    "An older Bruce Wayne returns to a troubled Gotham. Miller, Klaus Janson and Lynn Varley reinvent the superhero epic.", "#1–4", listOf("The Dark Knight Returns", "Batman The Dark Knight Returns"), artworkUrl = "https://static.dc.com/dc/files/default_images/1278_400x600.jpg?w=160"),
+                    "An older Bruce Wayne returns to a troubled Gotham. Miller, Klaus Janson and Lynn Varley reinvent the superhero epic.", "#1–4", listOf("The Dark Knight Returns", "Batman The Dark Knight Returns", "Batman: The Dark Knight"), artworkUrl = "https://static.dc.com/dc/files/default_images/1278_400x600.jpg?w=160"),
                 InkShelf2Spotlight.Series("born-again", "Daredevil: Born Again", 1987,
                     "Complete collected story by Miller and David Mazzucchelli, originally published in 1986 as Daredevil #227–233.", "Full collection", alternateYears = listOf(1986), displayTitle = "Daredevil: Born Again"),
                 InkShelf2Spotlight.Series("year-one", "Batman: Year One", 1988,
@@ -245,6 +245,7 @@ internal fun InkShelf2DiscoverScreen(
     var showOtherGuideEditions by remember(guideIssueTarget?.id) { mutableStateOf(false) }
     var attemptedAutoGuideMatch by remember(guideIssueTarget?.id) { mutableStateOf<String?>(null) }
     var foundQuery by remember { mutableStateOf("") }
+    var creatorFeatured by remember { mutableStateOf(emptyList<InkShelf2SourcesEngine.SourceResult>()) }
     val context = LocalContext.current
     var spotlightDay by remember { mutableStateOf(LocalDate.now(ZoneOffset.UTC)) }
     LaunchedEffect(Unit) {
@@ -420,6 +421,7 @@ internal fun InkShelf2DiscoverScreen(
         searching = true
         found = null
         foundQuery = ""
+        creatorFeatured = emptyList()
         morePages = emptyMap()
         loadingMoreSource = null
         moreSearchError = null
@@ -431,6 +433,11 @@ internal fun InkShelf2DiscoverScreen(
             found = results
             foundQuery = completedQuery
             morePages = results.pageableSources.associateWith { 2 }
+            if (guideIssueTarget == null) {
+                arcCreatorForSearch(completedQuery)?.let { creator ->
+                    creatorFeatured = arcResolveCreatorSeries(engine, sources, creator, results.results)
+                }
+            }
         } catch (failure: Exception) {
             // Cancellation is managed by LaunchedEffect when a new query arrives.
             if (failure is kotlinx.coroutines.CancellationException) throw failure
@@ -675,10 +682,16 @@ internal fun InkShelf2DiscoverScreen(
             featuringSeries = arcResolveFeaturingSeries(engine, sources, arcFeaturingMissing(featuringCharacter, series))
         }
     }
-    val guides = remember(term, searchableGuides, spotlightEvents) {
-        if (term.isBlank()) emptyList() else arcSearchGuides(term, searchableGuides, spotlightEvents)
+    val searchCreator = remember(term) { arcCreatorForSearch(term) }
+    val guides = remember(term, searchableGuides, spotlightEvents, searchCreator) {
+        if (term.isBlank()) emptyList() else arcSearchGuides(term, searchableGuides,
+            spotlightEvents + listOfNotNull(searchCreator))
     }
-    val unifiedSeries = remember(series, featuringSeries) { arcUnifiedSearchSeries(series, featuringSeries) }
+    val unifiedSeries = remember(series, featuringSeries, creatorFeatured, searchCreator, foundQuery, term) {
+        val ordinary = arcUnifiedSearchSeries(series, featuringSeries)
+        if (searchCreator != null && foundQuery == term) arcCreatorRankedSeries(searchCreator, ordinary, creatorFeatured)
+        else ordinary
+    }
 
     Box(
         modifier = Modifier.fillMaxSize()

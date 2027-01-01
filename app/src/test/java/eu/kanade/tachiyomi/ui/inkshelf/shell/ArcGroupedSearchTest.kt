@@ -5,6 +5,52 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ArcGroupedSearchTest {
+
+    @Test
+    fun creatorSearchUsesTheApprovedEditorialListsOnlyForExactNames() {
+        assertEquals("creator-miller", arcCreatorForSearch("  Frank MILLER ")?.id)
+        assertEquals("creator-kirby", arcCreatorForSearch("Jack Kirby")?.id)
+        assertEquals("creator-moore", arcCreatorForSearch("Alan Moore")?.id)
+        assertEquals("creator-claremont", arcCreatorForSearch("Chris Claremont")?.id)
+        for (term in listOf("Frank", "Miller", "Watchmen", "Batman", "Jack Kirby New Gods")) {
+            assertEquals(null, arcCreatorForSearch(term))
+        }
+        val guide = requireNotNull(arcCreatorForSearch("Alan Moore"))
+        val tile = arcSearchGuides("Alan Moore", emptyList(), listOf(guide)).single()
+        assertEquals(guide.id, tile.spotlightId)
+    }
+
+    @Test
+    fun creatorSearchPromotesLandmarksAndKeepsOrdinaryResults() {
+        fun result(url: String, title: String) = InkShelf2SourcesEngine.SourceResult(
+            eu.kanade.tachiyomi.data.database.models.Manga.create(url, title, 1L), "Source",
+        )
+        val miller = requireNotNull(arcCreatorForSearch("Frank Miller"))
+        val random = result("/random", "Frank Miller Special (2010)")
+        val wrongYear = result("/wrong", "Batman: The Dark Knight Returns (2024)")
+        val yearless = result("/unknown", "Batman: Year One")
+        val dkr = result("/dkr", "Batman: The Dark Knight (1986)")
+        val bornAgain = result("/born", "Daredevil: Born Again (1987)")
+        val yearOne = result("/year", "Batman: Year One (1988)")
+        val direct = listOf(random, wrongYear, yearless, bornAgain)
+        assertEquals(listOf(dkr, bornAgain, yearOne, random, wrongYear, yearless),
+            arcCreatorRankedSeries(miller, direct, listOf(dkr, yearOne, bornAgain)))
+        assertEquals(false, arcCreatorEdition(miller.series.first(), wrongYear.manga.title))
+        assertEquals(false, arcCreatorEdition(miller.series[2], yearless.manga.title))
+
+        val kirby = requireNotNull(arcCreatorForSearch("Jack Kirby"))
+        val ff = result("/ff", "Fantastic Four (1961-1996)")
+        val gods = result("/gods", "New Gods (1971-1972)")
+        val newerFF = result("/ffnew", "Fantastic Four (2022)")
+        assertEquals(listOf(ff, gods, newerFF), arcCreatorRankedSeries(kirby, listOf(newerFF), listOf(gods, ff)))
+
+        val moore = requireNotNull(arcCreatorForSearch("Alan Moore"))
+        val watchmen = result("/watchmen", "Watchmen (1986-1987)")
+        val vendetta = result("/v", "V for Vendetta (1988)")
+        val hell = result("/hell", "From Hell (1991)")
+        assertEquals(listOf(watchmen, vendetta, hell), arcCreatorRankedSeries(moore, emptyList(), listOf(hell, vendetta, watchmen)))
+    }
+
     @Test
     fun trendingUsesObservedClimbsAndNewEntrantsNotFabricatedRanks() {
         val history = eu.kanade.tachiyomi.ui.source.ArcTrendingHistory
