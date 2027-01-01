@@ -504,4 +504,55 @@
     <string name="arc_l10n_fmt_festive_reads">%1$d festive reads</string>
     <string name="arc_l10n_fmt_series_percent">Series %1$d%%</string>
     <string name="arc_l10n_fmt_cached_issues">%1$d of %2$d cached issues read</string>
+    <string name="arc_l10n_onboard_make_yours" formatted="false">Make it yours</string>
+    <string name="arc_l10n_onboard_optional_info" formatted="false">Optional comic information</string>
+    <string name="arc_l10n_onboard_choose_look" formatted="false">Choose a look you like. You can change everything later.</string>
+    <string name="arc_l10n_onboard_device_appearance" formatted="false">Follow device appearance</string>
+    <string name="arc_l10n_onboard_more_themes" formatted="false">More themes</string>
+    <string name="arc_l10n_onboard_device_language_note" formatted="false">ARC follows your device language automatically.</string>
+    <string name="arc_l10n_onboard_trusted_sources" formatted="false">Browse sources you trust for comics you can legally access.</string>
+    <string name="arc_l10n_onboard_permission_note" formatted="false">Android may ask for permission when you install a source or choose files. You can decide then.</string>
+    <string name="arc_l10n_onboard_no_key" formatted="false">No API key is required to read</string>
+    <string name="arc_l10n_onboard_optional_services" formatted="false">You can skip this step and connect optional services later.</string>
+    <string name="arc_l10n_onboard_metron_brand" formatted="false">Metron</string>
+    <string name="arc_l10n_onboard_metron_value" formatted="false">Adds cover art, creators and comic information. It does not provide comics.</string>
+    <string name="arc_l10n_onboard_token_explain" formatted="false">An API token is a private access code from your Metron account. Keep it private and paste it only into ARC\'s Metron settings.</string>
+    <string name="arc_l10n_onboard_hide_setup" formatted="false">Hide setup instructions</string>
+    <string name="arc_l10n_onboard_setup_metron" formatted="false">Set up Metron</string>
+    <string name="arc_l10n_onboard_video_catalogue" formatted="false">Video links use ARC\'s shared catalogue. You do not need your own YouTube API key.</string>
+    <string name="arc_l10n_onboard_library_safe" formatted="false">Keep your library safe</string>
+    <string name="arc_l10n_onboard_backup_explain" formatted="false">A backup saves your library and reading progress. Restore one if you are moving from another compatible reader.</string>
+    <string name="arc_l10n_onboard_restore_confirm" formatted="false">Nothing is restored until you confirm.</string>
+    <string name="arc_l10n_onboard_backup_later" formatted="false">You can set up automatic backups later from the Menu.</string>
+    <string name="arc_l10n_onboard_ready" formatted="false">You\'re ready to explore ARC.</string>
+    <string name="arc_l10n_onboard_discover_step" formatted="false">1. Discover</string>
+    <string name="arc_l10n_onboard_library_step" formatted="false">2. Add to Library</string>
+    <string name="arc_l10n_onboard_read_step" formatted="false">3. Read</string>
+    <string name="arc_l10n_onboard_need_help" formatted="false">Need help?</string>
+    <string name="arc_l10n_onboard_revisit_guide" formatted="false">Open Menu → Profile &amp; Setup to revisit this guide.</string>
+    <string name="arc_l10n_onboard_metron_optional" formatted="false">Optional comic artwork and information.</string>
+    <string name="arc_l10n_onboard_not_connected" formatted="false">Not connected</string>
+    <string name="arc_l10n_onboard_network_enabled" formatted="false">Network access enabled</string>
+    <string name="arc_l10n_onboard_network_paused" formatted="false">Network access paused</string>
+    <string name="arc_l10n_onboard_pause_metron" formatted="false">Pause Metron</string>
+    <string name="arc_l10n_onboard_enable_metron" formatted="false">Enable Metron</string>
+    <string name="arc_l10n_onboard_account_setup" formatted="false">Account setup</string>
+    <string name="arc_l10n_onboard_open_metron" formatted="false">Open metron.cloud</string>
+    <string name="arc_l10n_onboard_metron_steps" formatted="false">1. Sign in or create a Metron account.\n2. Find API Tokens on your account page.\n3. Create and copy a token.\n4. Paste it below and save.\n5. Enable Metron and test the connection.</string>
+    <string name="arc_l10n_onboard_token_saved" formatted="false">API token saved on this device</string>
+    <string name="arc_l10n_onboard_no_token" formatted="false">No Metron token saved</string>
+    <string name="arc_l10n_onboard_hide_token" formatted="false">Hide token settings</string>
+    <string name="arc_l10n_onboard_manage_token" formatted="false">Manage API token</string>
+    <string name="arc_l10n_onboard_replace_token" formatted="false">Replace API token</string>
+    <string name="arc_l10n_onboard_metron_token" formatted="false">Metron API token</string>
+    <string name="arc_l10n_onboard_paste_token" formatted="false">Paste your Metron token here</string>
+    <string name="arc_l10n_onboard_save_token" formatted="false">Save Token</string>
+    <string name="arc_l10n_onboard_remove_saved_token" formatted="false">Remove Saved Token</string>
+    <string name="arc_l10n_onboard_token_private" formatted="false">Keep your token private. It is stored securely on this device.</string>
+    <string name="arc_l10n_onboard_testing_connection" formatted="false">Testing connection…</string>
+    <string name="arc_l10n_onboard_test_connection" formatted="false">Test Connection</string>
+    <string name="arc_l10n_onboard_token_saved_test" formatted="false">Token encrypted and saved. Test the connection below.</string>
+    <string name="arc_l10n_onboard_token_saved_enable" formatted="false">Token encrypted and saved. Enable Metron network access to connect.</string>
+    <string name="arc_l10n_onboard_metron_connected" formatted="false">Connected to Metron successfully.</string>
+    <string name="arc_l10n_onboard_metron_rejected" formatted="false">Metron rejected the token. Check or replace it.</string>
 </resources>

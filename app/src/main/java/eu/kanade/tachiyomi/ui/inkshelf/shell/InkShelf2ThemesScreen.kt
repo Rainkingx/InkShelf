@@ -618,7 +618,7 @@ internal fun arcThemeGalleryPresets(
 }
 
 @Composable
-private fun ArcThemeGalleryCard(
+internal fun ArcThemeGalleryCard(
     preset: InkShelf2Preset,
     selected: Boolean,
     modifier: Modifier,

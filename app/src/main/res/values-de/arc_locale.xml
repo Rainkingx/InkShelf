@@ -502,4 +502,55 @@
     <string name="arc_l10n_fmt_festive_reads">%1$d festliche Comics</string>
     <string name="arc_l10n_fmt_series_percent">Serie %1$d%%</string>
     <string name="arc_l10n_fmt_cached_issues">%1$d von %2$d zwischengespeicherten Heften gelesen</string>
+    <string name="arc_l10n_onboard_make_yours" formatted="false">Mach es zu deinem ARC</string>
+    <string name="arc_l10n_onboard_optional_info" formatted="false">Optionale Comic-Informationen</string>
+    <string name="arc_l10n_onboard_choose_look" formatted="false">Wähle ein Design, das dir gefällt. Du kannst später alles ändern.</string>
+    <string name="arc_l10n_onboard_device_appearance" formatted="false">Gerätedesign übernehmen</string>
+    <string name="arc_l10n_onboard_more_themes" formatted="false">Weitere Designs</string>
+    <string name="arc_l10n_onboard_device_language_note" formatted="false">ARC übernimmt automatisch die Sprache deines Geräts.</string>
+    <string name="arc_l10n_onboard_trusted_sources" formatted="false">Durchsuche vertrauenswürdige Quellen für Comics, auf die du legal zugreifen darfst.</string>
+    <string name="arc_l10n_onboard_permission_note" formatted="false">Android kann beim Installieren einer Quelle oder Auswählen von Dateien nach Berechtigungen fragen. Du entscheidest dann.</string>
+    <string name="arc_l10n_onboard_no_key" formatted="false">Zum Lesen ist kein API-Schlüssel nötig</string>
+    <string name="arc_l10n_onboard_optional_services" formatted="false">Du kannst diesen Schritt überspringen und optionale Dienste später verbinden.</string>
+    <string name="arc_l10n_onboard_metron_brand" formatted="false">Metron</string>
+    <string name="arc_l10n_onboard_metron_value" formatted="false">Ergänzt Cover, Kreative und Comic-Informationen. Stellt keine Comics bereit.</string>
+    <string name="arc_l10n_onboard_token_explain" formatted="false">Ein API-Token ist ein privater Zugangscode deines Metron-Kontos. Halte ihn geheim und füge ihn nur in ARCs Metron-Einstellungen ein.</string>
+    <string name="arc_l10n_onboard_hide_setup" formatted="false">Einrichtungsanleitung ausblenden</string>
+    <string name="arc_l10n_onboard_setup_metron" formatted="false">Metron einrichten</string>
+    <string name="arc_l10n_onboard_video_catalogue" formatted="false">Videolinks nutzen ARCs gemeinsamen Katalog. Du brauchst keinen eigenen YouTube-API-Schlüssel.</string>
+    <string name="arc_l10n_onboard_library_safe" formatted="false">Schütze deine Bibliothek</string>
+    <string name="arc_l10n_onboard_backup_explain" formatted="false">Ein Backup sichert deine Bibliothek und den Lesefortschritt. Stelle eines wieder her, wenn du von einem kompatiblen Reader wechselst.</string>
+    <string name="arc_l10n_onboard_restore_confirm" formatted="false">Nichts wird ohne deine Bestätigung wiederhergestellt.</string>
+    <string name="arc_l10n_onboard_backup_later" formatted="false">Automatische Backups kannst du später im Menü einrichten.</string>
+    <string name="arc_l10n_onboard_ready" formatted="false">Du kannst ARC jetzt erkunden.</string>
+    <string name="arc_l10n_onboard_discover_step" formatted="false">1. Entdecken</string>
+    <string name="arc_l10n_onboard_library_step" formatted="false">2. Zur Bibliothek hinzufügen</string>
+    <string name="arc_l10n_onboard_read_step" formatted="false">3. Lesen</string>
+    <string name="arc_l10n_onboard_need_help" formatted="false">Brauchst du Hilfe?</string>
+    <string name="arc_l10n_onboard_revisit_guide" formatted="false">Öffne Menü → Profil &amp; Einrichtung, um diesen Leitfaden erneut zu öffnen.</string>
+    <string name="arc_l10n_onboard_metron_optional" formatted="false">Optionale Cover und Comic-Informationen.</string>
+    <string name="arc_l10n_onboard_not_connected" formatted="false">Nicht verbunden</string>
+    <string name="arc_l10n_onboard_network_enabled" formatted="false">Netzwerkzugriff aktiviert</string>
+    <string name="arc_l10n_onboard_network_paused" formatted="false">Netzwerkzugriff pausiert</string>
+    <string name="arc_l10n_onboard_pause_metron" formatted="false">Metron pausieren</string>
+    <string name="arc_l10n_onboard_enable_metron" formatted="false">Metron aktivieren</string>
+    <string name="arc_l10n_onboard_account_setup" formatted="false">Konto einrichten</string>
+    <string name="arc_l10n_onboard_open_metron" formatted="false">metron.cloud öffnen</string>
+    <string name="arc_l10n_onboard_metron_steps" formatted="false">1. Melde dich an oder erstelle ein Metron-Konto.\n2. Suche im Konto nach API Tokens.\n3. Erstelle und kopiere ein Token.\n4. Füge es unten ein und speichere es.\n5. Aktiviere Metron und teste die Verbindung.</string>
+    <string name="arc_l10n_onboard_token_saved" formatted="false">API-Token auf diesem Gerät gespeichert</string>
+    <string name="arc_l10n_onboard_no_token" formatted="false">Kein Metron-Token gespeichert</string>
+    <string name="arc_l10n_onboard_hide_token" formatted="false">Token-Einstellungen ausblenden</string>
+    <string name="arc_l10n_onboard_manage_token" formatted="false">API-Token verwalten</string>
+    <string name="arc_l10n_onboard_replace_token" formatted="false">API-Token ersetzen</string>
+    <string name="arc_l10n_onboard_metron_token" formatted="false">Metron-API-Token</string>
+    <string name="arc_l10n_onboard_paste_token" formatted="false">Füge dein Metron-Token hier ein</string>
+    <string name="arc_l10n_onboard_save_token" formatted="false">Token speichern</string>
+    <string name="arc_l10n_onboard_remove_saved_token" formatted="false">Gespeichertes Token entfernen</string>
+    <string name="arc_l10n_onboard_token_private" formatted="false">Halte dein Token geheim. Es wird sicher auf diesem Gerät gespeichert.</string>
+    <string name="arc_l10n_onboard_testing_connection" formatted="false">Verbindung wird getestet…</string>
+    <string name="arc_l10n_onboard_test_connection" formatted="false">Verbindung testen</string>
+    <string name="arc_l10n_onboard_token_saved_test" formatted="false">Token verschlüsselt und gespeichert. Teste unten die Verbindung.</string>
+    <string name="arc_l10n_onboard_token_saved_enable" formatted="false">Token verschlüsselt und gespeichert. Aktiviere Metron für die Verbindung.</string>
+    <string name="arc_l10n_onboard_metron_connected" formatted="false">Erfolgreich mit Metron verbunden.</string>
+    <string name="arc_l10n_onboard_metron_rejected" formatted="false">Metron hat das Token abgelehnt. Prüfe oder ersetze es.</string>
 </resources>

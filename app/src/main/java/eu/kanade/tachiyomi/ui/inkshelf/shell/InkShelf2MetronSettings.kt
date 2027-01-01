@@ -43,7 +43,7 @@ import kotlinx.coroutines.launch
  * We never pre-fill it with the stored secret or show it as plain text.
  */
 @Composable
-internal fun InkShelf2MetronSettings() {
+internal fun InkShelf2MetronSettings(compact: Boolean = false) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
     val store = remember(context) { InkShelf2MetronTokenStore(context) }
@@ -90,14 +90,14 @@ internal fun InkShelf2MetronSettings() {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(11.dp),
     ) {
-        Text("Metron", color = InkShelf2Colors.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Text("Optional comic artwork and information.", color = InkShelf2Colors.Muted, fontSize = 12.sp)
+        if (!compact) Text(arcUiLabel("Metron"), color = InkShelf2Colors.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text(arcUiLabel("Optional comic artwork and information."), color = InkShelf2Colors.Muted, fontSize = 12.sp)
         Text(
-            when {
+            arcUiLabel(when {
                 !hasToken -> "Not connected"
                 networkEnabled -> "Network access enabled"
                 else -> "Network access paused"
-            },
+            }),
             color = InkShelf2Colors.AccentLight, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
         )
         if (hasToken) {
@@ -113,7 +113,7 @@ internal fun InkShelf2MetronSettings() {
                     color = InkShelf2Colors.Muted, fontSize = 11.sp)
             }
         }
-        InkShelf2ActionButton(
+        if (hasToken || !compact) InkShelf2ActionButton(
             label = if (networkEnabled) "Pause Metron" else "Enable Metron",
             enabled = hasToken && !testing,
             modifier = Modifier.fillMaxWidth(),
@@ -124,7 +124,7 @@ internal fun InkShelf2MetronSettings() {
             },
         )
         TextButton(onClick = { setupExpanded = !setupExpanded }, modifier = Modifier.fillMaxWidth()) {
-            Text(if (setupExpanded) "Hide setup instructions" else "Account setup", color = InkShelf2Colors.AccentLight)
+            Text(arcUiLabel(if (setupExpanded) "Hide setup instructions" else "Account setup"), color = InkShelf2Colors.AccentLight)
         }
         if (setupExpanded) {
         InkShelf2ActionButton(
@@ -140,18 +140,18 @@ internal fun InkShelf2MetronSettings() {
             },
         )
         Text(
-            "1. Sign in or create a Metron account.\n2. Find API Tokens on your account page.\n3. Create and copy a token.\n4. Paste it below, save and test.",
+            arcUiLabel("1. Sign in or create a Metron account.\n2. Find API Tokens on your account page.\n3. Create and copy a token.\n4. Paste it below and save.\n5. Enable Metron and test the connection."),
             color = InkShelf2Colors.Text, fontSize = 13.sp, lineHeight = 19.sp,
         )
         }
         Text(
-            if (hasToken) "API token saved on this device" else "No Metron token saved",
+            arcUiLabel(if (hasToken) "API token saved on this device" else "No Metron token saved"),
             color = if (hasToken) InkShelf2Colors.AccentLight else InkShelf2Colors.Muted,
             fontSize = 12.sp,
             fontWeight = FontWeight.Medium,
         )
         TextButton(onClick = { tokenExpanded = !tokenExpanded }, modifier = Modifier.fillMaxWidth()) {
-            Text(if (tokenExpanded) "Hide token settings" else "Manage API token", color = InkShelf2Colors.AccentLight)
+            Text(arcUiLabel(if (tokenExpanded) "Hide token settings" else "Manage API token"), color = InkShelf2Colors.AccentLight)
         }
         if (tokenExpanded || !hasToken) {
         OutlinedTextField(
@@ -160,8 +160,8 @@ internal fun InkShelf2MetronSettings() {
                 tokenInput = it
                 status = null
             },
-            label = { Text(if (hasToken) "Replace API token" else "Metron API token") },
-            placeholder = { Text("Paste your Metron token here") },
+            label = { Text(arcUiLabel(if (hasToken) "Replace API token" else "Metron API token")) },
+            placeholder = { Text(arcUiLabel("Paste your Metron token here")) },
             visualTransformation = PasswordVisualTransformation(),
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
@@ -191,12 +191,12 @@ internal fun InkShelf2MetronSettings() {
         )
         if (hasToken) {
             TextButton(onClick = { removing = true }, modifier = Modifier.fillMaxWidth()) {
-                Text("Remove Saved Token", color = InkShelf2Colors.Muted, fontSize = 12.sp)
+                Text(arcUiLabel("Remove Saved Token"), color = InkShelf2Colors.Muted, fontSize = 12.sp)
             }
         }
-        Text("Keep your token private. It is stored securely on this device.", color = InkShelf2Colors.Muted, fontSize = 11.sp)
+        Text(arcUiLabel("Keep your token private. It is stored securely on this device."), color = InkShelf2Colors.Muted, fontSize = 11.sp)
         }
-        InkShelf2ActionButton(
+        if (hasToken || !compact) InkShelf2ActionButton(
             label = if (testing) "Testing connection…" else "Test Connection",
             outlined = true,
             enabled = hasToken && networkEnabled && !testing,
@@ -227,17 +227,17 @@ internal fun InkShelf2MetronSettings() {
             },
         )
         status?.let {
-            Text(it, color = InkShelf2Colors.AccentLight, fontSize = 12.sp)
+            Text(arcUiLabel(it), color = InkShelf2Colors.AccentLight, fontSize = 12.sp)
         }
-        TextButton(onClick = { advancedExpanded = !advancedExpanded }, modifier = Modifier.fillMaxWidth()) {
+        if (!compact) TextButton(onClick = { advancedExpanded = !advancedExpanded }, modifier = Modifier.fillMaxWidth()) {
             Text(if (advancedExpanded) "Hide advanced" else "Advanced", color = InkShelf2Colors.AccentLight)
         }
-        if (advancedExpanded) {
+        if (!compact && advancedExpanded) {
             Text("Use one ARC installation per Metron account for live requests. Changing tokens does not bypass safety pauses.",
                 color = InkShelf2Colors.Muted, fontSize = 12.sp)
             ArcComicIdentityPanel()
         }
-        if (BuildConfig.DEBUG) {
+        if (!compact && BuildConfig.DEBUG) {
             TextButton(onClick = { diagnosticsExpanded = !diagnosticsExpanded }, modifier = Modifier.fillMaxWidth()) {
                 Text(if (diagnosticsExpanded) "Hide diagnostics" else "Metron & artwork diagnostics", color = InkShelf2Colors.AccentLight)
             }

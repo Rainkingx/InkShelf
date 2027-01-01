@@ -1950,6 +1950,10 @@ class InkShelf2Activity : AppCompatActivity() {
                             openTab(InkShelf2Tab.ACCOUNT)
                             importOpen = true
                         },
+                        onThemes = {
+                            openTab(InkShelf2Tab.ACCOUNT)
+                            themesOpen = true
+                        },
                     )
                     tab == InkShelf2Tab.HOME && activeCharacter != null -> pageState.SaveableStateProvider("character:${activeCharacter.id}") {
                         ArcCharacterProfile(
