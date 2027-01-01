@@ -136,6 +136,20 @@ internal fun InkShelf2SourceHub(
     val revisionDependency = revision
     val repos = prefs.extensionRepos().get().sorted()
     val languages = prefs.enabledLanguages().get()
+    var sourceLanguageOpen by remember { mutableStateOf(false) }
+    if (sourceLanguageOpen) {
+        ArcSourceLanguageDialog(
+            availableCodes = (sources.map { it.lang } + available.flatMap { ext -> ext.sources.map { it.lang } } + languages + listOf("en", "es")).toSet(),
+            selected = languages,
+            onApply = { selected ->
+                prefs.enabledLanguages().set(selected + "all")
+                revision += 1
+                onExtensionStateChanged()
+                sourceLanguageOpen = false
+            },
+            onDismiss = { sourceLanguageOpen = false },
+        )
+    }
     val hidden = prefs.hiddenSources().get()
     val pausedPackages = prefs.inkShelf2PausedExtensions().get()
     val pausedIds = installed.filter { it.pkgName in pausedPackages }
@@ -288,7 +302,7 @@ internal fun InkShelf2SourceHub(
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = { extensionActions = null }) { Text("Close") }
+                    TextButton(onClick = { extensionActions = null }) { Text(arcUiLabel("Close")) }
                 },
             )
         }
@@ -315,10 +329,10 @@ internal fun InkShelf2SourceHub(
                             info = "Could not launch uninstall: ${error.message ?: "unknown error"}"
                         }
                     }
-                }) { Text("Uninstall extension") }
+                }) { Text(arcUiLabel("Uninstall extension")) }
             },
             dismissButton = {
-                TextButton(onClick = { extensionRemoveConfirm = null }) { Text("Cancel") }
+                TextButton(onClick = { extensionRemoveConfirm = null }) { Text(arcUiLabel("Cancel")) }
             },
         )
     }
@@ -326,7 +340,7 @@ internal fun InkShelf2SourceHub(
     trustPending?.let { ext ->
         AlertDialog(
             onDismissRequest = { trustPending = null },
-            title = { Text("Trust this extension?") },
+            title = { Text(arcUiLabel("Trust this extension?")) },
             text = {
                 Text(
                     "${ext.name}\n\nPackage: ${ext.pkgName}\n\n" +
@@ -338,15 +352,15 @@ internal fun InkShelf2SourceHub(
                 TextButton(onClick = {
                     manager.trust(ext.pkgName, ext.versionCode, ext.signatureHash)
                     trustPending = null
-                }) { Text("Trust") }
+                }) { Text(arcUiLabel("Trust")) }
             },
-            dismissButton = { TextButton(onClick = { trustPending = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { trustPending = null }) { Text(arcUiLabel("Cancel")) } },
         )
     }
     removal?.let { url ->
         AlertDialog(
             onDismissRequest = { removal = null },
-            title = { Text("Remove repository?") },
+            title = { Text(arcUiLabel("Remove repository?")) },
             text = { Text(url) },
             confirmButton = {
                 TextButton(onClick = {
@@ -354,9 +368,9 @@ internal fun InkShelf2SourceHub(
                     revision++
                     removal = null
                     info = "Repository removed; installed extensions are unaffected."
-                }) { Text("Remove") }
+                }) { Text(arcUiLabel("Remove")) }
             },
-            dismissButton = { TextButton(onClick = { removal = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { removal = null }) { Text(arcUiLabel("Cancel")) } },
         )
     }
 
@@ -385,14 +399,19 @@ internal fun InkShelf2SourceHub(
                 listOf("Sources", "Extensions", "Repos").forEach { option ->
                     HubTab(
                         label = when (option) {
-                            "Sources" -> "Sources (${enabled.size})"
+                            "Sources" -> arcUiLabel("Sources") + " (${enabled.size})"
                             "Extensions" -> "Extensions"
-                            else -> "Repos (${repos.size})"
+                            else -> arcUiLabel("Repos") + " (${repos.size})"
                         },
                         active = tab == option,
                         modifier = Modifier.weight(1f),
                         onClick = { openHubTab(option) },
                     )
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = { sourceLanguageOpen = true }) {
+                    Text(arcUiLabel("Source languages"))
                 }
             }
             info?.let {
@@ -406,7 +425,7 @@ internal fun InkShelf2SourceHub(
                 item {
                     InkShelf2SectionHeading("Installed Comic Sources", null)
                     Text(
-                        "Browse installed sources. Long-press a source for update or reinstall options.",
+                        arcUiLabel("Browse installed sources. Long-press a source for update or reinstall options."),
                         modifier = Modifier.padding(horizontal = 16.dp),
                         color = InkShelf2Colors.Muted, fontSize = 12.sp,
                     )
@@ -456,9 +475,9 @@ internal fun InkShelf2SourceHub(
             }
             "Extensions" -> {
                 item {
-                    InkShelf2SectionHeading("Installed (${installed.size})", null)
+                    InkShelf2SectionHeading(arcUiLabel("Installed") + " (${installed.size})", null)
                     if (refreshing) {
-                        Text("Refreshing extension catalogue…",
+                        Text(arcUiLabel("Refreshing extension catalogue…"),
                             color = InkShelf2Colors.Muted, fontSize = 12.sp,
                             modifier = Modifier.padding(horizontal = 16.dp))
                     }
@@ -469,7 +488,7 @@ internal fun InkShelf2SourceHub(
                 if (pendingUpdates.isNotEmpty()) {
                     item(key = "update-all") {
                         InkShelf2ActionButton(
-                            if (bulkUpdating) "Updating Extensions…" else "Update All (" + pendingUpdates.size + ")",
+                            if (bulkUpdating) "Updating Extensions…" else arcUiFormat(eu.kanade.tachiyomi.R.string.arc_l10n_fmt_update_all_count, pendingUpdates.size),
                             onClick = { installAllUpdates() },
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                             enabled = !bulkUpdating,
@@ -516,8 +535,8 @@ internal fun InkShelf2SourceHub(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                if (paused) "Paused — hidden from discovery and fallback"
-                                else "Enabled — discover and read from this source",
+                                arcUiLabel(if (paused) "Paused — hidden from discovery and fallback"
+                                else "Enabled — discover and read from this source"),
                                 modifier = Modifier.weight(1f),
                                 color = InkShelf2Colors.Muted,
                                 fontSize = 11.sp,
@@ -536,7 +555,7 @@ internal fun InkShelf2SourceHub(
                     }
                 }
                 if (untrusted.isNotEmpty()) {
-                    item { InkShelf2SectionHeading("Untrusted (${untrusted.size})", null) }
+                    item { InkShelf2SectionHeading(arcUiLabel("Untrusted") + " (${untrusted.size})", null) }
                     items(untrusted, key = { "untrusted:" + it.pkgName }) { ext ->
                         HubInfoRow(ext.name, "Untrusted signature • ${ext.versionName}", "Review",
                             onAction = { trustPending = ext })
@@ -551,9 +570,9 @@ internal fun InkShelf2SourceHub(
                             ext.sources.any { it.name.contains(search, true) })
                 }.sortedBy { it.name }
                 item {
-                    InkShelf2SectionHeading("Available (${candidates.size})", null)
+                    InkShelf2SectionHeading(arcUiLabel("Available") + " (${candidates.size})", null)
                     InkShelf2ActionButton(
-                        if (availableExpanded) "Hide available sources" else "See more sources (${candidates.size})",
+                        if (availableExpanded) "Hide available sources" else arcUiFormat(eu.kanade.tachiyomi.R.string.arc_l10n_fmt_see_sources_count, candidates.size),
                         onClick = {
                             availableExpanded = !availableExpanded
                             if (!availableExpanded) search = ""
@@ -565,7 +584,7 @@ internal fun InkShelf2SourceHub(
                         OutlinedTextField(
                             value = search,
                             onValueChange = { search = it },
-                            placeholder = { Text("Search available sources") },
+                            placeholder = { Text(arcUiLabel("Search available sources")) },
                             singleLine = true,
                             shape = RoundedCornerShape(24.dp),
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
@@ -605,7 +624,7 @@ internal fun InkShelf2SourceHub(
             else -> {
                 item {
                     InkShelf2SectionHeading("Extension Repositories", null)
-                    Text("Only add repositories you trust. Extensions run code inside ARC.",
+                    Text(arcUiLabel("Only add repositories you trust. Extensions run code inside ARC."),
                         color = InkShelf2Colors.Muted, fontSize = 12.sp,
                         modifier = Modifier.padding(horizontal = 16.dp))
                     OutlinedTextField(
@@ -670,7 +689,7 @@ private fun HubTab(label: String, active: Boolean, modifier: Modifier, onClick: 
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, color = Color.White, fontSize = 11.sp,
+        Text(arcUiLabel(label), color = Color.White, fontSize = 11.sp,
             fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
     }
 }

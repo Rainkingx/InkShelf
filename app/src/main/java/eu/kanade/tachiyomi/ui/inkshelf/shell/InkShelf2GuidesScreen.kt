@@ -306,7 +306,7 @@ internal fun InkShelf2GuidesScreen(
             Row(modifier = Modifier.padding(horizontal = 16.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { InkShelf2PageHeading(shelf ?: "The Main Event") }
                 if (shelf == null) TextButton(onClick = { createEvent = true }) {
-                    Text("+ Create Event", color = InkShelf2Colors.AccentLight)
+                    Text(arcUiLabel("+ Create Event"), color = InkShelf2Colors.AccentLight)
                 }
             }
         }
@@ -314,7 +314,7 @@ internal fun InkShelf2GuidesScreen(
             item(key = "shelf-back") {
                 TextButton(onClick = { shelf = null; shown = 8 }, modifier = Modifier.padding(horizontal = 12.dp)) {
                     Icon(Icons.Outlined.ArrowBack, contentDescription = null)
-                    Text("  All events", color = InkShelf2Colors.AccentLight)
+                    Text(arcUiLabel("  All events"), color = InkShelf2Colors.AccentLight)
                 }
             }
         }
@@ -341,7 +341,7 @@ internal fun InkShelf2GuidesScreen(
                     )
                     if (guideSearch.isNotBlank()) {
                         TextButton(onClick = { guideSearch = "" }) {
-                            Text("Clear", color = InkShelf2Colors.AccentLight, fontSize = 12.sp)
+                            Text(arcUiLabel("Clear"), color = InkShelf2Colors.AccentLight, fontSize = 12.sp)
                         }
                     }
                 }
@@ -364,7 +364,7 @@ internal fun InkShelf2GuidesScreen(
                                 .padding(horizontal = 15.dp, vertical = 9.dp),
                         ) {
                             Text(
-                                option,
+                                arcUiLabel(option),
                                 color = InkShelf2Colors.Text,
                                 fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                                 fontSize = 12.sp,
@@ -378,7 +378,7 @@ internal fun InkShelf2GuidesScreen(
             item(key = "verified-guides-heading") {
                 Row(modifier = Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) {
-                        InkShelf2PageHeading(if (timeline) "Event Timeline" else if (browsing) "Results (${matching.size})" else "Browse Events")
+                        InkShelf2PageHeading(if (timeline) "Event Timeline" else if (browsing) arcUiLabel("Results") + " (${matching.size})" else "Browse Events")
                     }
                     IconButton(onClick = {
                         timeline = false
@@ -404,7 +404,7 @@ internal fun InkShelf2GuidesScreen(
                         verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.weight(1f)) { InkShelf2PageHeading(name) }
                         TextButton(onClick = { shelf = name; shown = 8 }) {
-                            Text("See All", color = InkShelf2Colors.AccentLight)
+                            Text(arcUiLabel("See All"), color = InkShelf2Colors.AccentLight)
                         }
                     }
                     ArcComicCoverShelf(wideCoverWidth = 105.dp) { coverWidth ->
@@ -422,7 +422,7 @@ internal fun InkShelf2GuidesScreen(
         } else {
             if (gridItems.isEmpty()) {
                 item(key = "guide-no-results") {
-                    Text("No guides match this selection.", modifier = Modifier.padding(16.dp),
+                    Text(arcUiLabel("No guides match this selection."), modifier = Modifier.padding(16.dp),
                         color = InkShelf2Colors.Muted, fontSize = 13.sp)
                 }
             }
@@ -442,9 +442,9 @@ internal fun InkShelf2GuidesScreen(
                 item(key = "guide-show-more") {
                     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Showing ${shown.coerceAtMost(gridItems.size)} of ${gridItems.size}", color = InkShelf2Colors.Muted, fontSize = 12.sp)
+                        Text(arcUiFormat(eu.kanade.tachiyomi.R.string.arc_l10n_fmt_showing_count, shown.coerceAtMost(gridItems.size), gridItems.size), color = InkShelf2Colors.Muted, fontSize = 12.sp)
                         TextButton(onClick = { shown += 8 }) {
-                            Text("Show More", color = InkShelf2Colors.AccentLight)
+                            Text(arcUiLabel("Show More"), color = InkShelf2Colors.AccentLight)
                         }
                     }
                 }
@@ -579,14 +579,14 @@ private fun InkShelf2GuideDetails(
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Delete event?") },
-            text = { Text("Delete \"" + guide.name + "\" and its custom reading order? Your comics, downloads and comic reading progress will be kept.") },
+            title = { Text(arcUiLabel("Delete event?")) },
+            text = { Text(arcUiFormat(eu.kanade.tachiyomi.R.string.arc_l10n_fmt_delete_event, guide.name)) },
             confirmButton = {
                 TextButton(onClick = { confirmDelete = false; onDeleteEvent() }) {
-                    Text("Delete", color = Color(0xFFFF7777))
+                    Text(arcUiLabel("Delete"), color = Color(0xFFFF7777))
                 }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(arcUiLabel("Cancel")) } },
         )
     }
     var relatedExpanded by remember(guide.id) { mutableStateOf(true) }
@@ -603,8 +603,8 @@ private fun InkShelf2GuideDetails(
     if (confirmReset) {
         AlertDialog(
             onDismissRequest = { confirmReset = false },
-            title = { Text("Reset event progress?") },
-            text = { Text("Reset the complete event, not just the selected reading mode. Matched issues become unread and restart on page one. This also affects shared Library progress. Downloads and bookmarks are kept. Grouped multi-issue chapters are not reset.") },
+            title = { Text(arcUiLabel("Reset event progress?")) },
+            text = { Text(androidx.compose.ui.res.stringResource(eu.kanade.tachiyomi.R.string.arc_l10n_txt_reset_event_warning)) },
             confirmButton = { TextButton(onClick = {
                 confirmReset = false
                 resetting = true
@@ -623,8 +623,8 @@ private fun InkShelf2GuideDetails(
                         resetting = false
                     }
                 }
-            }) { Text("Reset") } },
-            dismissButton = { TextButton(onClick = { confirmReset = false }) { Text("Cancel") } },
+            }) { Text(arcUiLabel("Reset")) } },
+            dismissButton = { TextButton(onClick = { confirmReset = false }) { Text(arcUiLabel("Cancel")) } },
         )
     }
     val readIds = remember(guide.id, progress, manualRevision, refreshEpoch) {
@@ -718,10 +718,10 @@ private fun InkShelf2GuideDetails(
     if (downloadChoices) {
         AlertDialog(
             onDismissRequest = { downloadChoices = false },
-            title = { Text("Download Event Issues") },
+            title = { Text(arcUiLabel("Download Event Issues")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("Only already matched, downloadable issues are queued. Open an unmatched issue first to link it to an available source. Existing offline or queued issues are skipped.")
+                    Text(androidx.compose.ui.res.stringResource(eu.kanade.tachiyomi.R.string.arc_l10n_txt_download_event_warning))
                     listOf(
                         "Essential" to essentialIssues,
                         "Complete" to all,
@@ -733,10 +733,10 @@ private fun InkShelf2GuideDetails(
                             onClick = { downloadChoices = false; onDownload(eligible) },
                         ) { Text("$label (${eligible.size} of ${issues.size})") }
                     }
-                    Text("Your existing download and cleanup settings still apply.", color = InkShelf2Colors.Muted, fontSize = 11.sp)
+                    Text(arcUiLabel("Your existing download and cleanup settings still apply."), color = InkShelf2Colors.Muted, fontSize = 11.sp)
                 }
             },
-            confirmButton = { TextButton(onClick = { downloadChoices = false }) { Text("Close") } },
+            confirmButton = { TextButton(onClick = { downloadChoices = false }) { Text(arcUiLabel("Close")) } },
         )
     }
 
@@ -759,22 +759,22 @@ private fun InkShelf2GuideDetails(
             DropdownMenu(expanded = optionsOpen, onDismissRequest = { optionsOpen = false }) {
                 if (guide.type == "CUSTOM") {
                     DropdownMenuItem(
-                        text = { Text("Edit event") },
+                        text = { Text(arcUiLabel("Edit event")) },
                         onClick = { optionsOpen = false; editInfo = true },
                     )
                     DropdownMenuItem(
-                        text = { Text("Change artwork") },
+                        text = { Text(arcUiLabel("Change artwork")) },
                         enabled = !changingArtwork,
                         onClick = { optionsOpen = false; artworkPicker.launch("image/*") },
                     )
                     DropdownMenuItem(
-                        text = { Text("Delete event", color = Color(0xFFFF7777)) },
+                        text = { Text(arcUiLabel("Delete event"), color = Color(0xFFFF7777)) },
                         enabled = !changingArtwork && !preparingDownloads && !currentlyOpening && !resetting,
                         onClick = { optionsOpen = false; confirmDelete = true },
                     )
                 }
                 DropdownMenuItem(
-                    text = { Text(if (hideRead) "Show completed issues" else "Hide completed issues") },
+                    text = { Text(arcUiLabel(if (hideRead) "Show completed issues" else "Hide completed issues")) },
                     onClick = {
                         hideRead = !hideRead
                         InkShelf2GuidesData.setDisplayOption(context, guide.id, "hide_read", hideRead)
@@ -782,7 +782,7 @@ private fun InkShelf2GuideDetails(
                     },
                 )
                 DropdownMenuItem(
-                    text = { Text(if (spoilerSafe) "Turn off spoiler protection" else "Turn on spoiler protection") },
+                    text = { Text(arcUiLabel(if (spoilerSafe) "Turn off spoiler protection" else "Turn on spoiler protection")) },
                     onClick = {
                         spoilerSafe = !spoilerSafe
                         InkShelf2GuidesData.setDisplayOption(context, guide.id, "spoilers", spoilerSafe)
@@ -790,11 +790,11 @@ private fun InkShelf2GuideDetails(
                     },
                 )
                 DropdownMenuItem(
-                    text = { Text("Edit reading order") },
+                    text = { Text(arcUiLabel("Edit reading order")) },
                     onClick = { optionsOpen = false; editOrder = true },
                 )
                 DropdownMenuItem(
-                    text = { Text("Reset event progress") },
+                    text = { Text(arcUiLabel("Reset event progress")) },
                     enabled = progressReady && !resetting && !currentlyOpening && all.isNotEmpty(),
                     onClick = { optionsOpen = false; confirmReset = true },
                 )
@@ -828,7 +828,7 @@ private fun InkShelf2GuideDetails(
                 }
                 if (essentialMissing) {
                     Text(
-                        "No shorter essential path is provided for this event, so the complete order is shown.",
+                        arcUiLabel("No shorter essential path is provided for this event, so the complete order is shown."),
                         color = InkShelf2Colors.Muted, fontSize = 11.sp,
                     )
                 }
@@ -882,7 +882,7 @@ private fun InkShelf2GuideDetails(
                         color = InkShelf2Colors.Muted, fontSize = 11.sp)
                 }
                 if (currentlyOpening) {
-                    Text("Finding the exact issue in your installed sources…",
+                    Text(arcUiLabel("Finding the exact issue in your installed sources…"),
                         color = InkShelf2Colors.Muted, fontSize = 12.sp)
                 }
                 if (!readingError.isNullOrBlank()) {
@@ -893,7 +893,7 @@ private fun InkShelf2GuideDetails(
         }
         item(key = "reading-order-title") {
             Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-                Text(if (essential) "Essential Reading" else "Complete Reading Order",
+                Text(arcUiLabel(if (essential) "Essential Reading" else "Complete Reading Order"),
                     color = InkShelf2Colors.Text,
                     fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Text("Showing ${displayedIssues.size} of ${visibleIssues.size}" +
@@ -914,7 +914,7 @@ private fun InkShelf2GuideDetails(
             }
         } else if (visibleIssues.isEmpty()) {
             item {
-                Text("All listed issues are completed. Show completed issues from the event menu.",
+                Text(arcUiLabel("All listed issues are completed. Show completed issues from the event menu."),
                     modifier = Modifier.padding(horizontal = 16.dp), color = InkShelf2Colors.Muted, fontSize = 13.sp)
             }
         } else {
@@ -961,7 +961,7 @@ private fun InkShelf2GuideDetails(
                     }
                     val state = offline[issue.id]
                     if (issue.sourceUnavailable) {
-                        Text("UNAVAILABLE", color = InkShelf2Colors.Muted, fontSize = 10.sp)
+                        Text(arcUiLabel("UNAVAILABLE"), color = InkShelf2Colors.Muted, fontSize = 10.sp)
                     } else {
                         IconButton(
                             onClick = { onDownload(listOf(issue)) },
@@ -1023,7 +1023,7 @@ private fun InkShelf2GuideDetails(
                         onClick = { relatedExpanded = !relatedExpanded },
                         modifier = Modifier.padding(horizontal = 8.dp),
                     ) {
-                        Text(if (relatedExpanded) "Related Events · Hide" else "Related Events · Show",
+                        Text(arcUiLabel(if (relatedExpanded) "Related Events · Hide" else "Related Events · Show"),
                             color = InkShelf2Colors.AccentLight, fontSize = 13.sp)
                     }
                     if (relatedExpanded) {
@@ -1154,7 +1154,7 @@ private fun InkShelf2EventTimelineRow(
                     Box(Modifier.size(7.dp).background(InkShelf2Colors.Accent, RoundedCornerShape(50)))
                 }
                 if (completed > 0 && path.isNotEmpty()) {
-                    Text("$completed of ${path.size} read", color = InkShelf2Colors.AccentLight, fontSize = 11.sp)
+                    Text(arcUiFormat(eu.kanade.tachiyomi.R.string.arc_l10n_fmt_seen_count, completed, path.size), color = InkShelf2Colors.AccentLight, fontSize = 11.sp)
                 }
             }
             Icon(Icons.Outlined.ChevronRight, "Open event", tint = InkShelf2Colors.Muted)

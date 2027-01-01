@@ -91,13 +91,13 @@ internal fun InkShelf2WelcomeScreen(
                 }) {
                     Icon(
                         Icons.Outlined.ArrowBack,
-                        contentDescription = if (step == 0) "Exit setup" else "Back",
+                        contentDescription = arcUiLabel(if (step == 0) "Exit setup" else "Back"),
                         tint = InkShelf2Colors.Text,
                     )
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        "WELCOME TO ARC",
+                        arcUiLabel("WELCOME TO ARC"),
                         color = InkShelf2Colors.AccentLight,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.sp,
@@ -136,14 +136,14 @@ internal fun InkShelf2WelcomeScreen(
                         OutlinedTextField(
                             value = name,
                             onValueChange = { name = it.take(35) },
-                            label = { Text("Display name (optional)") },
-                            placeholder = { Text("What should we call you?") },
+                            label = { Text(arcUiLabel("Display name (optional)")) },
+                            placeholder = { Text(arcUiLabel("What should we call you?")) },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
                             shape = RoundedCornerShape(12.dp),
                         )
                         Text(
-                            "Your name is optional and stays on this device. Change it later in Menu → Your Profile.",
+                            arcUiLabel("Your name is optional and stays on this device. Change it later in Menu → Your Profile."),
                             color = InkShelf2Colors.Muted,
                             fontSize = 11.sp,
                         )
@@ -273,7 +273,7 @@ internal fun InkShelf2WelcomeScreen(
                 }
                 if (step != steps.lastIndex) {
                     TextButton(onClick = { finishSetup() }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Start using ARC now", color = InkShelf2Colors.AccentLight, fontSize = 14.sp)
+                        Text(arcUiLabel("Start using ARC now"), color = InkShelf2Colors.AccentLight, fontSize = 14.sp)
                     }
                 }
             }
@@ -284,8 +284,8 @@ internal fun InkShelf2WelcomeScreen(
 @Composable
 private fun GuideText(title: String, description: String) {
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Text(title, color = InkShelf2Colors.Text, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-        Text(description, color = InkShelf2Colors.Muted, fontSize = 13.sp, lineHeight = 18.sp)
+        Text(arcUiLabel(title), color = InkShelf2Colors.Text, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+        Text(arcUiLabel(description), color = InkShelf2Colors.Muted, fontSize = 13.sp, lineHeight = 18.sp)
     }
 }
 

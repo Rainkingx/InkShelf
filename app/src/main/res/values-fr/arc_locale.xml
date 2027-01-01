@@ -1,0 +1,505 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="arc_l10n_home_70f8bb" formatted="false">Accueil</string>
+    <string name="arc_l10n_discover_4827ea" formatted="false">Découvrir</string>
+    <string name="arc_l10n_library_b8100f" formatted="false">Bibliothèque</string>
+    <string name="arc_l10n_events_c5497b" formatted="false">Événements</string>
+    <string name="arc_l10n_menu_57f5f5" formatted="false">Menu</string>
+    <string name="arc_l10n_account_85dfa3" formatted="false">Compte</string>
+    <string name="arc_l10n_good_morning_0f7689" formatted="false">Bonjour</string>
+    <string name="arc_l10n_good_afternoon_13fd0a" formatted="false">Bon après-midi</string>
+    <string name="arc_l10n_good_evening_6a4f54" formatted="false">Bonsoir</string>
+    <string name="arc_l10n_doom_welcomes_you_1cd4bc" formatted="false">Doom vous souhaite la bienvenue</string>
+    <string name="arc_l10n_reign_of_latveria_629879" formatted="false">RÈGNE DE LATVÉRIE</string>
+    <string name="arc_l10n_doom_s_daily_decree_89e7ac" formatted="false">DÉCRET DU JOUR DE DOOM</string>
+    <string name="arc_l10n_today_s_feature_7a2e48" formatted="false">À LA UNE AUJOURD\'HUI</string>
+    <string name="arc_l10n_explore_today_s_selection_1accc7" formatted="false">Découvrez la sélection du jour</string>
+    <string name="arc_l10n_loading_today_s_comics_6373a1" formatted="false">Chargement des comics du jour…</string>
+    <string name="arc_l10n_view_all_picks_c697d1" formatted="false">Voir la sélection</string>
+    <string name="arc_l10n_first_saved_88b35e" formatted="false">Déjà ajouté</string>
+    <string name="arc_l10n_save_first_9cf53a" formatted="false">Enregistrer</string>
+    <string name="arc_l10n_issues_waiting_for_you_b2924b" formatted="false">Numéros à lire</string>
+    <string name="arc_l10n_recently_added_66560f" formatted="false">Ajouts récents</string>
+    <string name="arc_l10n_continue_reading_54800d" formatted="false">Reprendre la lecture</string>
+    <string name="arc_l10n_downloaded_c61970" formatted="false">Téléchargés</string>
+    <string name="arc_l10n_following_90eeb1" formatted="false">Abonnements</string>
+    <string name="arc_l10n_offline_e01fa7" formatted="false">Hors ligne</string>
+    <string name="arc_l10n_offline_reading_fd72f0" formatted="false">Lecture hors ligne</string>
+    <string name="arc_l10n_read_852b43" formatted="false">Lire</string>
+    <string name="arc_l10n_read_now_9f7622" formatted="false">Lire maintenant</string>
+    <string name="arc_l10n_continue_2e0262" formatted="false">Continuer</string>
+    <string name="arc_l10n_resume_b3bd0b" formatted="false">Reprendre</string>
+    <string name="arc_l10n_opening_b1b853" formatted="false">Ouverture…</string>
+    <string name="arc_l10n_loading_33ce41" formatted="false">Chargement…</string>
+    <string name="arc_l10n_unavailable_2c9c1f" formatted="false">Indisponible</string>
+    <string name="arc_l10n_unavailable_ab82ec" formatted="false">INDISPONIBLE</string>
+    <string name="arc_l10n_no_issues_cf614d" formatted="false">Aucun numéro</string>
+    <string name="arc_l10n_checking_820d60" formatted="false">Vérification…</string>
+    <string name="arc_l10n_queued_6a5998" formatted="false">En attente</string>
+    <string name="arc_l10n_retry_9f5cd8" formatted="false">Réessayer</string>
+    <string name="arc_l10n_download_a479c9" formatted="false">Télécharger</string>
+    <string name="arc_l10n_downloads_a862c2" formatted="false">Téléchargements</string>
+    <string name="arc_l10n_download_issue_7b12c3" formatted="false">Télécharger le numéro</string>
+    <string name="arc_l10n_download_issues_1027a3" formatted="false">Télécharger les numéros</string>
+    <string name="arc_l10n_read_issue_f9a700" formatted="false">Lire le numéro</string>
+    <string name="arc_l10n_add_to_254dee" formatted="false">Ajouter à</string>
+    <string name="arc_l10n_add_61cc55" formatted="false">Ajouter</string>
+    <string name="arc_l10n_add_to_library_84540e" formatted="false">Ajouter à la bibliothèque</string>
+    <string name="arc_l10n_in_library_ed32f1" formatted="false">Dans la bibliothèque</string>
+    <string name="arc_l10n_add_to_event_539050" formatted="false">Ajouter à un événement</string>
+    <string name="arc_l10n_event_ad8919" formatted="false">Événement</string>
+    <string name="arc_l10n_cancel_77dfd2" formatted="false">Annuler</string>
+    <string name="arc_l10n_close_bbfa77" formatted="false">Fermer</string>
+    <string name="arc_l10n_done_e9b450" formatted="false">Terminé</string>
+    <string name="arc_l10n_confirm_04a212" formatted="false">Confirmer</string>
+    <string name="arc_l10n_reset_44c57a" formatted="false">Réinitialiser</string>
+    <string name="arc_l10n_remove_e96390" formatted="false">Retirer</string>
+    <string name="arc_l10n_delete_f6fdbe" formatted="false">Supprimer</string>
+    <string name="arc_l10n_save_efc007" formatted="false">Enregistrer</string>
+    <string name="arc_l10n_read_less_32abdf" formatted="false">Lire moins</string>
+    <string name="arc_l10n_read_more_ad086c" formatted="false">Lire la suite</string>
+    <string name="arc_l10n_see_all_2941c5" formatted="false">Tout voir</string>
+    <string name="arc_l10n_see_all_8196e4" formatted="false">Tout voir</string>
+    <string name="arc_l10n_see_all_1f566a" formatted="false">Tout voir  ›</string>
+    <string name="arc_l10n_see_more_issues_96fe6c" formatted="false">Plus de numéros</string>
+    <string name="arc_l10n_show_more_abeed8" formatted="false">Afficher plus</string>
+    <string name="arc_l10n_show_all_comics_268bbc" formatted="false">Voir tous les comics</string>
+    <string name="arc_l10n_browse_2f3b5c" formatted="false">Parcourir</string>
+    <string name="arc_l10n_search_bce064" formatted="false">Rechercher</string>
+    <string name="arc_l10n_search_comics_657220" formatted="false">Rechercher des comics</string>
+    <string name="arc_l10n_search_comics_characters_events_a844e1" formatted="false">Comics, personnages, événements…</string>
+    <string name="arc_l10n_discover_comics_4182fa" formatted="false">Découvrir les comics</string>
+    <string name="arc_l10n_find_guide_issue_902d9d" formatted="false">Trouver le numéro du guide</string>
+    <string name="arc_l10n_recent_searches_a73d29" formatted="false">Recherches récentes</string>
+    <string name="arc_l10n_clear_719ea3" formatted="false">Effacer</string>
+    <string name="arc_l10n_search_installed_sources_a61a70" formatted="false">Rechercher dans les sources</string>
+    <string name="arc_l10n_enter_at_least_2_characters_to_search_yo_80af10" formatted="false">Saisissez au moins 2 caractères pour rechercher dans vos extensions.</string>
+    <string name="arc_l10n_search_unavailable_c32b9f" formatted="false">Recherche indisponible</string>
+    <string name="arc_l10n_sources_unavailable_4df6c6" formatted="false">Sources indisponibles</string>
+    <string name="arc_l10n_some_sources_unavailable_f51491" formatted="false">Certaines sources sont indisponibles</string>
+    <string name="arc_l10n_characters_b6f59f" formatted="false">Personnages</string>
+    <string name="arc_l10n_characters_teams_b81913" formatted="false">Personnages et équipes</string>
+    <string name="arc_l10n_series_40c20d" formatted="false">Séries</string>
+    <string name="arc_l10n_issues_30ce4c" formatted="false">Numéros</string>
+    <string name="arc_l10n_collections_4bbb63" formatted="false">Collections</string>
+    <string name="arc_l10n_browse_all_7ecbd0" formatted="false">Tout parcourir</string>
+    <string name="arc_l10n_new_this_week_62b485" formatted="false">Nouveau cette semaine</string>
+    <string name="arc_l10n_new_series_27602d" formatted="false">Nouvelle série</string>
+    <string name="arc_l10n_picks_for_you_0d4567" formatted="false">Sélection pour vous</string>
+    <string name="arc_l10n_personalised_picks_6e8fe0" formatted="false">Sélection personnalisée</string>
+    <string name="arc_l10n_trending_now_1cfe4b" formatted="false">Tendances</string>
+    <string name="arc_l10n_trending_right_now_2a0e6d" formatted="false">Tendances du moment</string>
+    <string name="arc_l10n_critically_acclaimed_841817" formatted="false">Plébiscités par la critique</string>
+    <string name="arc_l10n_hidden_gems_d934db" formatted="false">Pépites cachées</string>
+    <string name="arc_l10n_daily_spotlight_34a01c" formatted="false">À la une du jour</string>
+    <string name="arc_l10n_spotlight_14ab80" formatted="false">À la une</string>
+    <string name="arc_l10n_pulse_b3cc66" formatted="false">Pulse</string>
+    <string name="arc_l10n_the_pulse_77e478" formatted="false">The Pulse</string>
+    <string name="arc_l10n_comic_scan_57f6b0" formatted="false">Scanner un comic</string>
+    <string name="arc_l10n_beyond_the_panel_8e417e" formatted="false">Beyond the Panel</string>
+    <string name="arc_l10n_release_radar_04b6dc" formatted="false">Radar des sorties</string>
+    <string name="arc_l10n_risers_and_recent_releases_from_your_sou_56cf13" formatted="false">Séries en progression et sorties récentes de vos sources</string>
+    <string name="arc_l10n_preparing_collections_3db7c4" formatted="false">Préparation des collections…</string>
+    <string name="arc_l10n_collections_will_appear_when_suitable_co_9d15dc" formatted="false">Les collections apparaîtront lorsque des comics correspondants seront disponibles.</string>
+    <string name="arc_l10n_why_this_6f37ce" formatted="false">Pourquoi ce choix ?</string>
+    <string name="arc_l10n_all_sources_c0e8e5" formatted="false">Toutes les sources</string>
+    <string name="arc_l10n_all_years_0977c7" formatted="false">Toutes les années</string>
+    <string name="arc_l10n_all_6a7208" formatted="false">Tous</string>
+    <string name="arc_l10n_reading_cffa2a" formatted="false">En cours</string>
+    <string name="arc_l10n_completed_1798b3" formatted="false">Terminés</string>
+    <string name="arc_l10n_on_hold_73fd29" formatted="false">En pause</string>
+    <string name="arc_l10n_my_library_7996cc" formatted="false">Ma bibliothèque</string>
+    <string name="arc_l10n_latverian_archive_2b3e74" formatted="false">Archives latvériennes</string>
+    <string name="arc_l10n_local_comic_34c6e8" formatted="false">Comic local</string>
+    <string name="arc_l10n_start_a_comic_and_pick_it_up_here_669114" formatted="false">Commencez un comic et reprenez-le ici.</string>
+    <string name="arc_l10n_comics_ready_to_read_offline_will_appear_258542" formatted="false">Les comics disponibles hors ligne apparaîtront ici.</string>
+    <string name="arc_l10n_save_a_series_to_your_library_to_follow__4fc49e" formatted="false">Ajoutez une série à votre bibliothèque pour la suivre.</string>
+    <string name="arc_l10n_your_collection_will_appear_here_when_yo_e9fe9f" formatted="false">Votre collection apparaîtra ici lorsque vous ajouterez des comics à la bibliothèque.</string>
+    <string name="arc_l10n_no_comics_have_recorded_reading_progress_b3775c" formatted="false">Aucun comic n\'a encore de progression enregistrée.</string>
+    <string name="arc_l10n_no_comics_have_been_fully_read_yet_f24770" formatted="false">Aucun comic n\'a encore été lu en entier.</string>
+    <string name="arc_l10n_no_comics_are_on_hold_hold_a_cover_and_c_8e3e8b" formatted="false">Aucun comic en pause. Appuyez longuement sur une couverture et choisissez Modifier l\'état de lecture pour suspendre un comic.</string>
+    <string name="arc_l10n_your_next_comic_awaits_2f9a68" formatted="false">Votre prochain comic vous attend</string>
+    <string name="arc_l10n_find_a_comic_in_discover_and_tap_add_to__54cf2c" formatted="false">Trouvez un comic dans Découvrir et ajoutez-le à votre bibliothèque pour commencer votre collection.</string>
+    <string name="arc_l10n_no_comics_in_this_view_54c295" formatted="false">Aucun comic dans cette vue</string>
+    <string name="arc_l10n_grid_view_d44ec8" formatted="false">Vue grille</string>
+    <string name="arc_l10n_list_view_694bbd" formatted="false">Vue liste</string>
+    <string name="arc_l10n_saved_events_490e1e" formatted="false">Événements enregistrés</string>
+    <string name="arc_l10n_the_main_event_4bf7f3" formatted="false">Le grand événement</string>
+    <string name="arc_l10n_create_event_efb64c" formatted="false">+ Créer un événement</string>
+    <string name="arc_l10n_create_event_53a956" formatted="false">Créer un événement</string>
+    <string name="arc_l10n_all_events_626c3c" formatted="false">  Tous les événements</string>
+    <string name="arc_l10n_event_timeline_cfdff1" formatted="false">Chronologie des événements</string>
+    <string name="arc_l10n_browse_events_5eca60" formatted="false">Explorer les événements</string>
+    <string name="arc_l10n_results_612e12" formatted="false">Résultats</string>
+    <string name="arc_l10n_search_verified_guides_a10bd4" formatted="false">Rechercher des guides vérifiés…</string>
+    <string name="arc_l10n_no_guides_match_this_selection_d13cbe" formatted="false">Aucun guide ne correspond à cette sélection.</string>
+    <string name="arc_l10n_essential_b4183c" formatted="false">Essentiel</string>
+    <string name="arc_l10n_essential_53d9d9" formatted="false">✓ Essentiel</string>
+    <string name="arc_l10n_complete_1f5a1a" formatted="false">Complet</string>
+    <string name="arc_l10n_complete_d34b4d" formatted="false">✓ Complet</string>
+    <string name="arc_l10n_essential_reading_0765ea" formatted="false">Lecture essentielle</string>
+    <string name="arc_l10n_complete_reading_order_0c58b5" formatted="false">Ordre de lecture complet</string>
+    <string name="arc_l10n_edit_event_a70284" formatted="false">Modifier l\'événement</string>
+    <string name="arc_l10n_change_artwork_998df3" formatted="false">Changer l\'illustration</string>
+    <string name="arc_l10n_delete_event_cb30da" formatted="false">Supprimer l\'événement</string>
+    <string name="arc_l10n_delete_event_ce712d" formatted="false">Supprimer l\'événement ?</string>
+    <string name="arc_l10n_reset_event_progress_ae57b7" formatted="false">Réinitialiser la progression de l\'événement</string>
+    <string name="arc_l10n_reset_event_progress_aedc28" formatted="false">Réinitialiser la progression de l\'événement ?</string>
+    <string name="arc_l10n_edit_reading_order_59e880" formatted="false">Modifier l\'ordre de lecture</string>
+    <string name="arc_l10n_show_completed_issues_7056dc" formatted="false">Afficher les numéros lus</string>
+    <string name="arc_l10n_hide_completed_issues_effa93" formatted="false">Masquer les numéros lus</string>
+    <string name="arc_l10n_turn_off_spoiler_protection_ae6f84" formatted="false">Désactiver la protection anti-spoilers</string>
+    <string name="arc_l10n_turn_on_spoiler_protection_a64336" formatted="false">Activer la protection anti-spoilers</string>
+    <string name="arc_l10n_preparing_0b1d6c" formatted="false">Préparation…</string>
+    <string name="arc_l10n_download_event_issues_2361b2" formatted="false">Télécharger les numéros de l\'événement</string>
+    <string name="arc_l10n_your_existing_download_and_cleanup_setti_e9bab9" formatted="false">Vos paramètres de téléchargement et de nettoyage restent applicables.</string>
+    <string name="arc_l10n_finding_the_exact_issue_in_your_installe_f2e6c6" formatted="false">Recherche du numéro exact dans vos sources installées…</string>
+    <string name="arc_l10n_all_listed_issues_are_completed_show_com_2b3798" formatted="false">Tous les numéros de la liste ont été lus. Affichez les numéros lus depuis le menu de l\'événement.</string>
+    <string name="arc_l10n_related_events_hide_427cf6" formatted="false">Événements liés · Masquer</string>
+    <string name="arc_l10n_related_events_show_518956" formatted="false">Événements liés · Afficher</string>
+    <string name="arc_l10n_spoiler_protection_is_on_unread_issue_ar_ea8031" formatted="false">La protection anti-spoilers est activée. Les illustrations des numéros non lus et le résumé de l\'événement sont masqués.</string>
+    <string name="arc_l10n_no_shorter_essential_path_is_provided_fo_27c7c7" formatted="false">Aucun parcours essentiel plus court n\'est fourni pour cet événement ; l\'ordre complet est affiché.</string>
+    <string name="arc_l10n_synopsis_36c063" formatted="false">Synopsis</string>
+    <string name="arc_l10n_more_like_this_a11d81" formatted="false">Dans le même esprit</string>
+    <string name="arc_l10n_more_like_this_dde3d8" formatted="false">Dans le même esprit</string>
+    <string name="arc_l10n_comic_details_756d78" formatted="false">Détails du comic</string>
+    <string name="arc_l10n_comic_not_connected_133d95" formatted="false">Comic non associé</string>
+    <string name="arc_l10n_issues_unavailable_e23870" formatted="false">Numéros indisponibles</string>
+    <string name="arc_l10n_refresh_unsuccessful_2db699" formatted="false">Actualisation échouée</string>
+    <string name="arc_l10n_no_issues_loaded_b391de" formatted="false">Aucun numéro chargé</string>
+    <string name="arc_l10n_issue_options_2c94cc" formatted="false">Options du numéro</string>
+    <string name="arc_l10n_reset_comic_progress_fa7581" formatted="false">Réinitialiser la progression du comic ?</string>
+    <string name="arc_l10n_reset_issue_progress_7ca1b1" formatted="false">Réinitialiser la progression du numéro ?</string>
+    <string name="arc_l10n_reset_issue_progress_df92cd" formatted="false">Réinitialiser la progression du numéro</string>
+    <string name="arc_l10n_reset_reading_progress_ce109a" formatted="false">Réinitialiser la progression de lecture</string>
+    <string name="arc_l10n_remove_offline_issue_800d0e" formatted="false">Retirer le numéro hors ligne ?</string>
+    <string name="arc_l10n_delete_downloaded_issue_b7921d" formatted="false">Supprimer le numéro téléchargé</string>
+    <string name="arc_l10n_cancel_queued_download_78899b" formatted="false">Annuler le téléchargement en attente</string>
+    <string name="arc_l10n_choose_what_to_save_for_offline_reading__63d90d" formatted="false">Choisissez quoi enregistrer pour la lecture hors ligne. Le comic sera également ajouté à votre bibliothèque.</string>
+    <string name="arc_l10n_next_unread_issue_96e668" formatted="false">Prochain numéro non lu</string>
+    <string name="arc_l10n_event_is_available_once_this_comic_s_iss_c2328d" formatted="false">L\'événement sera disponible une fois les numéros de ce comic chargés.</string>
+    <string name="arc_l10n_resume_downloads_d40bf1" formatted="false">Reprendre les téléchargements</string>
+    <string name="arc_l10n_downloads_waiting_for_wi_fi_to_use_mobil_7ca771" formatted="false">Téléchargements en attente du Wi-Fi. Pour utiliser les données mobiles, désactivez Wi-Fi uniquement dans Menu → Paramètres → Téléchargements.</string>
+    <string name="arc_l10n_refresh_comic_and_issues_fced4c" formatted="false">Actualiser le comic et les numéros</string>
+    <string name="arc_l10n_fetching_available_issues_from_the_comic_588de0" formatted="false">Récupération des numéros disponibles auprès de la source…</string>
+    <string name="arc_l10n_other_settings_backups_and_downloads_are_6b9563" formatted="false">Les autres paramètres, sauvegardes et téléchargements sont accessibles dans le menu ARC.</string>
+    <string name="arc_l10n_quick_access_d6fe3d" formatted="false">Accès rapide</string>
+    <string name="arc_l10n_scan_comic_barcode_155081" formatted="false">Scanner le code-barres du comic</string>
+    <string name="arc_l10n_reading_history_0845f1" formatted="false">Historique de lecture</string>
+    <string name="arc_l10n_notifications_753a22" formatted="false">Notifications</string>
+    <string name="arc_l10n_achievements_a6634f" formatted="false">Succès</string>
+    <string name="arc_l10n_manage_arc_fad1c1" formatted="false">Gérer ARC</string>
+    <string name="arc_l10n_personalisation_8ef1c7" formatted="false">Personnalisation</string>
+    <string name="arc_l10n_themes_94d518" formatted="false">Thèmes</string>
+    <string name="arc_l10n_change_arc_s_appearance_7f22ae" formatted="false">Modifier l\'apparence d\'ARC</string>
+    <string name="arc_l10n_profile_setup_a8ad6d" formatted="false">Profil et configuration</string>
+    <string name="arc_l10n_your_name_and_guided_setup_3f2413" formatted="false">Votre nom et l\'assistant de configuration</string>
+    <string name="arc_l10n_comic_sources_352b17" formatted="false">Sources de comics</string>
+    <string name="arc_l10n_browse_sources_75b0ae" formatted="false">Parcourir les sources</string>
+    <string name="arc_l10n_explore_installed_comic_sources_63e930" formatted="false">Explorer les sources de comics installées</string>
+    <string name="arc_l10n_manage_sources_a74a9c" formatted="false">Gérer les sources</string>
+    <string name="arc_l10n_install_or_update_source_add_ons_0c8332" formatted="false">Installer ou actualiser les extensions de sources</string>
+    <string name="arc_l10n_import_comics_d966e3" formatted="false">Importer des comics</string>
+    <string name="arc_l10n_read_comic_files_from_your_device_167475" formatted="false">Lire les fichiers comics de votre appareil</string>
+    <string name="arc_l10n_optional_comic_information_service_9ae215" formatted="false">Service facultatif d\'informations sur les comics</string>
+    <string name="arc_l10n_source_repositories_ae8ba8" formatted="false">Dépôts de sources</string>
+    <string name="arc_l10n_advanced_manage_source_lists_4bd7cc" formatted="false">Avancé : gérer les listes de sources</string>
+    <string name="arc_l10n_settings_c7f73b" formatted="false">Paramètres</string>
+    <string name="arc_l10n_reading_app_settings_ba5081" formatted="false">Lecture et paramètres de l\'application</string>
+    <string name="arc_l10n_reader_library_and_downloads_32100c" formatted="false">Lecteur, bibliothèque et téléchargements</string>
+    <string name="arc_l10n_video_preferences_6b36a1" formatted="false">Préférences vidéo</string>
+    <string name="arc_l10n_backup_restore_3bdd40" formatted="false">Sauvegarde et restauration</string>
+    <string name="arc_l10n_protect_your_library_and_progress_016838" formatted="false">Protégez votre bibliothèque et votre progression</string>
+    <string name="arc_l10n_check_for_updates_8604ff" formatted="false">Rechercher des mises à jour</string>
+    <string name="arc_l10n_checking_for_updates_281745" formatted="false">Recherche de mises à jour…</string>
+    <string name="arc_l10n_back_to_menu_34c029" formatted="false">Retour au menu</string>
+    <string name="arc_l10n_back_to_reader_d5e590" formatted="false">Retour au lecteur</string>
+    <string name="arc_l10n_back_to_discover_7c2cd0" formatted="false">Retour à Découvrir</string>
+    <string name="arc_l10n_back_b52b36" formatted="false">Retour</string>
+    <string name="arc_l10n_expand_9869e5" formatted="false">Développer</string>
+    <string name="arc_l10n_collapse_9cf188" formatted="false">Réduire</string>
+    <string name="arc_l10n_reader_settings_3a8f75" formatted="false">Paramètres du lecteur</string>
+    <string name="arc_l10n_advanced_settings_c8fef3" formatted="false">Paramètres avancés</string>
+    <string name="arc_l10n_your_default_reading_preferences_changes_a89f98" formatted="false">Vos préférences de lecture par défaut. Les modifications sont enregistrées immédiatement.</string>
+    <string name="arc_l10n_your_existing_reader_download_and_librar_52e486" formatted="false">Vos paramètres de lecture, de téléchargement et de bibliothèque. Les modifications sont enregistrées immédiatement.</string>
+    <string name="arc_l10n_diagnostics_7563ce" formatted="false">DIAGNOSTIC</string>
+    <string name="arc_l10n_performance_diagnostics_0aecda" formatted="false">Diagnostic des performances</string>
+    <string name="arc_l10n_startup_memory_image_cache_and_network_u_aa185c" formatted="false">Démarrage, mémoire, cache d\'images et utilisation du réseau</string>
+    <string name="arc_l10n_data_saver_3545da" formatted="false">ÉCONOMIE DE DONNÉES</string>
+    <string name="arc_l10n_data_saver_f2944a" formatted="false">Économie de données</string>
+    <string name="arc_l10n_wi_fi_only_automatic_updates_and_downloa_83b160" formatted="false">Mises à jour et téléchargements automatiques en Wi-Fi uniquement. Réduit le chargement d\'images en arrière-plan. La navigation et la lecture manuelles restent disponibles.</string>
+    <string name="arc_l10n_reader_bb02a2" formatted="false">LECTEUR</string>
+    <string name="arc_l10n_default_reading_mode_f1278e" formatted="false">Mode de lecture par défaut</string>
+    <string name="arc_l10n_controls_the_reader_direction_for_new_co_dd25eb" formatted="false">Définit le sens de lecture des nouveaux comics</string>
+    <string name="arc_l10n_screen_orientation_f8064e" formatted="false">Orientation de l\'écran</string>
+    <string name="arc_l10n_free_rotation_or_a_fixed_reader_orientat_26cd40" formatted="false">Rotation libre ou orientation fixe du lecteur</string>
+    <string name="arc_l10n_page_background_8ef08b" formatted="false">Arrière-plan des pages</string>
+    <string name="arc_l10n_choose_how_the_reader_fills_empty_space_cff4ce" formatted="false">Choisissez comment le lecteur remplit les espaces vides</string>
+    <string name="arc_l10n_page_scaling_ac52a7" formatted="false">Mise à l\'échelle des pages</string>
+    <string name="arc_l10n_fit_the_image_to_your_screen_bc9245" formatted="false">Adapter l\'image à votre écran</string>
+    <string name="arc_l10n_fit_screen_362a30" formatted="false">Adapter à l\'écran</string>
+    <string name="arc_l10n_stretch_b148ed" formatted="false">Étirer</string>
+    <string name="arc_l10n_fit_width_0071b9" formatted="false">Adapter à la largeur</string>
+    <string name="arc_l10n_fit_height_e33d68" formatted="false">Adapter à la hauteur</string>
+    <string name="arc_l10n_original_size_983bb4" formatted="false">Taille d\'origine</string>
+    <string name="arc_l10n_smart_fit_15f1ff" formatted="false">Ajustement intelligent</string>
+    <string name="arc_l10n_smart_source_fallback_586e70" formatted="false">Source de secours intelligente</string>
+    <string name="arc_l10n_automatically_replace_failed_images_only_52a4ac" formatted="false">Remplace automatiquement les images en échec uniquement si l\'édition, le numéro et le nombre de pages correspondent. Aucun nouvel ajout à la bibliothèque.</string>
+    <string name="arc_l10n_panel_flow_beta_e17e09" formatted="false">Lecture par cases (bêta)</string>
+    <string name="arc_l10n_jump_between_comic_panels_4c9e90" formatted="false">Passer d\'une case à l\'autre</string>
+    <string name="arc_l10n_panel_flow_v3_experimental_795214" formatted="false">Panel Flow V3 (expérimental)</string>
+    <string name="arc_l10n_detect_panel_gutters_and_silent_artwork__b22bbf" formatted="false">Détecte les gouttières entre cases et les images sans texte. Désactivez pour revenir à V2 ; rouvrez le comic après modification.</string>
+    <string name="arc_l10n_animate_page_transitions_ab2fc3" formatted="false">Animer les transitions de page</string>
+    <string name="arc_l10n_animate_movement_between_pages_d03f08" formatted="false">Animer le passage entre les pages</string>
+    <string name="arc_l10n_fullscreen_reader_176eda" formatted="false">Lecteur plein écran</string>
+    <string name="arc_l10n_use_the_full_display_while_reading_fa8d64" formatted="false">Utiliser tout l\'écran pendant la lecture</string>
+    <string name="arc_l10n_keep_screen_awake_e46566" formatted="false">Garder l\'écran allumé</string>
+    <string name="arc_l10n_prevent_the_display_from_sleeping_681528" formatted="false">Empêcher la mise en veille de l\'écran</string>
+    <string name="arc_l10n_show_page_number_7879dd" formatted="false">Afficher le numéro de page</string>
+    <string name="arc_l10n_display_the_current_page_indicator_637f89" formatted="false">Afficher l\'indicateur de page actuelle</string>
+    <string name="arc_l10n_volume_button_page_turns_e83d6a" formatted="false">Tourner les pages avec les boutons de volume</string>
+    <string name="arc_l10n_turn_pages_with_the_volume_keys_0dbeef" formatted="false">Tourner les pages avec les touches de volume</string>
+    <string name="arc_l10n_skip_already_read_issues_64c7c6" formatted="false">Ignorer les numéros déjà lus</string>
+    <string name="arc_l10n_jump_past_issues_marked_read_360f66" formatted="false">Passer les numéros marqués comme lus</string>
+    <string name="arc_l10n_skip_filtered_issues_430556" formatted="false">Ignorer les numéros filtrés</string>
+    <string name="arc_l10n_respect_your_issue_filters_while_reading_51ee60" formatted="false">Respecter les filtres de numéros pendant la lecture</string>
+    <string name="arc_l10n_skip_duplicate_issues_026ceb" formatted="false">Ignorer les numéros en double</string>
+    <string name="arc_l10n_avoid_duplicate_chapter_entries_3f9cd3" formatted="false">Éviter les entrées de chapitre en double</string>
+    <string name="arc_l10n_paged_reader_298e0d" formatted="false">LECTURE PAR PAGES</string>
+    <string name="arc_l10n_continuous_reader_30d018" formatted="false">LECTURE CONTINUE</string>
+    <string name="arc_l10n_navigation_actions_0edef0" formatted="false">NAVIGATION ET ACTIONS</string>
+    <string name="arc_l10n_downloads_06c83d" formatted="false">TÉLÉCHARGEMENTS</string>
+    <string name="arc_l10n_wi_fi_only_119cbc" formatted="false">Wi-Fi uniquement</string>
+    <string name="arc_l10n_downloads_wait_for_wi_fi_if_enabled_here_b363e3" formatted="false">Les téléchargements attendent le Wi-Fi si activé ici ou dans l\'économie de données</string>
+    <string name="arc_l10n_save_chapters_as_cbz_942864" formatted="false">Enregistrer les chapitres en CBZ</string>
+    <string name="arc_l10n_keep_completed_issues_in_cbz_format_7385ce" formatted="false">Conserver les numéros terminés au format CBZ</string>
+    <string name="arc_l10n_download_new_issues_dc00b3" formatted="false">Télécharger les nouveaux numéros</string>
+    <string name="arc_l10n_queue_newly_available_issues_automatical_febbd9" formatted="false">Mettre automatiquement en file les nouveaux numéros disponibles</string>
+    <string name="arc_l10n_split_very_tall_images_3f74fa" formatted="false">Fractionner les images très hautes</string>
+    <string name="arc_l10n_handle_unusually_long_pages_in_downloads_95c158" formatted="false">Gérer les pages exceptionnellement longues dans les téléchargements</string>
+    <string name="arc_l10n_remove_on_mark_as_read_3f97eb" formatted="false">Supprimer lorsque marqué comme lu</string>
+    <string name="arc_l10n_automatically_delete_an_offline_issue_af_910a24" formatted="false">Supprimer automatiquement un numéro hors ligne après l\'avoir marqué comme lu</string>
+    <string name="arc_l10n_simultaneous_comic_sources_a2f91d" formatted="false">Sources de comics simultanées</string>
+    <string name="arc_l10n_parallel_source_downloads_73bec9" formatted="false">Téléchargements de sources en parallèle</string>
+    <string name="arc_l10n_simultaneous_pages_8ff720" formatted="false">Pages simultanées</string>
+    <string name="arc_l10n_pages_fetched_in_parallel_f95c40" formatted="false">Pages récupérées en parallèle</string>
+    <string name="arc_l10n_download_ahead_277dc9" formatted="false">Télécharger à l\'avance</string>
+    <string name="arc_l10n_pre_download_unread_issues_while_reading_a0e764" formatted="false">Pré-télécharger les numéros non lus pendant la lecture</string>
+    <string name="arc_l10n_after_reading_c36478" formatted="false">Après lecture</string>
+    <string name="arc_l10n_how_many_recently_read_issues_to_remove_7d8395" formatted="false">Nombre de numéros récemment lus à supprimer</string>
+    <string name="arc_l10n_never_80c305" formatted="false">Jamais</string>
+    <string name="arc_l10n_last_read_c9ec82" formatted="false">Dernier lu</string>
+    <string name="arc_l10n_second_last_645ac6" formatted="false">Avant-dernier</string>
+    <string name="arc_l10n_third_last_a16d86" formatted="false">Troisième dernier</string>
+    <string name="arc_l10n_fourth_last_9bf7c4" formatted="false">Quatrième dernier</string>
+    <string name="arc_l10n_fifth_last_ebf801" formatted="false">Cinquième dernier</string>
+    <string name="arc_l10n_choose_download_folder_0ef07e" formatted="false">Choisir le dossier de téléchargement</string>
+    <string name="arc_l10n_select_a_folder_with_write_permission_635282" formatted="false">Sélectionnez un dossier accessible en écriture</string>
+    <string name="arc_l10n_manage_downloads_128529" formatted="false">Gérer les téléchargements</string>
+    <string name="arc_l10n_view_queue_and_completed_issues_256ae8" formatted="false">Voir la file d\'attente et les numéros terminés</string>
+    <string name="arc_l10n_library_updates_1f8cd3" formatted="false">BIBLIOTHÈQUE ET MISES À JOUR</string>
+    <string name="arc_l10n_library_update_frequency_f053d8" formatted="false">Fréquence de mise à jour de la bibliothèque</string>
+    <string name="arc_l10n_schedule_checks_for_new_issues_8bc01d" formatted="false">Planifier la recherche de nouveaux numéros</string>
+    <string name="arc_l10n_manual_4e836f" formatted="false">Manuel</string>
+    <string name="arc_l10n_every_12_hours_3c61de" formatted="false">Toutes les 12 heures</string>
+    <string name="arc_l10n_daily_728298" formatted="false">Chaque jour</string>
+    <string name="arc_l10n_every_2_days_e4d719" formatted="false">Tous les 2 jours</string>
+    <string name="arc_l10n_every_3_days_8c5bdf" formatted="false">Tous les 3 jours</string>
+    <string name="arc_l10n_weekly_158f3d" formatted="false">Chaque semaine</string>
+    <string name="arc_l10n_refresh_covers_with_updates_fca21a" formatted="false">Actualiser les couvertures lors des mises à jour</string>
+    <string name="arc_l10n_check_for_updated_comic_artwork_4cd0fa" formatted="false">Rechercher des illustrations actualisées</string>
+    <string name="arc_l10n_search_suggestions_036390" formatted="false">Suggestions de recherche</string>
+    <string name="arc_l10n_suggest_results_from_your_library_493ee9" formatted="false">Suggérer des résultats de votre bibliothèque</string>
+    <string name="arc_l10n_ignore_titles_leading_articles_50de81" formatted="false">Ignorer les articles en début de titre</string>
+    <string name="arc_l10n_ignore_a_an_and_the_when_sorting_5d24ea" formatted="false">Ignorer A, An et The lors du tri</string>
+    <string name="arc_l10n_appearance_privacy_7caada" formatted="false">APPARENCE ET CONFIDENTIALITÉ</string>
+    <string name="arc_l10n_themes_appearance_c3740c" formatted="false">Thèmes et apparence</string>
+    <string name="arc_l10n_choose_your_arc_colours_daa2f2" formatted="false">Choisissez vos couleurs ARC</string>
+    <string name="arc_l10n_hide_notification_content_63e7f2" formatted="false">Masquer le contenu des notifications</string>
+    <string name="arc_l10n_keep_comic_names_out_of_notification_pre_e11561" formatted="false">Masquer les noms de comics dans les aperçus de notification</string>
+    <string name="arc_l10n_backup_restore_a16162" formatted="false">Sauvegarde et restauration</string>
+    <string name="arc_l10n_protect_your_library_and_reading_history_d1aa08" formatted="false">Protégez votre bibliothèque et votre historique de lecture</string>
+    <string name="arc_l10n_custom_081ae3" formatted="false">Personnalisé</string>
+    <string name="arc_l10n_sources_extensions_a60a57" formatted="false">Sources et extensions</string>
+    <string name="arc_l10n_sources_2eb56b" formatted="false">Sources</string>
+    <string name="arc_l10n_extensions_656bcf" formatted="false">Extensions</string>
+    <string name="arc_l10n_repos_d84c1e" formatted="false">Dépôts</string>
+    <string name="arc_l10n_installed_7bb440" formatted="false">Installées</string>
+    <string name="arc_l10n_available_7c62a1" formatted="false">Disponibles</string>
+    <string name="arc_l10n_untrusted_cdc783" formatted="false">Non approuvées</string>
+    <string name="arc_l10n_installed_comic_sources_d60819" formatted="false">Sources de comics installées</string>
+    <string name="arc_l10n_browse_installed_sources_long_press_a_so_b8e0e6" formatted="false">Parcourir les sources installées. Appuyez longuement sur une source pour l\'actualiser ou la réinstaller.</string>
+    <string name="arc_l10n_find_extensions_b88d08" formatted="false">Trouver des extensions</string>
+    <string name="arc_l10n_refreshing_extension_catalogue_d80107" formatted="false">Actualisation du catalogue d\'extensions…</string>
+    <string name="arc_l10n_updating_extensions_98b052" formatted="false">Mise à jour des extensions…</string>
+    <string name="arc_l10n_update_all_fefd01" formatted="false">Tout mettre à jour</string>
+    <string name="arc_l10n_paused_hidden_from_discovery_and_fallbac_adacf2" formatted="false">En pause — masquée de la découverte et des sources de secours</string>
+    <string name="arc_l10n_enabled_discover_and_read_from_this_sour_8c2b54" formatted="false">Activée — découvrir et lire depuis cette source</string>
+    <string name="arc_l10n_search_available_sources_0791d1" formatted="false">Rechercher les sources disponibles</string>
+    <string name="arc_l10n_hide_available_sources_947b52" formatted="false">Masquer les sources disponibles</string>
+    <string name="arc_l10n_add_repository_22bd6d" formatted="false">Ajouter un dépôt</string>
+    <string name="arc_l10n_refreshing_961411" formatted="false">Actualisation…</string>
+    <string name="arc_l10n_refresh_extensions_e0da56" formatted="false">Actualiser les extensions</string>
+    <string name="arc_l10n_extension_repositories_1778c8" formatted="false">Dépôts d\'extensions</string>
+    <string name="arc_l10n_only_add_repositories_you_trust_extensio_ef0eed" formatted="false">Ajoutez uniquement des dépôts de confiance. Les extensions exécutent du code dans ARC.</string>
+    <string name="arc_l10n_validating_c07434" formatted="false">Validation…</string>
+    <string name="arc_l10n_remove_extension_c2658a" formatted="false">Retirer l\'extension</string>
+    <string name="arc_l10n_uninstall_extension_f8fc2d" formatted="false">Désinstaller l\'extension</string>
+    <string name="arc_l10n_trust_this_extension_1bdcf5" formatted="false">Faire confiance à cette extension ?</string>
+    <string name="arc_l10n_trust_33a579" formatted="false">Faire confiance</string>
+    <string name="arc_l10n_remove_repository_ceaf35" formatted="false">Retirer le dépôt ?</string>
+    <string name="arc_l10n_source_unavailable_3775eb" formatted="false">Source indisponible</string>
+    <string name="arc_l10n_search_this_comic_source_784dc1" formatted="false">Rechercher dans cette source</string>
+    <string name="arc_l10n_popular_9bc2c5" formatted="false">Populaires</string>
+    <string name="arc_l10n_popular_0a71bb" formatted="false">Populaires ✓</string>
+    <string name="arc_l10n_latest_decd7c" formatted="false">Derniers ajouts</string>
+    <string name="arc_l10n_latest_23af04" formatted="false">Derniers ajouts ✓</string>
+    <string name="arc_l10n_welcome_ca4f9d" formatted="false">Bienvenue</string>
+    <string name="arc_l10n_find_comics_3dc54c" formatted="false">Trouver des comics</string>
+    <string name="arc_l10n_comic_information_optional_36b0df" formatted="false">Informations sur les comics (facultatif)</string>
+    <string name="arc_l10n_backups_optional_19a2fb" formatted="false">Sauvegardes (facultatif)</string>
+    <string name="arc_l10n_import_comics_optional_6c624c" formatted="false">Importer des comics (facultatif)</string>
+    <string name="arc_l10n_welcome_to_arc_f19508" formatted="false">BIENVENUE DANS ARC</string>
+    <string name="arc_l10n_your_comics_your_library_59fceb" formatted="false">Vos comics. Votre bibliothèque.</string>
+    <string name="arc_l10n_arc_helps_you_find_organise_and_read_com_dc8394" formatted="false">ARC vous aide à trouver, organiser et lire des comics. Aucun compte ARC n\'est nécessaire.</string>
+    <string name="arc_l10n_your_daily_picks_and_reading_updates_dc7c49" formatted="false">Votre sélection quotidienne et les nouveautés à lire.</string>
+    <string name="arc_l10n_search_for_comics_and_explore_recommenda_6b9b0e" formatted="false">Recherchez des comics et découvrez des recommandations.</string>
+    <string name="arc_l10n_your_saved_comics_reading_progress_and_o_343ea2" formatted="false">Vos comics enregistrés, votre progression et vos téléchargements hors ligne.</string>
+    <string name="arc_l10n_follow_crossover_stories_in_reading_orde_397d98" formatted="false">Suivez les crossovers dans l\'ordre de lecture.</string>
+    <string name="arc_l10n_display_name_optional_23d197" formatted="false">Nom affiché (facultatif)</string>
+    <string name="arc_l10n_what_should_we_call_you_68e7d7" formatted="false">Comment devons-nous vous appeler ?</string>
+    <string name="arc_l10n_your_name_is_optional_and_stays_on_this__b8c659" formatted="false">Votre nom est facultatif et reste sur cet appareil. Modifiez-le plus tard dans Menu → Votre profil.</string>
+    <string name="arc_l10n_where_do_comics_come_from_43446d" formatted="false">D\'où viennent les comics ?</string>
+    <string name="arc_l10n_arc_is_a_reader_not_a_comic_provider_add_c10533" formatted="false">ARC est un lecteur, pas un fournisseur de comics. Ajoutez des sources tierces de confiance pour trouver des comics auxquels vous pouvez accéder légalement, ou importez vos fichiers.</string>
+    <string name="arc_l10n_keep_my_current_library_c0e088" formatted="false">Conserver ma bibliothèque actuelle</string>
+    <string name="arc_l10n_restore_an_existing_backup_974068" formatted="false">Restaurer une sauvegarde existante</string>
+    <string name="arc_l10n_yes_i_want_to_import_my_comics_5fb50b" formatted="false">Oui — je veux importer mes comics</string>
+    <string name="arc_l10n_not_right_now_cbdcaf" formatted="false">Pas maintenant</string>
+    <string name="arc_l10n_choose_comic_files_0328de" formatted="false">Choisir des fichiers comics</string>
+    <string name="arc_l10n_start_using_arc_d04bb9" formatted="false">Commencer à utiliser ARC</string>
+    <string name="arc_l10n_continue_to_optional_setup_4a50c9" formatted="false">Continuer vers la configuration facultative</string>
+    <string name="arc_l10n_start_using_arc_now_cd04cb" formatted="false">Utiliser ARC maintenant</string>
+    <string name="arc_l10n_exit_setup_2d731e" formatted="false">Quitter la configuration</string>
+    <string name="arc_l10n_appearance_themes_67cba0" formatted="false">Apparence et thèmes</string>
+    <string name="arc_l10n_light_a36ef8" formatted="false">Clair</string>
+    <string name="arc_l10n_dark_ae1ef0" formatted="false">Sombre</string>
+    <string name="arc_l10n_signature_2f32be" formatted="false">Signature</string>
+    <string name="arc_l10n_current_theme_b97dac" formatted="false">THÈME ACTUEL</string>
+    <string name="arc_l10n_customise_288beb" formatted="false">Personnaliser</string>
+    <string name="arc_l10n_your_preferences_6f9f35" formatted="false">VOS PRÉFÉRENCES</string>
+    <string name="arc_l10n_opening_animation_artwork_fb11d9" formatted="false">Animation et illustration de démarrage</string>
+    <string name="arc_l10n_manage_your_arc_startup_5127fc" formatted="false">Gérer le démarrage d\'ARC</string>
+    <string name="arc_l10n_fine_tune_8743f7" formatted="false">Réglages fins</string>
+    <string name="arc_l10n_hide_fine_tune_3dceeb" formatted="false">Masquer les réglages fins</string>
+    <string name="arc_l10n_save_custom_theme_f5d84f" formatted="false">Enregistrer le thème personnalisé</string>
+    <string name="arc_l10n_discard_preview_2559e8" formatted="false">Annuler l\'aperçu</string>
+    <string name="arc_l10n_cinematic_opening_e8ec56" formatted="false">Ouverture cinématique</string>
+    <string name="arc_l10n_animate_the_arc_logo_on_cold_startup_tap_3a8e15" formatted="false">Animer le logo ARC au démarrage à froid · toucher pour passer</string>
+    <string name="arc_l10n_arc_splash_artwork_0eabb4" formatted="false">Illustration de démarrage ARC</string>
+    <string name="arc_l10n_choose_artwork_ff5cad" formatted="false">Choisir une illustration</string>
+    <string name="arc_l10n_replace_artwork_09c1aa" formatted="false">Remplacer l\'illustration</string>
+    <string name="arc_l10n_background_style_f7b393" formatted="false">STYLE D\'ARRIÈRE-PLAN</string>
+    <string name="arc_l10n_choose_a_background_for_this_theme_9ef1ca" formatted="false">Choisissez l\'arrière-plan de ce thème.</string>
+    <string name="arc_l10n_live_preview_5ae481" formatted="false">APERÇU EN DIRECT</string>
+    <string name="arc_l10n_app_language_01e178" formatted="false">Langue de l\'application</string>
+    <string name="arc_l10n_follow_device_language_fe390c" formatted="false">Suivre la langue de l\'appareil</string>
+    <string name="arc_l10n_choose_the_language_of_arc_s_interface_a621cd" formatted="false">Choisissez la langue de l\'interface ARC</string>
+    <string name="arc_l10n_source_languages_2d37f6" formatted="false">Langues des sources</string>
+    <string name="arc_l10n_choose_the_languages_of_comics_you_want__0c9923" formatted="false">Choisissez les langues des comics que vous souhaitez découvrir.</string>
+    <string name="arc_l10n_multilingual_aaa850" formatted="false">Multilingue</string>
+    <string name="arc_l10n_fmt_searching_sources">Recherche dans %1$d sources de comics…</string>
+    <string name="arc_l10n_fmt_showing_results">%1$d résultats sur %2$d</string>
+    <string name="arc_l10n_fmt_showing_count">%1$d sur %2$d</string>
+    <string name="arc_l10n_fmt_search_for">Résultats pour « %1$s »</string>
+    <string name="arc_l10n_fmt_catalogue">Catalogue d\'extensions %1$s</string>
+    <string name="arc_l10n_fmt_update_count">%1$d mise(s) à jour de source disponible(s)</string>
+    <string name="arc_l10n_fmt_update_count_short">%1$d mise(s) à jour disponible(s)</string>
+    <string name="arc_l10n_fmt_edit_profile">Modifier votre profil : %1$s</string>
+    <string name="arc_l10n_fmt_offline_count">%1$d numéro(s) hors ligne</string>
+    <string name="arc_l10n_fmt_queued_count">%1$d dans la file de téléchargement</string>
+    <string name="arc_l10n_fmt_failed_count">%1$d échec(s) · Réessayez</string>
+    <string name="arc_l10n_fmt_all_remaining">Tous les numéros restants (%1$d)</string>
+    <string name="arc_l10n_fmt_unread_only">Numéros non lus uniquement (%1$d)</string>
+    <string name="arc_l10n_fmt_remove_offline">Le téléchargement local ou l\'entrée en attente de %1$s sera supprimé. Votre progression de lecture sera conservée.</string>
+    <string name="arc_l10n_fmt_reset_single">%1$s sera marqué comme non lu et reprendra à la première page.</string>
+    <string name="arc_l10n_fmt_delete_event">Supprimer « %1$s » et son ordre de lecture personnalisé ? Vos comics, téléchargements et progression seront conservés.</string>
+    <string name="arc_l10n_fmt_update_all_count">Tout mettre à jour (%1$d)</string>
+    <string name="arc_l10n_fmt_see_sources_count">Voir plus de sources (%1$d)</string>
+    <string name="arc_l10n_fmt_seen_count">%1$d sur %2$d lus</string>
+    <string name="arc_l10n_txt_reset_series_warning" formatted="false">Tous les numéros chargés de cette édition seront marqués comme non lus et reprendront à la première page.</string>
+    <string name="arc_l10n_txt_reset_keeps" formatted="false">Les téléchargements, favoris de lecture et entrées de bibliothèque seront conservés. La progression des événements partagés peut aussi changer.</string>
+    <string name="arc_l10n_txt_reset_event_warning" formatted="false">Réinitialise l\'événement entier, pas seulement le mode de lecture sélectionné. Les numéros associés deviennent non lus et repartent à la première page. La progression partagée dans la bibliothèque est aussi affectée. Téléchargements et favoris de lecture sont conservés. Les chapitres regroupant plusieurs numéros ne sont pas réinitialisés.</string>
+    <string name="arc_l10n_txt_download_event_warning" formatted="false">Seuls les numéros déjà associés et téléchargeables seront mis en file. Ouvrez d\'abord un numéro non associé pour le relier à une source disponible. Les numéros hors ligne ou déjà en attente sont ignorés.</string>
+    <string name="arc_l10n_txt_development_build" formatted="false">Version de développement</string>
+    <string name="arc_l10n_featured_event_9c13d5" formatted="false">ÉVÉNEMENT À LA UNE</string>
+    <string name="arc_l10n_resume_event_2414bc" formatted="false">Reprendre l\'événement</string>
+    <string name="arc_l10n_open_event_858d8b" formatted="false">Ouvrir l\'événement</string>
+    <string name="arc_l10n_marvel_crossover_reading_order_33ebe6" formatted="false">Ordre de lecture Marvel</string>
+    <string name="arc_l10n_dc_crossover_reading_order_a14115" formatted="false">Ordre de lecture DC</string>
+    <string name="arc_l10n_crossovers_and_story_arcs_in_the_right_orde_0de938" formatted="false">Crossovers et arcs narratifs dans le bon ordre</string>
+    <string name="arc_l10n_my_events_6b1e78" formatted="false">Mes événements</string>
+    <string name="arc_l10n_started_faa9e7" formatted="false">Commencés</string>
+    <string name="arc_l10n_new_6403f2" formatted="false">Nouveaux</string>
+    <string name="arc_l10n_character_close_up_29bd5d" formatted="false">PERSONNAGE À LA UNE</string>
+    <string name="arc_l10n_explore_character_1f8576" formatted="false">Voir le personnage</string>
+    <string name="arc_l10n_explore_their_story_37821a" formatted="false">Explorez son histoire</string>
+    <string name="arc_l10n_creator_spotlight_45a76a" formatted="false">CRÉATEUR À LA UNE</string>
+    <string name="arc_l10n_explore_their_work_5c7356" formatted="false">Explorer son œuvre</string>
+    <string name="arc_l10n_themed_reads_9be23a" formatted="false">LECTURES THÉMATIQUES</string>
+    <string name="arc_l10n_explore_collection_5b3f74" formatted="false">Voir la collection</string>
+    <string name="arc_l10n_current_run_b16813" formatted="false">SÉRIE ACTUELLE</string>
+    <string name="arc_l10n_recently_updated_new_this_week_875124" formatted="false">Mis à jour cette semaine</string>
+    <string name="arc_l10n_view_comic_b15b42" formatted="false">Voir le comic</string>
+    <string name="arc_l10n_christmas_comics_44d8ed" formatted="false">COMICS DE NOËL</string>
+    <string name="arc_l10n_see_christmas_picks_703f91" formatted="false">Voir la sélection de Noël</string>
+    <string name="arc_l10n_preview_next_spotlight_3ef19a" formatted="false">Aperçu suivant</string>
+    <string name="arc_l10n_preview_rotation_f0718a" formatted="false">Aperçu des rotations</string>
+    <string name="arc_l10n_return_to_today_eecab7" formatted="false">Retour à aujourd\'hui</string>
+    <string name="arc_l10n_character_spotlight_d4e958" formatted="false">Personnages à la une</string>
+    <string name="arc_l10n_issue_73781a" formatted="false">N°</string>
+    <string name="arc_l10n_completed_filter_9ed325" formatted="false">Lus</string>
+    <string name="arc_l10n_shelf_view_125077" formatted="false">Vue étagère</string>
+    <string name="arc_l10n_timeline_view_641aaf" formatted="false">Chronologie</string>
+    <string name="arc_l10n_the_picks_d68b11" formatted="false">LA SÉLECTION</string>
+    <string name="arc_l10n_themed_picks_rotate_daily_when_more_matchin_2ca4d7" formatted="false">La sélection thématique change chaque jour lorsque davantage de comics correspondants sont disponibles.</string>
+    <string name="arc_l10n_no_verified_comics_are_available_for_this_d_10c74a" formatted="false">Aucun comic vérifié n\'est encore disponible pour le thème du jour.</string>
+    <string name="arc_l10n_view_comic_and_issues_aff48c" formatted="false">Voir le comic et les numéros</string>
+    <string name="arc_l10n_why_this_093abf" formatted="false">POURQUOI CE CHOIX</string>
+    <string name="arc_l10n_darkness_awaits_320c8a" formatted="false">LES TÉNÈBRES VOUS ATTENDENT</string>
+    <string name="arc_l10n_beyond_the_stars_c679a0" formatted="false">AU-DELÀ DES ÉTOILES</string>
+    <string name="arc_l10n_secrets_and_lies_8ec869" formatted="false">SECRETS ET MENSONGES</string>
+    <string name="arc_l10n_worlds_beyond_our_own_727a28" formatted="false">DES MONDES AU-DELÀ DU NÔTRE</string>
+    <string name="arc_l10n_magic_and_myth_fb3b37" formatted="false">MAGIE ET MYTHE</string>
+    <string name="arc_l10n_stories_without_limits_78a6bf" formatted="false">HISTOIRES SANS LIMITES</string>
+    <string name="arc_l10n_mutant_landmarks_af1427" formatted="false">JALONS MUTANTS</string>
+    <string name="arc_l10n_the_dark_knight_and_beyond_f17951" formatted="false">LE CHEVALIER NOIR ET AU-DELÀ</string>
+    <string name="arc_l10n_the_king_of_comics_405264" formatted="false">LE ROI DES COMICS</string>
+    <string name="arc_l10n_beyond_the_superhero_5cff4e" formatted="false">AU-DELÀ DU SUPER-HÉROS</string>
+    <string name="arc_l10n_the_mutant_legacy_680abc" formatted="false">L\'HÉRITAGE MUTANT</string>
+    <string name="arc_l10n_horror_cf80dc" formatted="false">Horreur</string>
+    <string name="arc_l10n_cosmic_epics_5371c4" formatted="false">Épopées cosmiques</string>
+    <string name="arc_l10n_mystery_crime_c4fead" formatted="false">Mystère et polar</string>
+    <string name="arc_l10n_sci_fi_a02c8e" formatted="false">Science-fiction</string>
+    <string name="arc_l10n_fantasy_b5f159" formatted="false">Fantasy</string>
+    <string name="arc_l10n_indie_spotlight_d5ff9a" formatted="false">Comics indépendants</string>
+    <string name="arc_l10n_x_men_essentials_7fff4f" formatted="false">Les incontournables des X-Men</string>
+    <string name="arc_l10n_automatic_from_progress_dc4821" formatted="false">Automatique (selon la progression)</string>
+    <string name="arc_l10n_finding_today_s_spotlight_e3a580" formatted="false">Recherche de la sélection du jour…</string>
+    <string name="arc_l10n_today_s_spotlight_will_appear_when_a_comic__7fd5e1" formatted="false">La sélection du jour apparaîtra lorsqu\'un comic sera disponible.</string>
+    <string name="arc_l10n_get_ready_to_read_c2382d" formatted="false">Préparez-vous à lire</string>
+    <string name="arc_l10n_enable_a_comic_source_to_find_readable_comi_376a19" formatted="false">Activez une source pour trouver des comics à lire.</string>
+    <string name="arc_l10n_get_ready_to_discover_comics_75c850" formatted="false">Préparez-vous à découvrir des comics</string>
+    <string name="arc_l10n_arc_needs_an_enabled_comic_source_to_find_r_e20244" formatted="false">ARC nécessite une source de comics activée pour trouver des lectures et créer des recommandations.</string>
+    <string name="arc_l10n_set_up_sources_0d5b08" formatted="false">Configurer les sources</string>
+    <string name="arc_l10n_search_for_a_comic_title_character_or_event_e5fe1d" formatted="false">Recherchez un titre de comic, un personnage ou un événement.</string>
+    <string name="arc_l10n_change_reading_status_8b8b14" formatted="false">Modifier l\'état de lecture</string>
+    <string name="arc_l10n_not_started_db2c45" formatted="false">Non commencé</string>
+    <string name="arc_l10n_new_issues_79760f" formatted="false">Nouveaux numéros</string>
+    <string name="arc_l10n_fmt_daily_picks_one">%1$d lecture sélectionnée pour vous</string>
+    <string name="arc_l10n_fmt_daily_picks_many">%1$d lectures sélectionnées pour vous</string>
+    <string name="arc_l10n_fmt_picks_one">%1$d comic sélectionné</string>
+    <string name="arc_l10n_fmt_picks_many">%1$d comics sélectionnés</string>
+    <string name="arc_l10n_fmt_festive_reads">%1$d lectures festives</string>
+    <string name="arc_l10n_fmt_series_percent">Série %1$d%%</string>
+    <string name="arc_l10n_fmt_cached_issues">%1$d numéros lus sur %2$d mis en cache</string>
+</resources>

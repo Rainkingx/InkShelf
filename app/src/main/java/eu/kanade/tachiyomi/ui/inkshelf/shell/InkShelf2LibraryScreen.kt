@@ -239,7 +239,7 @@ internal fun InkShelf2LibraryScreen(
                                 else InkShelf2Colors.Muted, fontSize = 12.sp)
                         }
                         if (status != null && status.queued > 0) {
-                            Text("${status.queued} in download queue", color = InkShelf2Colors.Muted, fontSize = 11.sp)
+                            Text(arcUiFormat(eu.kanade.tachiyomi.R.string.arc_l10n_fmt_queued_count, status.queued), color = InkShelf2Colors.Muted, fontSize = 11.sp)
                         }
                     }
                 }
@@ -314,10 +314,10 @@ internal fun InkShelf2LibraryScreen(
                         pending.second != ComicAction.DELETE_DOWNLOADS,
                         pending.second != ComicAction.REMOVE,
                     )
-                }) { Text("Confirm") }
+                }) { Text(arcUiLabel("Confirm")) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmAction = null }) { Text("Cancel") }
+                TextButton(onClick = { confirmAction = null }) { Text(arcUiLabel("Cancel")) }
             },
         )
     }
@@ -428,7 +428,7 @@ internal fun InkShelf2LibraryScreen(
                         ) {
                             Icon(
                                 imageVector = image,
-                                contentDescription = if (isGrid) "Grid view" else "List view",
+                                contentDescription = arcUiLabel(if (isGrid) "Grid view" else "List view"),
                                 tint = if (grid == isGrid) Color.White else InkShelf2Colors.Muted,
                                 modifier = Modifier.size(19.dp),
                             )
@@ -452,7 +452,7 @@ internal fun InkShelf2LibraryScreen(
                     ShelfFilter.ON_HOLD -> holdCount
                 }
                 ShelfFilterPill(
-                    text = "${filter.title} ($count)",
+                    text = "${arcUiLabel(if (filter == ShelfFilter.COMPLETED) "Completed (filter)" else filter.title)} ($count)",
                     active = active == filter,
                     modifier = Modifier.weight(1f),
                     onClick = { selected = filter.name },
@@ -484,11 +484,11 @@ internal fun InkShelf2LibraryScreen(
                 }
                 item(key = "library-empty-action") {
                     if (library.isEmpty()) {
-                        ArcEmptyAction("Your next comic awaits",
-                            "Find a comic in Discover and tap Add to Library to start your collection.",
-                            "Discover Comics", onDiscover)
+                        ArcEmptyAction(arcUiLabel("Your next comic awaits"),
+                            arcUiLabel("Find a comic in Discover and tap Add to Library to start your collection."),
+                            arcUiLabel("Discover Comics"), onDiscover)
                     } else {
-                        ArcEmptyAction("No comics in this view", message, "Show All Comics",
+                        ArcEmptyAction(arcUiLabel("No comics in this view"), arcUiLabel(message), arcUiLabel("Show All Comics"),
                             { selected = ShelfFilter.ALL.name })
                     }
                 }
@@ -574,17 +574,17 @@ private fun LibraryQuickShelves(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    section.label,
+                    arcUiLabel(section.label),
                     modifier = if (section == LibraryQuickShelf.FOLLOWING) Modifier.padding(vertical = 7.dp) else Modifier,
                     color = InkShelf2Colors.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold,
                 )
                 if (section != LibraryQuickShelf.FOLLOWING && entries.isNotEmpty()) TextButton(onClick = { onSeeAll(section) }) {
-                    Text("See all  ›", color = InkShelf2Colors.AccentLight, fontSize = 12.sp)
+                    Text(arcUiLabel("See all  ›"), color = InkShelf2Colors.AccentLight, fontSize = 12.sp)
                 }
             }
             if (section == LibraryQuickShelf.FOLLOWING) return@forEach
             if (entries.isEmpty()) {
-                Text(section.empty, Modifier.padding(start = 14.dp, top = 4.dp, bottom = 12.dp),
+                Text(arcUiLabel(section.empty), Modifier.padding(start = 14.dp, top = 4.dp, bottom = 12.dp),
                     color = InkShelf2Colors.Muted, fontSize = 12.sp)
             } else {
                 LazyRow(
@@ -613,11 +613,12 @@ private fun LibraryQuickCover(entry: LibraryShelfEntry, width: Dp?, onOpen: () -
 
 @Composable
 private fun LibraryNewIssueDot(modifier: Modifier = Modifier) {
+    val description = arcUiLabel("New issues")
     Box(
         modifier.size(11.dp)
             .border(1.5.dp, Color(0xFF211A30), CircleShape)
             .background(Color(0xFFAE87FF), CircleShape)
-            .semantics { contentDescription = "New issues" },
+            .semantics { contentDescription = description },
     )
 }
 
@@ -650,8 +651,9 @@ private fun ShelfFilterPill(text: String, active: Boolean, modifier: Modifier = 
             fontSize = 10.sp,
             fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
             textAlign = TextAlign.Center,
-            maxLines = 1,
-            softWrap = false,
+            maxLines = 2,
+            lineHeight = 11.sp,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -738,7 +740,7 @@ private fun ShelfStatus(item: InkShelf2LibraryItem, modifier: Modifier = Modifie
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 Text(
-                    "Series ${progress}%",
+                    arcUiFormat(eu.kanade.tachiyomi.R.string.arc_l10n_fmt_series_percent, progress),
                     color = InkShelf2Colors.Text,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -762,12 +764,12 @@ private fun ShelfStatus(item: InkShelf2LibraryItem, modifier: Modifier = Modifie
                 Icon(glyph, contentDescription = null, tint = InkShelf2Colors.Text, modifier = Modifier.size(12.dp))
                 Spacer(Modifier.width(3.dp))
                 Text(
-                    when (item.state) {
+                    arcUiLabel(when (item.state) {
                         InkShelf2ReadingState.COMPLETED -> "Completed"
                         InkShelf2ReadingState.ON_HOLD -> "On Hold"
                         InkShelf2ReadingState.READING -> "Reading"
                         else -> ""
-                    },
+                    }),
                     color = InkShelf2Colors.Text,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Medium,
@@ -801,7 +803,7 @@ private fun ShelfListRow(item: InkShelf2LibraryItem, offline: ArcOfflineStatus?,
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Icon(Icons.Outlined.FileDownload, contentDescription = null,
                         tint = InkShelf2Colors.AccentLight, modifier = Modifier.size(14.dp))
-                    Text(if (offline.local) "Local comic" else "${offline.downloaded} issues saved offline",
+                    Text(if (offline.local) arcUiLabel("Local comic") else arcUiFormat(eu.kanade.tachiyomi.R.string.arc_l10n_fmt_offline_count, offline.downloaded),
                         color = InkShelf2Colors.AccentLight, fontSize = 10.sp)
                 }
             }
@@ -815,18 +817,18 @@ private fun ShelfListRow(item: InkShelf2LibraryItem, offline: ArcOfflineStatus?,
             )
             Spacer(Modifier.height(5.dp))
             Text(
-                when (item.state) {
+                arcUiLabel(when (item.state) {
                     InkShelf2ReadingState.COMPLETED -> "Completed"
                     InkShelf2ReadingState.READING -> "Reading"
                     InkShelf2ReadingState.ON_HOLD -> "On Hold"
                     InkShelf2ReadingState.UNSTARTED -> "Not started"
-                },
+                }),
                 fontSize = 12.sp,
                 color = InkShelf2Colors.AccentLight,
             )
             if (item.totalChapters > 0) {
                 Text(
-                    "${item.readChapters} of ${item.totalChapters} cached issues read",
+                    arcUiFormat(eu.kanade.tachiyomi.R.string.arc_l10n_fmt_cached_issues, item.readChapters, item.totalChapters),
                     color = InkShelf2Colors.Muted,
                     fontSize = 11.sp,
                 )
@@ -849,7 +851,7 @@ private fun ShelfListRow(item: InkShelf2LibraryItem, offline: ArcOfflineStatus?,
 @Composable
 private fun InkShelf2SavedEventsShelf(guides: List<InkShelf2Guide>, onOpen: (Int) -> Unit) {
     Column(modifier = Modifier.padding(vertical = 8.dp)) {
-        InkShelf2SectionHeading("Saved Events (${guides.size})", onClick = null)
+        InkShelf2SectionHeading(arcUiLabel("Saved Events") + " (${guides.size})", onClick = null)
         Spacer(Modifier.height(10.dp))
         LazyRow(
             contentPadding = PaddingValues(horizontal = 14.dp),

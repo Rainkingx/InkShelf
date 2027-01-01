@@ -242,7 +242,7 @@ internal fun InkShelf2DiscoverShelfScreen(
             text = { Text(reason.substringAfter(" • ", reason), color = InkShelf2Colors.Text) },
             confirmButton = {
                 TextButton(onClick = { reasonDialog = null }) {
-                    Text("Close", color = InkShelf2Colors.AccentLight)
+                    Text(arcUiLabel("Close"), color = InkShelf2Colors.AccentLight)
                 }
             },
         )

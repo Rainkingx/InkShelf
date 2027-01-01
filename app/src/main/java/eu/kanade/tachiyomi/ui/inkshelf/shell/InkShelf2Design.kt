@@ -36,6 +36,13 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -234,14 +241,54 @@ internal fun InkShelf2ActionButton(
                 )
                 Spacer(Modifier.width(5.dp))
             }
-            Text(
-                label,
+            ArcFittedLabel(
+                text = arcUiLabel(label),
                 color = fg,
                 fontWeight = FontWeight.Bold,
-                fontSize = 13.sp,
-                maxLines = 1,
+                preferredSize = 13,
+                minimumSize = 10,
             )
         }
+    }
+}
+
+/** Keep translated control labels legible without changing control sizes or navigation. */
+@Composable
+internal fun ArcFittedLabel(
+    text: String,
+    color: Color,
+    fontWeight: FontWeight,
+    preferredSize: Int,
+    minimumSize: Int,
+    modifier: Modifier = Modifier,
+) {
+    BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.Center) {
+        val density = LocalDensity.current
+        val textStyle = LocalTextStyle.current.copy(fontWeight = fontWeight)
+        val measurer = rememberTextMeasurer()
+        val pixels = if (maxWidth.value.isFinite()) with(density) { maxWidth.roundToPx() }.coerceAtLeast(1) else Constraints.Infinity
+        val singleLineSize = remember(text, pixels, density, textStyle, measurer, preferredSize, minimumSize) {
+            (preferredSize downTo minimumSize).firstOrNull { size ->
+                !measurer.measure(
+                    text = AnnotatedString(text),
+                    style = textStyle.copy(fontSize = size.sp),
+                    constraints = Constraints(maxWidth = pixels),
+                    maxLines = 1,
+                    softWrap = false,
+                ).hasVisualOverflow
+            }
+        }
+        val size = singleLineSize ?: (minimumSize + 1).coerceAtMost(preferredSize)
+        Text(
+            text = text,
+            color = color,
+            fontWeight = fontWeight,
+            fontSize = size.sp,
+            lineHeight = (size + 2).sp,
+            maxLines = if (singleLineSize != null) 1 else 2,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
@@ -265,7 +312,7 @@ internal fun InkShelf2TextAction(
             disabledContentColor = InkShelf2Colors.Muted,
         ),
     ) {
-        Text(label, fontSize = fontSize, fontWeight = FontWeight.SemiBold)
+        Text(arcUiLabel(label), fontSize = fontSize, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -294,10 +341,10 @@ internal fun InkShelf2PageHeading(text: String, modifier: Modifier = Modifier) {
         Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(width = 3.dp, height = 24.dp).background(skin.gold))
             Spacer(Modifier.width(8.dp))
-            Text(text, color = skin.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Text(arcUiLabel(text), color = skin.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
         }
     } else {
-        Text(text = text, modifier = modifier, color = InkShelf2Themes.current.headingText,
+        Text(text = arcUiLabel(text), modifier = modifier, color = InkShelf2Themes.current.headingText,
             fontSize = 24.sp, fontWeight = FontWeight.Bold)
     }
 }
@@ -322,7 +369,7 @@ internal fun InkShelf2SectionHeading(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = text,
+            text = arcUiLabel(text),
             modifier = Modifier.weight(1f).padding(end = 8.dp),
             color = InkShelf2Themes.metallicSkin?.gold ?: InkShelf2Themes.current.headingText,
             fontSize = 19.sp,
@@ -340,7 +387,7 @@ internal fun InkShelf2SectionHeading(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        "See all",
+                        arcUiLabel("See all"),
                         color = InkShelf2Colors.AccentLight,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -370,7 +417,7 @@ internal fun InkShelf2SectionHeading(
 @Composable
 internal fun InkShelf2EmptyShelf(message: String) {
     Text(
-        text = message,
+        text = arcUiLabel(message),
         color = InkShelf2Colors.Muted,
         fontSize = 13.sp,
         modifier = Modifier.padding(horizontal = InkShelf2Metrics.PageGutter, vertical = 14.dp),
@@ -399,10 +446,10 @@ internal fun InkShelf2RetryCard(
             Icon(Icons.Outlined.Info, contentDescription = null,
                 tint = InkShelf2Colors.AccentLight, modifier = Modifier.size(19.dp))
             Spacer(Modifier.width(8.dp))
-            Text(title, color = InkShelf2Colors.Text, fontSize = 15.sp,
+            Text(arcUiLabel(title), color = InkShelf2Colors.Text, fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold)
         }
-        Text(message, color = InkShelf2Colors.Muted, fontSize = 12.sp, lineHeight = 17.sp)
+        Text(arcUiLabel(message), color = InkShelf2Colors.Muted, fontSize = 12.sp, lineHeight = 17.sp)
         InkShelf2ActionButton(
             label = actionLabel,
             onClick = onRetry,
@@ -428,7 +475,7 @@ internal fun InkShelf2SearchField(
         leadingIcon = {
             Icon(Icons.Outlined.Search, contentDescription = null, tint = InkShelf2Colors.Text)
         },
-        placeholder = { Text(placeholderText, fontSize = 13.sp) },
+        placeholder = { Text(arcUiLabel(placeholderText), fontSize = 13.sp) },
         trailingIcon = if (onSearch != null) {
             {
                 IconButton(onClick = onSearch) {

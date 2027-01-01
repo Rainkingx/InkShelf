@@ -1227,7 +1227,8 @@ class InkShelf2Activity : AppCompatActivity() {
                     welcomeOpen = false // Leave setup available next time.
                 }
                 val notificationId = entry.getIntExtra("notificationId", -1)
-                if (notificationId >= 0) {
+                // Extension notifications use negative IDs. Only -1 means absent.
+                if (notificationId != -1) {
                     NotificationReceiver.dismissNotification(
                         applicationContext, notificationId, entry.getIntExtra("groupId", 0),
                     )

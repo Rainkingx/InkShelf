@@ -218,7 +218,7 @@ internal fun InkShelf2HomeScreen(
                 InkShelf2PageHeading("Home")
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = if (InkShelf2Themes.eventSkin != null) "Doom welcomes you" else if (name == null) greeting else "$greeting, $name",
+                    text = if (InkShelf2Themes.eventSkin != null) arcUiLabel("Doom welcomes you") else if (name == null) arcUiLabel(greeting) else "${arcUiLabel(greeting)}, $name",
                     color = InkShelf2Colors.AccentLight,
                     fontSize = 18.sp,
                     lineHeight = 23.sp,
@@ -242,7 +242,7 @@ internal fun InkShelf2HomeScreen(
                     .border(1.dp, InkShelf2Colors.Trim, shape).padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("REIGN OF LATVERIA", color = InkShelf2Colors.Trim,
+                        Text(arcUiLabel("REIGN OF LATVERIA"), color = InkShelf2Colors.Trim,
                             fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         Text(if (days > 0) "$days days until Doomsday" else "Doom December · Limited Event",
                             color = InkShelf2Colors.Muted, fontSize = 12.sp)
@@ -335,7 +335,7 @@ internal fun InkShelf2HomeScreen(
                                 .padding(horizontal = 18.dp, vertical = if (compactTabletHero) 12.dp else 19.dp),
                         ) {
                             Text(
-                                text = if (InkShelf2Themes.eventSkin != null) "DOOM’S DAILY DECREE" else "TODAY'S FEATURE",
+                                text = arcUiLabel(if (InkShelf2Themes.eventSkin != null) "DOOM’S DAILY DECREE" else "TODAY'S FEATURE"),
                                 color = InkShelf2Colors.Trim,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
@@ -348,8 +348,8 @@ internal fun InkShelf2HomeScreen(
                             InkShelf2ComicTitle(day.title)
                             Spacer(Modifier.height(if (compactTabletHero) 6.dp else 12.dp))
                             Text(
-                                text = if (day.picks.isEmpty()) "Explore today's selection"
-                                else "${day.picks.size} ${if (day.picks.size == 1) "pick" else "picks"} selected for you",
+                                text = if (day.picks.isEmpty()) arcUiLabel("Explore today's selection")
+                                else arcUiFormat(if (day.picks.size == 1) eu.kanade.tachiyomi.R.string.arc_l10n_fmt_daily_picks_one else eu.kanade.tachiyomi.R.string.arc_l10n_fmt_daily_picks_many, day.picks.size),
                                 color = InkShelf2Colors.Text.copy(alpha = 0.95f),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -402,7 +402,7 @@ internal fun InkShelf2HomeScreen(
                 }
             } else {
                 Text(
-                    "Loading today's comics…",
+                    arcUiLabel("Loading today's comics…"),
                     color = InkShelf2Colors.Muted,
                     modifier = Modifier.padding(24.dp),
                 )
@@ -609,7 +609,7 @@ internal fun InkShelf2DetailQuickAction(
             )
         }
         Text(
-            text = label,
+            text = arcUiLabel(label),
             color = tint,
             fontSize = 11.sp,
             lineHeight = 14.sp,
@@ -919,18 +919,18 @@ internal fun InkShelf2DetailsScreen(
         val single = resetIssue
         AlertDialog(
             onDismissRequest = { resetSeries = false; resetIssue = null },
-            title = { Text(if (single == null) "Reset comic progress?" else "Reset issue progress?") },
+            title = { Text(arcUiLabel(if (single == null) "Reset comic progress?" else "Reset issue progress?")) },
             text = { Text(
-                (if (single == null) "All loaded issues in this source edition will become unread and start at page one."
-                else "${single.name} will become unread and start at page one.") +
-                    " Downloads, bookmarks and Library entries are kept. Shared event progress may also change.",
+                (if (single == null) androidx.compose.ui.res.stringResource(eu.kanade.tachiyomi.R.string.arc_l10n_txt_reset_series_warning)
+                else arcUiFormat(eu.kanade.tachiyomi.R.string.arc_l10n_fmt_reset_single, single.name)) +
+                    " " + androidx.compose.ui.res.stringResource(eu.kanade.tachiyomi.R.string.arc_l10n_txt_reset_keeps),
             ) },
             confirmButton = { TextButton(onClick = {
                 resetSeries = false
                 resetIssue = null
                 onResetReading(single?.id)
-            }) { Text("Reset") } },
-            dismissButton = { TextButton(onClick = { resetSeries = false; resetIssue = null }) { Text("Cancel") } },
+            }) { Text(arcUiLabel("Reset")) } },
+            dismissButton = { TextButton(onClick = { resetSeries = false; resetIssue = null }) { Text(arcUiLabel("Cancel")) } },
         )
     }
     var addToEvent by remember(manga.source, manga.url) { mutableStateOf<Chapter?>(null) }
@@ -959,37 +959,37 @@ internal fun InkShelf2DetailsScreen(
             title = { Text(chosenIssue.name) },
             text = {
                 Column {
-                    Text("Issue options")
+                    Text(arcUiLabel("Issue options"))
                     Spacer(Modifier.height(8.dp))
                     if (hasOffline || isQueued) {
                         TextButton(onClick = {
                             issueActions = null
                             issueToRemove = chosenIssue
                         }) {
-                            Text(if (hasOffline) "Delete downloaded issue" else "Cancel queued download")
+                            Text(arcUiLabel(if (hasOffline) "Delete downloaded issue" else "Cancel queued download"))
                         }
                     } else if (canDownload && offlineChecked) {
                         TextButton(onClick = {
                             issueActions = null
                             onDownload(listOf(chosenIssue))
-                        }) { Text("Download issue") }
+                        }) { Text(arcUiLabel("Download issue")) }
                     }
                     TextButton(onClick = {
                         issueActions = null
                         onChapter(chosenIssue)
-                    }) { Text("Read issue") }
+                    }) { Text(arcUiLabel("Read issue")) }
                     TextButton(enabled = chosenIssue.id != null && manga.id != null, onClick = {
                         issueActions = null
                         addToEvent = chosenIssue
-                    }) { Text("Add to Event") }
+                    }) { Text(arcUiLabel("Add to Event")) }
                     TextButton(enabled = chosenIssue.id != null, onClick = {
                         issueActions = null
                         resetIssue = chosenIssue
-                    }) { Text("Reset issue progress") }
+                    }) { Text(arcUiLabel("Reset issue progress")) }
                 }
             },
             confirmButton = {
-                TextButton(onClick = { issueActions = null }) { Text("Close") }
+                TextButton(onClick = { issueActions = null }) { Text(arcUiLabel("Close")) }
             },
         )
     }
@@ -997,26 +997,26 @@ internal fun InkShelf2DetailsScreen(
     if (removingIssue != null) {
         AlertDialog(
             onDismissRequest = { issueToRemove = null },
-            title = { Text("Remove offline issue?") },
-            text = { Text("This removes the local download or pending queue entry for ${removingIssue.name}. Your reading progress is kept.") },
+            title = { Text(arcUiLabel("Remove offline issue?")) },
+            text = { Text(arcUiFormat(eu.kanade.tachiyomi.R.string.arc_l10n_fmt_remove_offline, removingIssue.name)) },
             confirmButton = {
                 TextButton(onClick = {
                     issueToRemove = null
                     onDeleteIssueDownload(removingIssue)
-                }) { Text("Remove") }
+                }) { Text(arcUiLabel("Remove")) }
             },
             dismissButton = {
-                TextButton(onClick = { issueToRemove = null }) { Text("Cancel") }
+                TextButton(onClick = { issueToRemove = null }) { Text(arcUiLabel("Cancel")) }
             },
         )
     }
     if (downloadChoicesOpen) {
         AlertDialog(
             onDismissRequest = { downloadChoicesOpen = false },
-            title = { Text("Download Issues") },
+            title = { Text(arcUiLabel("Download Issues")) },
             text = {
                 Column {
-                    Text("Choose what to save for offline reading. The comic will also be added to your Library.")
+                    Text(arcUiLabel("Choose what to save for offline reading. The comic will also be added to your Library."))
                     Spacer(Modifier.height(12.dp))
                     TextButton(
                         enabled = pendingDownloads.isNotEmpty(),
@@ -1024,14 +1024,14 @@ internal fun InkShelf2DetailsScreen(
                             downloadChoicesOpen = false
                             onDownload(pendingDownloads)
                         },
-                    ) { Text("All remaining issues (${pendingDownloads.size})") }
+                    ) { Text(arcUiFormat(eu.kanade.tachiyomi.R.string.arc_l10n_fmt_all_remaining, pendingDownloads.size)) }
                     TextButton(
                         enabled = unreadDownloads.isNotEmpty(),
                         onClick = {
                             downloadChoicesOpen = false
                             onDownload(unreadDownloads)
                         },
-                    ) { Text("Unread issues only (${unreadDownloads.size})") }
+                    ) { Text(arcUiFormat(eu.kanade.tachiyomi.R.string.arc_l10n_fmt_unread_only, unreadDownloads.size)) }
                     TextButton(
                         enabled = unreadDownloads.isNotEmpty(),
                         onClick = {
@@ -1041,12 +1041,12 @@ internal fun InkShelf2DetailsScreen(
                             }
                             if (next != null) onDownload(listOf(next))
                         },
-                    ) { Text("Next unread issue") }
+                    ) { Text(arcUiLabel("Next unread issue")) }
                 }
             },
             confirmButton = {
                 TextButton(onClick = { downloadChoicesOpen = false }) {
-                    Text("Cancel")
+                    Text(arcUiLabel("Cancel"))
                 }
             },
             containerColor = InkShelf2Colors.SurfaceRaised,
@@ -1057,7 +1057,7 @@ internal fun InkShelf2DetailsScreen(
     if (addChoicesOpen) {
         AlertDialog(
             onDismissRequest = { addChoicesOpen = false },
-            title = { Text("Add to") },
+            title = { Text(arcUiLabel("Add to")) },
             text = {
                 Column {
                     TextButton(
@@ -1066,17 +1066,17 @@ internal fun InkShelf2DetailsScreen(
                             addChoicesOpen = false
                             onSave()
                         },
-                    ) { Text(if (manga.favorite) "In Library" else "Library") }
+                    ) { Text(arcUiLabel(if (manga.favorite) "In Library" else "Library")) }
                     TextButton(
                         enabled = canAddRunToEvent,
                         onClick = {
                             addChoicesOpen = false
                             addRunToEvent = true
                         },
-                    ) { Text("Event") }
+                    ) { Text(arcUiLabel("Event")) }
                     if (!canAddRunToEvent) {
                         Text(
-                            "Event is available once this comic’s issues load.",
+                            arcUiLabel("Event is available once this comic’s issues load."),
                             color = InkShelf2Colors.Muted,
                             fontSize = 12.sp,
                         )
@@ -1084,7 +1084,7 @@ internal fun InkShelf2DetailsScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { addChoicesOpen = false }) { Text("Cancel") }
+                TextButton(onClick = { addChoicesOpen = false }) { Text(arcUiLabel("Cancel")) }
             },
             containerColor = InkShelf2Colors.SurfaceRaised,
             titleContentColor = InkShelf2Colors.Text,
@@ -1139,12 +1139,12 @@ internal fun InkShelf2DetailsScreen(
                 compactLayout = true,
             )
         }
-        if (activeQueueCount > 0) Text("$activeQueueCount in download queue", color = InkShelf2Colors.AccentLight, fontSize = 12.sp)
-        if (failedDownloadCount > 0) Text("$failedDownloadCount failed · Tap Retry", color = InkShelf2Colors.Muted, fontSize = 12.sp)
+        if (activeQueueCount > 0) Text(arcUiFormat(eu.kanade.tachiyomi.R.string.arc_l10n_fmt_queued_count, activeQueueCount), color = InkShelf2Colors.AccentLight, fontSize = 12.sp)
+        if (failedDownloadCount > 0) Text(arcUiFormat(eu.kanade.tachiyomi.R.string.arc_l10n_fmt_failed_count, failedDownloadCount), color = InkShelf2Colors.Muted, fontSize = 12.sp)
         if (queuedChapterIds.isNotEmpty()) {
             if (waitingForWifi) {
                 Text(
-                    "Downloads waiting for Wi-Fi. To use mobile data, turn off Wi-Fi-only in Menu → Settings → Downloads.",
+                    arcUiLabel("Downloads waiting for Wi-Fi. To use mobile data, turn off Wi-Fi-only in Menu → Settings → Downloads."),
                     modifier = Modifier.padding(top = 8.dp),
                     color = InkShelf2Colors.AccentLight,
                     fontSize = 12.sp,
@@ -1204,13 +1204,13 @@ internal fun InkShelf2DetailsScreen(
                     )
                 }
                 DropdownMenuItem(
-                    text = { Text("Refresh comic and issues") },
+                    text = { Text(arcUiLabel("Refresh comic and issues")) },
                     enabled = !isLoadingIssues && !isRefreshingDetails,
                     onClick = { comicMenu = false; onRefresh() },
                 )
                 if (hasReadingProgress && !isLoadingIssues) {
                     DropdownMenuItem(
-                        text = { Text("Reset reading progress") },
+                        text = { Text(arcUiLabel("Reset reading progress")) },
                         onClick = { comicMenu = false; resetSeries = true },
                     )
                 }
@@ -1233,7 +1233,7 @@ internal fun InkShelf2DetailsScreen(
                 if (isLoadingIssues && chapters.isEmpty()) {
                     Spacer(Modifier.height(7.dp))
                     Text(
-                        "Fetching available issues from the comic source…",
+                        arcUiLabel("Fetching available issues from the comic source…"),
                         color = InkShelf2Colors.Muted,
                         fontSize = 12.sp,
                     )
@@ -1245,7 +1245,7 @@ internal fun InkShelf2DetailsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text("Synopsis", color = InkShelf2Colors.Text,
+                        Text(arcUiLabel("Synopsis"), color = InkShelf2Colors.Text,
                             fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         if (synopsisOverflows || synopsisExpanded) {
                             InkShelf2TextAction(
@@ -1281,10 +1281,10 @@ internal fun InkShelf2DetailsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        InkShelf2PageHeading("Issues (${chapters.size})")
+                        InkShelf2PageHeading(arcUiLabel("Issues") + " (${chapters.size})")
                         if (chapters.size > visibleChapters.size) {
                             Text(
-                                "Showing ${visibleChapters.size} of ${chapters.size}",
+                                arcUiFormat(eu.kanade.tachiyomi.R.string.arc_l10n_fmt_showing_count, visibleChapters.size, chapters.size),
                                 color = InkShelf2Colors.Muted,
                                 fontSize = 11.sp,
                             )
@@ -1485,7 +1485,7 @@ internal fun InkShelf2AccountScreen(padding: PaddingValues) {
         InkShelf2MetronSettings()
         Spacer(Modifier.height(22.dp))
         Text(
-            "Other settings, backups and downloads are available from the ARC menu.",
+            arcUiLabel("Other settings, backups and downloads are available from the ARC menu."),
             color = InkShelf2Colors.Muted,
             fontSize = 12.sp,
             lineHeight = 18.sp,
@@ -1577,7 +1577,7 @@ internal fun InkShelf2CoverCard(
             if (releaseBadge != null && percent == null && badgeText.isNullOrBlank()) {
                 val accent = InkShelf2Colors.Accent
                 Text(
-                    releaseBadge,
+                    arcUiLabel(releaseBadge),
                     modifier = Modifier.align(Alignment.BottomStart)
                         .clip(RoundedCornerShape(topEnd = 5.dp))
                         .background(accent).padding(horizontal = 6.dp, vertical = 3.dp),
@@ -1603,7 +1603,7 @@ internal fun InkShelf2CoverCard(
                         trackColor = InkShelf2Colors.Border,
                     )
                     Text(
-                        if (percentLabel.isBlank()) "${percent}%" else "$percentLabel ${percent}%",
+                        if (percentLabel.isBlank()) "${percent}%" else "${arcUiLabel(percentLabel)} ${percent}%",
                         modifier = Modifier.align(Alignment.End),
                         fontSize = 10.sp,
                         color = Color.White,

@@ -780,7 +780,7 @@ internal fun ArcCharacterProfile(
                     busy = false
                     message = ""
                     choices = emptyList()
-                }) { Text(if (busy) "Cancel" else "Close") }
+                }) { Text(arcUiLabel(if (busy) "Cancel" else "Close")) }
             },
         )
     }
@@ -816,7 +816,7 @@ internal fun ArcCharacterProfile(
                                 .padding(end = 8.dp),
                             contentAlignment = Alignment.CenterStart,
                         ) {
-                            Text(if (aboutExpanded) "Read less" else "Read more",
+                            Text(arcUiLabel(if (aboutExpanded) "Read less" else "Read more"),
                                 color = InkShelf2Colors.AccentLight, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }

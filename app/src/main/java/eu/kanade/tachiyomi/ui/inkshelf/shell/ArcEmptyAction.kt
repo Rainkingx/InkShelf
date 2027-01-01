@@ -22,8 +22,8 @@ internal fun ArcEmptyAction(
 ) {
     Column(modifier.fillMaxWidth().padding(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, color = InkShelf2Colors.Text, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-        Text(message, color = InkShelf2Colors.Muted, fontSize = 13.sp, lineHeight = 18.sp)
+        Text(arcUiLabel(title), color = InkShelf2Colors.Text, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+        Text(arcUiLabel(message), color = InkShelf2Colors.Muted, fontSize = 13.sp, lineHeight = 18.sp)
         InkShelf2ActionButton(label = action, onClick = onAction, outlined = true,
             modifier = Modifier.fillMaxWidth())
     }
