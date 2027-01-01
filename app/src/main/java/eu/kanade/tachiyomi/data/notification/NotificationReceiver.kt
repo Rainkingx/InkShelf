@@ -561,14 +561,18 @@ class NotificationReceiver : BroadcastReceiver() {
          * @param context context of application
          * @param manga manga of chapter
          */
-        internal fun openExtensionsPendingActivity(context: Context): PendingIntent {
+        internal fun openExtensionsPendingActivity(
+            context: Context,
+            notificationId: Int = Notifications.ID_UPDATES_TO_EXTS,
+        ): PendingIntent {
             val newIntent =
                 Intent(context, InkShelf2Activity::class.java)
                     .setAction(InkShelf2Activity.ACTION_SHOW_EXTENSIONS)
-                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    .putExtra("notificationId", notificationId)
             return PendingIntent.getActivity(
                 context,
-                0,
+                notificationId,
                 newIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
@@ -644,11 +648,14 @@ class NotificationReceiver : BroadcastReceiver() {
             val newIntent =
                 Intent(context, InkShelf2Activity::class.java)
                     .setAction(InkShelf2Activity.ACTION_SHOW_EXTENSIONS)
-                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                     .putExtra(MainActivity.EXTRA_UPDATE_ALL_EXTENSIONS, true)
+                    .putExtra("notificationId", Notifications.ID_UPDATES_TO_EXTS)
+            // Extras do not distinguish PendingIntents. Use a different request code
+            // so the Update All action cannot overwrite either ordinary notification tap.
             return PendingIntent.getActivity(
                 context,
-                0,
+                1,
                 newIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
