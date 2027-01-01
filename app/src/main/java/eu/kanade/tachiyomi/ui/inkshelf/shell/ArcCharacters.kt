@@ -597,6 +597,8 @@ internal fun ArcCharacterProfile(
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var lookupJob by remember { mutableStateOf<Job?>(null) }
+    var collectionOffer by remember(character.id) { mutableStateOf<ArcGuideCollections.Offer?>(null) }
+    var lastFailedIssue by remember(character.id) { mutableStateOf<InkShelf2GuideIssue?>(null) }
     val featuredPicks = remember(character.id) { character.featuringPicks() }
     var featuredSeries by remember(character.id, sources.map { it.id }) {
         mutableStateOf(emptyList<InkShelf2SourcesEngine.SourceResult>())
@@ -647,23 +649,43 @@ internal fun ArcCharacterProfile(
     fun openReadingGuideIssue(issue: InkShelf2GuideIssue) {
         if (busy) return
         busy = true
+        collectionOffer = null
+        lastFailedIssue = null
         message = "Finding " + issue.displayName + "…"
         lookupJob = scope.launch {
             try {
-                val found = withTimeoutOrNull(45_000L) {
+                val cachedCollection = ArcGuideCollections.find(context, engine, sources, issue, cachedOnly = true)
+                val found = if (cachedCollection != null) null else withTimeoutOrNull(45_000L) {
                     InkShelf2GuideAutoReader.resolve(context, engine, sources, issue, requireExactEdition = true)
                 }
                 if (found != null) {
                     message = ""
                     onOpenGuideIssue(found)
                 } else {
-                    message = if (sources.isEmpty()) "Enable a comic source to open " + issue.displayName + "."
-                    else "Couldn't verify " + issue.displayName + " in your enabled sources."
+                    val alternative = cachedCollection ?: ArcGuideCollections.find(context, engine, sources, issue)
+                    if (alternative != null) {
+                        message = ""
+                        collectionOffer = alternative
+                    } else {
+                        lastFailedIssue = issue
+                        message = if (sources.isEmpty()) "Enable a comic source to open " + issue.displayName + "."
+                            else "Couldn't verify " + issue.displayName + " in your enabled sources."
+                    }
                 }
             } catch (cancel: CancellationException) { throw cancel }
-            catch (_: Exception) { message = "Couldn't open " + issue.displayName + ". Try again." }
+            catch (_: Exception) {
+                lastFailedIssue = issue
+                message = "Couldn't open " + issue.displayName + ". Try again."
+            }
             finally { busy = false }
         }
+    }
+    collectionOffer?.let { offer ->
+        ArcGuideCollectionDialog(offer, onDismiss = { collectionOffer = null }, onOpen = {
+            collectionOffer = null
+            // Open the collection details, not the original issue or its reading progress.
+            onOpen(offer.manga)
+        })
     }
     if (message.isNotBlank()) {
         AlertDialog(
@@ -683,6 +705,16 @@ internal fun ArcCharacterProfile(
                     busy = false
                     message = ""
                 }) { Text(arcUiLabel(if (busy) "Cancel" else "Close")) }
+            },
+            dismissButton = {
+                val failed = lastFailedIssue
+                if (!busy && failed != null && sources.isNotEmpty()) {
+                    TextButton(onClick = {
+                        message = ""
+                        lastFailedIssue = null
+                        onSearch(failed.series)
+                    }) { Text(arcUiLabel("Search")) }
+                }
             },
         )
     }

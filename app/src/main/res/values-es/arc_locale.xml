@@ -566,4 +566,7 @@
     <string name="arc_l10n_home_preview_all_videos">Ver todos los vídeos</string>
     <string name="arc_l10n_home_preview_news_loading">Buscando las últimas noticias de cómics…</string>
     <string name="arc_l10n_home_preview_news_empty">Las noticias de cómics no están disponibles. Abre El Pulso para volver a intentarlo.</string>
+    <string name="arc_l10n_collection_available">Edición recopilatoria disponible</string>
+    <string name="arc_l10n_collection_explanation">No se pudo abrir el número original, pero esta recopilación verificada contiene %1$s. Abrirla no marcará el número original como leído.</string>
+    <string name="arc_l10n_open_omnibus">Abrir ómnibus</string>
 </resources>

@@ -566,4 +566,7 @@
     <string name="arc_l10n_home_preview_all_videos">See All Videos</string>
     <string name="arc_l10n_home_preview_news_loading">Finding the latest comic-book news…</string>
     <string name="arc_l10n_home_preview_news_empty">Comic-book news is unavailable right now. Open The Pulse to try again.</string>
+    <string name="arc_l10n_collection_available">Collected edition available</string>
+    <string name="arc_l10n_collection_explanation">The original issue could not be opened, but this verified collection contains %1$s. Opening the collection will not mark the original issue as read.</string>
+    <string name="arc_l10n_open_omnibus">Open omnibus</string>
 </resources>

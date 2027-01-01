@@ -564,4 +564,7 @@
     <string name="arc_l10n_home_preview_all_videos">Alle Videos</string>
     <string name="arc_l10n_home_preview_news_loading">Aktuelle Comic-News werden gesucht…</string>
     <string name="arc_l10n_home_preview_news_empty">Comic-News sind derzeit nicht verfügbar. Öffne den Pulse-Bereich, um es erneut zu versuchen.</string>
+    <string name="arc_l10n_collection_available">Sammelband verfügbar</string>
+    <string name="arc_l10n_collection_explanation">Die Originalausgabe konnte nicht geöffnet werden, aber dieser bestätigte Sammelband enthält %1$s. Beim Öffnen wird die Originalausgabe nicht als gelesen markiert.</string>
+    <string name="arc_l10n_open_omnibus">Sammelband öffnen</string>
 </resources>

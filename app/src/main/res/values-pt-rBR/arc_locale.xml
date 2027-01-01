@@ -564,4 +564,7 @@
     <string name="arc_l10n_home_preview_all_videos">Ver todos os vídeos</string>
     <string name="arc_l10n_home_preview_news_loading">Buscando as últimas notícias de HQs…</string>
     <string name="arc_l10n_home_preview_news_empty">As notícias de HQs estão indisponíveis. Abra O Pulso para tentar novamente.</string>
+    <string name="arc_l10n_collection_available">Edição encadernada disponível</string>
+    <string name="arc_l10n_collection_explanation">Não foi possível abrir a edição original, mas esta coletânea verificada contém %1$s. Abrir a coletânea não marcará a edição original como lida.</string>
+    <string name="arc_l10n_open_omnibus">Abrir omnibus</string>
 </resources>

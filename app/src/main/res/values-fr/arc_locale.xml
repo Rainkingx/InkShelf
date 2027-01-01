@@ -564,4 +564,7 @@
     <string name="arc_l10n_home_preview_all_videos">Toutes les vidéos</string>
     <string name="arc_l10n_home_preview_news_loading">Recherche des dernières actualités BD…</string>
     <string name="arc_l10n_home_preview_news_empty">Les actualités BD sont indisponibles. Ouvrez Le Pouls pour réessayer.</string>
+    <string name="arc_l10n_collection_available">Édition intégrale disponible</string>
+    <string name="arc_l10n_collection_explanation">Le numéro original est indisponible, mais cette intégrale vérifiée contient %1$s. Son ouverture ne marquera pas le numéro original comme lu.</string>
+    <string name="arc_l10n_open_omnibus">Ouvrir intégrale</string>
 </resources>

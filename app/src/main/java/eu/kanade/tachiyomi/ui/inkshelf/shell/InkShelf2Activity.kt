@@ -323,6 +323,7 @@ class InkShelf2Activity : AppCompatActivity() {
             var guideIssuePicker by remember { mutableStateOf<InkShelf2GuideIssue?>(null) }
             var guideOpeningId by remember { mutableStateOf<Int?>(null) }
             var guideReadError by remember { mutableStateOf<String?>(null) }
+            var guideCollectedOffer by remember { mutableStateOf<ArcGuideCollections.Offer?>(null) }
             var savedGuideIds by remember { mutableStateOf(InkShelf2GuidesData.savedGuideIds(applicationContext)) }
             var libraryGuideId by rememberSaveable { mutableStateOf<Int?>(null) }
             var downloadingGuideId by remember { mutableStateOf<Int?>(null) }
@@ -579,6 +580,7 @@ class InkShelf2Activity : AppCompatActivity() {
                     libraryGuideId = null
                     guideIssuePicker = null
                     guideCollectionPicker = null
+                    guideCollectedOffer = null
                 }
                 if (destination == InkShelf2Tab.DISCOVER) clearDiscoverSearch()
                 tab = destination
@@ -779,6 +781,7 @@ class InkShelf2Activity : AppCompatActivity() {
                 if (guideOpeningId == null) {
                     guideOpeningId = requestedIssue.id
                     guideReadError = null
+                    guideCollectedOffer = null
                     lifecycleScope.launch {
                         try {
                             var matchDiagnostic = ""
@@ -801,8 +804,11 @@ class InkShelf2Activity : AppCompatActivity() {
                             }
                             // The pinned source owns the saved page; offline duplicates are fallback only.
                             val resume = savedTarget ?: offlineTarget
+                            val cachedCollection = if (resume == null && requestedIssue.explicitSource == null)
+                                ArcGuideCollections.find(applicationContext, sourcesEngine, enabledSources, requestedIssue, cachedOnly = true)
+                                else null
                             val reading = resume?.let { InkShelf2GuideAutoReader.Resolved(it.manga, it.chapter) }
-                                ?: if (requestedIssue.explicitSource != null) null else InkShelf2GuideAutoReader.resolve(
+                                ?: if (requestedIssue.explicitSource != null || cachedCollection != null) null else InkShelf2GuideAutoReader.resolve(
                                 applicationContext,
                                 sourcesEngine, enabledSources, requestedIssue,
                                 onDiagnostic = { matchDiagnostic = it },
@@ -832,11 +838,18 @@ class InkShelf2Activity : AppCompatActivity() {
                                     putExtra(ReaderActivity.EVENT_ESSENTIAL, essentialMode)
                                 })
                             } else {
-                                guideReadError =
-                                    "Could not match " + requestedIssue.displayName +
-                                    " to a readable issue in the installed extensions. " +
-                                    "The guide order is unchanged." +
-                                    if (matchDiagnostic.isBlank()) "" else "\n" + matchDiagnostic
+                                val offer = cachedCollection ?: ArcGuideCollections.find(
+                                    applicationContext, sourcesEngine, enabledSources, requestedIssue,
+                                )
+                                if (offer != null && tab == InkShelf2Tab.GUIDES) {
+                                    guideCollectedOffer = offer
+                                } else {
+                                    guideReadError =
+                                        "Could not match " + requestedIssue.displayName +
+                                        " to a readable issue in the installed extensions. " +
+                                        "The guide order is unchanged." +
+                                        if (matchDiagnostic.isBlank()) "" else "\n" + matchDiagnostic
+                                }
                             }
                         } catch (cancel: CancellationException) {
                             throw cancel
@@ -1218,6 +1231,15 @@ class InkShelf2Activity : AppCompatActivity() {
                 issuesError = null
                 loadingIssues = true
                 selected = manga
+            }
+            if (tab == InkShelf2Tab.GUIDES && selected == null) {
+                guideCollectedOffer?.let { offer ->
+                    ArcGuideCollectionDialog(offer, onDismiss = { guideCollectedOffer = null }, onOpen = {
+                        guideCollectedOffer = null
+                        // Do not start the event reader or mark the original issue read.
+                        openComicDetails(offer.manga)
+                    })
+                }
             }
             // All external intents navigate into 2.0; no old Conductor screen is mounted.
             LaunchedEffect(pendingEntryIntent) {

@@ -42,11 +42,28 @@ internal object InkShelf2GuideAutoMatch {
     fun year(title: String): Int? =
         publicationYear.find(title.trim())?.groupValues?.getOrNull(1)?.toIntOrNull()
 
+    // These are editorially confirmed title variants of the same original run,
+    // not fuzzy matches or collected editions. The series year remains required.
+    private val originalAliases = listOf(
+        2001 to listOf("Wolverine: The Origin", "Origin", "Wolverine: Origin", "Origin: The True Story of Wolverine"),
+        1963 to listOf("Uncanny X-Men", "X-Men"),
+        1984 to listOf("Marvel Super Heroes Secret Wars", "Secret Wars", "Marvel Super-Heroes Secret Wars"),
+    )
+
+    private fun aliases(issue: InkShelf2GuideIssue): List<String> {
+        val expectedYear = issue.yearBegan ?: year(issue.series) ?: return emptyList()
+        return originalAliases.firstOrNull { (aliasYear, names) ->
+            aliasYear == expectedYear && names.any { key(it) == key(issue.series) }
+        }?.second.orEmpty().filterNot { key(it) == key(issue.series) }
+    }
+
     /** Zero rejects; larger values are stronger evidence for this edition. */
     fun rank(issue: InkShelf2GuideIssue, candidateTitle: String): Int {
-        if (key(issue.series) != key(candidateTitle)) return 0
+        val canonical = key(issue.series) == key(candidateTitle)
+        if (!canonical && aliases(issue).none { key(it) == key(candidateTitle) }) return 0
         val expectedYear = issue.yearBegan ?: year(issue.series)
         val actualYear = year(candidateTitle)
+        if (!canonical && actualYear != expectedYear) return 0
         if (expectedYear != null && actualYear != null && expectedYear != actualYear) return 0
         return when {
             expectedYear != null && actualYear == expectedYear -> 3
@@ -74,6 +91,7 @@ internal object InkShelf2GuideAutoMatch {
             issue.series,
             base,
             articleAlias,
-        ).map { it.trim() }.filter { it.length >= 2 }.distinct().take(4)
+        ).plus(aliases(issue).flatMap { alias -> listOfNotNull(year?.let { "$alias ($it)" }, alias) })
+            .map { it.trim() }.filter { it.length >= 2 }.distinct().take(6)
     }
 }
