@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="arc_l10n_home_preview_scan_comic">Escanear cómic</string>
+    <string name="arc_l10n_home_preview_news_subtitle">Noticias y reseñas de cómics</string>
+    <string name="arc_l10n_home_preview_video_subtitle">Vídeos y análisis de historias de cómics</string>
+    <string name="arc_l10n_home_preview_video_empty">Explora los vídeos de cómics en Más allá de la viñeta.</string>
+    <string name="arc_l10n_home_preview_all_news">Ver todas las noticias</string>
+    <string name="arc_l10n_home_preview_all_videos">Ver todos los vídeos</string>
+    <string name="arc_l10n_home_preview_news_loading">Buscando las últimas noticias de cómics…</string>
+    <string name="arc_l10n_home_preview_news_empty">Las noticias de cómics no están disponibles. Abre El Pulso para volver a intentarlo.</string>
+</resources>

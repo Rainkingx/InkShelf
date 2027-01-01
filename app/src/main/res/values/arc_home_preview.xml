@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="arc_l10n_home_preview_scan_comic">Scan Comic</string>
+    <string name="arc_l10n_home_preview_news_subtitle">Comic-book news &amp; reviews</string>
+    <string name="arc_l10n_home_preview_video_subtitle">Comic-book videos &amp; story breakdowns</string>
+    <string name="arc_l10n_home_preview_video_empty">Explore comic-book videos in Beyond the Panel.</string>
+    <string name="arc_l10n_home_preview_all_news">See All News</string>
+    <string name="arc_l10n_home_preview_all_videos">See All Videos</string>
+    <string name="arc_l10n_home_preview_news_loading">Finding the latest comic-book news…</string>
+    <string name="arc_l10n_home_preview_news_empty">Comic-book news is unavailable right now. Open The Pulse to try again.</string>
+</resources>

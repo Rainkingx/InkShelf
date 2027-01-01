@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.PlayCircleOutline
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -259,21 +260,14 @@ internal fun ArcBeyondPanelsHomePreview(
     LaunchedEffect(liveFeed, archived, libraryTitles) {
         picks = withContext(Dispatchers.Default) { arcHomeVideoPicks(libraryTitles, liveFeed + archived) }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        InkShelf2SectionHeading("Beyond the Panel", onClick = onSeeAll, showSeeAll = true)
-        if (picks.isEmpty()) {
-            TextButton(onClick = onSeeAll, modifier = Modifier.padding(horizontal = 16.dp)) {
-                Text(arcUiLabel("Beyond the Panel"), color = InkShelf2Colors.AccentLight)
-            }
-        } else {
-            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(picks, key = { it.url }) { video ->
-                    ArcHubVideoCard(VideoCard(video), Modifier.width(182.dp)) {
-                        InkShelf2PulseFeed.openArticle(context, it.url)
-                    }
-                }
-            }
-        }
-    }
+    InkShelf2EditorialPreview(
+        heading = "Beyond the Panel",
+        subtitle = "Comic-book videos & story breakdowns",
+        articles = picks,
+        emptyMessage = "Explore comic-book videos in Beyond the Panel.",
+        buttonLabel = "See All Videos",
+        buttonIcon = Icons.Outlined.PlayCircleOutline,
+        onSeeAll = onSeeAll,
+        onOpenArticle = { url -> InkShelf2PulseFeed.openArticle(context, url) },
+    )
 }

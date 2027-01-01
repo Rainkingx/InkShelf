@@ -16,6 +16,14 @@ internal fun arcUiLabel(label: String): String {
 }
 
 private val arcUiLabels = mapOf(
+    "Scan Comic" to R.string.arc_l10n_home_preview_scan_comic,
+    "Comic-book news & reviews" to R.string.arc_l10n_home_preview_news_subtitle,
+    "Comic-book videos & story breakdowns" to R.string.arc_l10n_home_preview_video_subtitle,
+    "Explore comic-book videos in Beyond the Panel." to R.string.arc_l10n_home_preview_video_empty,
+    "See All News" to R.string.arc_l10n_home_preview_all_news,
+    "See All Videos" to R.string.arc_l10n_home_preview_all_videos,
+    "Finding the latest comic-book news…" to R.string.arc_l10n_home_preview_news_loading,
+    "Comic-book news is unavailable right now. Open The Pulse to try again." to R.string.arc_l10n_home_preview_news_empty,
     "Scan" to R.string.arc_l10n_home_scan,
     "Videos" to R.string.arc_l10n_home_videos,
     "Releases" to R.string.arc_l10n_home_releases,

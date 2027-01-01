@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="arc_l10n_home_preview_scan_comic">Scansiona fumetto</string>
+    <string name="arc_l10n_home_preview_news_subtitle">Notizie e recensioni di fumetti</string>
+    <string name="arc_l10n_home_preview_video_subtitle">Video e analisi di storie a fumetti</string>
+    <string name="arc_l10n_home_preview_video_empty">Esplora i video di fumetti in Oltre la vignetta.</string>
+    <string name="arc_l10n_home_preview_all_news">Tutte le notizie</string>
+    <string name="arc_l10n_home_preview_all_videos">Tutti i video</string>
+    <string name="arc_l10n_home_preview_news_loading">Ricerca delle ultime notizie sui fumetti…</string>
+    <string name="arc_l10n_home_preview_news_empty">Le notizie sui fumetti non sono disponibili. Apri Il Battito per riprovare.</string>
+</resources>

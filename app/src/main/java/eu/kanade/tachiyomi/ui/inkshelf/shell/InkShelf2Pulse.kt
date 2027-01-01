@@ -670,74 +670,105 @@ internal fun InkShelf2PulsePreview(
     val news = InkShelf2PulseTopics.promoteOfficialNews(
         articles.filterNot { it.isVideo },
     ).take(2)
-    InkShelf2SectionHeading(InkShelf2Colors.PulseTitle, onClick = null)
-    Text(
-        "Comic-book news & reviews",
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-        color = InkShelf2Colors.Muted,
-        fontSize = 12.sp,
-    )
-    if (news.isEmpty()) {
-        Text(
-            if (loading) "Finding the latest comic-book news…"
+    InkShelf2EditorialPreview(
+        heading = InkShelf2Colors.PulseTitle,
+        subtitle = "Comic-book news & reviews",
+        articles = news,
+        emptyMessage = if (loading) "Finding the latest comic-book news…"
             else "Comic-book news is unavailable right now. Open The Pulse to try again.",
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+        buttonLabel = "See All News",
+        buttonIcon = Icons.Outlined.AutoStories,
+        onSeeAll = onSeeAll,
+        onOpenArticle = onOpenArticle,
+    )
+}
+
+/** Identical Home preview layout for news and video, not the full destination shelves. */
+@Composable
+internal fun InkShelf2EditorialPreview(
+    heading: String,
+    subtitle: String,
+    articles: List<InkShelf2PulseArticle>,
+    emptyMessage: String,
+    buttonLabel: String,
+    buttonIcon: androidx.compose.ui.graphics.vector.ImageVector,
+    onSeeAll: () -> Unit,
+    onOpenArticle: (String) -> Unit,
+) {
+    val preview = articles.take(2)
+    Column(Modifier.fillMaxWidth()) {
+        InkShelf2SectionHeading(heading, onClick = null)
+        Text(
+            arcUiLabel(subtitle),
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
             color = InkShelf2Colors.Muted,
             fontSize = 12.sp,
         )
-    } else {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            news.forEach { article ->
-                Column(
-                    modifier = Modifier.weight(1f)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(InkShelf2Colors.SurfaceRaised.copy(alpha = 0.75f))
-                        .border(1.dp, InkShelf2Colors.Border.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
-                        .clickable { onOpenArticle(article.url) }
-                        .padding(9.dp),
-                ) {
-                    InkShelf2PulseArtwork(article, height = 105)
-                    Spacer(Modifier.height(9.dp))
-                    Text(
-                        article.publisher.uppercase(Locale.UK),
-                        color = InkShelf2Colors.AccentLight,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        article.title,
-                        color = InkShelf2Colors.Text,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 12.sp,
-                        maxLines = 3,
-                        minLines = 3,
-                        overflow = TextOverflow.Ellipsis,
-                        lineHeight = 15.sp,
-                    )
-                    if (article.publishedAt > 0) {
+        if (preview.isEmpty()) {
+            Text(
+                arcUiLabel(emptyMessage),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                color = InkShelf2Colors.Muted,
+                fontSize = 12.sp,
+            )
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                preview.forEach { article ->
+                    Column(
+                        modifier = Modifier.weight(1f)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(InkShelf2Colors.SurfaceRaised.copy(alpha = 0.75f))
+                            .border(1.dp, InkShelf2Colors.Border.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
+                            .clickable { onOpenArticle(article.url) }
+                            .padding(9.dp),
+                    ) {
+                        InkShelf2PulseArtwork(article, height = 105)
+                        Spacer(Modifier.height(9.dp))
+                        Text(
+                            article.publisher.uppercase(Locale.UK),
+                            color = InkShelf2Colors.AccentLight,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            article.title,
+                            color = InkShelf2Colors.Text,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 12.sp,
+                            maxLines = 3,
+                            minLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                            lineHeight = 15.sp,
+                        )
+                        // Reserve the same footer height even when an editorial
+                        // video has no verified publication date. Never invent one.
                         Spacer(Modifier.height(5.dp))
                         Text(
-                            SimpleDateFormat("d MMM", Locale.UK).format(Date(article.publishedAt)),
+                            if (article.publishedAt > 0) SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(article.publishedAt))
+                            else " ",
                             color = InkShelf2Colors.Muted,
                             fontSize = 10.sp,
+                            maxLines = 1,
                         )
                     }
                 }
+                if (preview.size == 1) Spacer(Modifier.weight(1f))
             }
         }
+        Spacer(Modifier.height(15.dp))
+        InkShelf2ActionButton(
+            label = buttonLabel,
+            onClick = onSeeAll,
+            leadingIcon = buttonIcon,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        )
     }
-    Spacer(Modifier.height(15.dp))
-    InkShelf2ActionButton(
-        label = "See All News",
-        onClick = onSeeAll,
-        leadingIcon = Icons.Outlined.AutoStories,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-    )
 }
 
 @Composable

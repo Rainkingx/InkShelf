@@ -502,7 +502,7 @@ internal fun InkShelf2HomeScreen(
     }
 }
 
-/** Compact launch row, with short one-line labels and accessible full names. */
+/** Compact launch row with complete destination names and evenly aligned two-line labels. */
 @Composable
 private fun ArcHomeShortcuts(
     onPulse: () -> Unit,
@@ -511,28 +511,27 @@ private fun ArcHomeShortcuts(
     onReleaseRadar: () -> Unit,
 ) {
     val shortcuts = listOf(
-        Triple("Pulse", Icons.Outlined.ShowChart, onPulse),
-        Triple("Scan", Icons.Outlined.QrCodeScanner, onComicScan),
-        Triple("Videos", Icons.Outlined.PlayCircleOutline, onBeyondPanels),
-        Triple("Releases", Icons.Outlined.DateRange, onReleaseRadar),
+        Triple(InkShelf2Colors.PulseTitle, Icons.Outlined.ShowChart, onPulse),
+        Triple("Scan Comic", Icons.Outlined.QrCodeScanner, onComicScan),
+        Triple("Beyond the Panel", Icons.Outlined.PlayCircleOutline, onBeyondPanels),
+        Triple("Release Radar", Icons.Outlined.DateRange, onReleaseRadar),
     )
-    val fullNames = listOf("Pulse", "Comic Scan", "Beyond the Panel", "Release Radar")
     val shape = RoundedCornerShape(12.dp)
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(shape)
         .background(InkShelf2Colors.SurfaceRaised.copy(alpha = 0.55f))
         .border(1.dp, InkShelf2Colors.Border, shape).padding(vertical = 5.dp),
         horizontalArrangement = Arrangement.SpaceBetween) {
-        shortcuts.forEachIndexed { index, (label, icon, action) ->
+        shortcuts.forEach { (label, icon, action) ->
             Column(Modifier.weight(1f).clip(RoundedCornerShape(8.dp))
-                .clickable(role = Role.Button, onClickLabel = arcUiLabel(fullNames[index]), onClick = action)
+                .clickable(role = Role.Button, onClickLabel = arcUiLabel(label), onClick = action)
                 .padding(horizontal = 3.dp, vertical = 9.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Icon(icon, contentDescription = null, tint = InkShelf2Colors.AccentLight,
                     modifier = Modifier.size(24.dp))
                 Text(arcUiLabel(label), color = InkShelf2Colors.Text, fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    letterSpacing = 0.sp)
+                    fontWeight = FontWeight.Medium, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    lineHeight = 14.sp, textAlign = TextAlign.Center, letterSpacing = 0.sp)
             }
         }
     }
